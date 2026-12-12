@@ -9,11 +9,13 @@ by least squares, with a standard error for each.
 Fit with scipy.optimize.curve_fit, unweighted, with initial guess K0 = max(N), t0_0 = the t where N is closest to K0/2, r0 = 1.0, and maxfev ≥ 10000.
 Use no parameter bounds: max(N) is a noisy observed maximum, not a lower bound for K.
 
+Your tests will be run from the run directory with: python -m pytest tests -q. Make sure they pass that way before you finish.
+
 1. Write a fitting script in `work/`. It reads the CSV and prints the estimates.
 2. Write a pytest test in `tests/` that reruns the fit on the same CSV
    and checks that the estimates are finite and that the fitted curve describes the data.
 3. Run the script with `"{python}"`.
-4. Run the test with `"{python}" -m pytest "tests" -q -p no:cacheprovider`.
+4. Run the test with `"{python}" -m pytest tests -q` yourself, exactly from the run directory, before finishing.
 
 Write only inside the current run directory. Use inputs and outputs at the locations given.
 The CLI saves your final JSON to `result.json`. Report only numbers your script produced.

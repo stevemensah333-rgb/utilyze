@@ -201,7 +201,7 @@ def test_task_md_has_only_known_placeholders():
     assert lines[0].startswith("#")
     assert len(lines) < 40
     assert "AGENTS.md" in text
-    assert "-p no:cacheprovider" in text
+    assert "-m pytest tests -q" in text
     assert "Your final message must be only the JSON object" in text
     low = text.lower()
     assert "secret" not in low and "truth" not in low and "state" not in low

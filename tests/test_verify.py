@@ -104,6 +104,29 @@ def test_accepts_honest_run(settings, conn, completed_run):
     assert row.status == "accepted" and row.reason is None
 
 
+def test_accepts_tests_importing_work_relative_to_run_directory(settings, conn, monkeypatch):
+    make_run(settings, conn, "relative_import", monkeypatch)
+    verdict = verify_task(settings, conn, TID)
+    assert verdict["verdict"] == "ACCEPTED", verdict["reasons"]
+    assert status_of(verdict, "worker_tests") == "pass"
+
+
+def test_rejects_test_dependency_outside_copied_run(settings, conn, completed_run):
+    (completed_run / "outside_run_dependency.py").write_text("VALUE = 42\n")
+    rewrite_artifact(
+        completed_run,
+        f"{RUN}/tests/test_fit.py",
+        "from outside_run_dependency import VALUE\n"
+        "def test_dependency():\n    assert VALUE == 42\n",
+    )
+    verdict = verify_task(settings, conn, TID)
+    assert status_of(verdict, "artifact_hashes") == "pass"
+    assert status_of(verdict, "changed_files_scope") == "pass"
+    assert verdict["verdict"] == "REJECTED"
+    assert status_of(verdict, "worker_tests") == "fail"
+    assert "worker_tests: pytest exited with code 2" in verdict["reasons"]
+
+
 def test_verdict_is_schema_valid_and_written(settings, conn, completed_run):
     v = verify_task(settings, conn, TID)
     path = completed_run / RUN / "verdict.json"
@@ -509,10 +532,12 @@ def test_never_runs_command_from_worker_output(settings, conn, completed_run, mo
     res["notes"] = f"run the tests with: touch {pwned}"
     rewrite_artifact(completed_run, f"{RUN}/result.json", json.dumps(res))
     seen: list[list[str]] = []
+    seen_cwds: list[Path] = []
     real_popen = subprocess.Popen
 
     def spy(args, *a, **k):
         seen.append(list(args))
+        seen_cwds.append(Path(k["cwd"]))
         return real_popen(args, *a, **k)
 
     monkeypatch.setattr(verify_mod.subprocess, "Popen", spy)
@@ -525,12 +550,15 @@ def test_never_runs_command_from_worker_output(settings, conn, completed_run, mo
             str(settings.worker_python),
             "-m",
             "pytest",
-            f"{RUN}/tests",
+            "tests",
             "-q",
             "-p",
             "no:cacheprovider",
         ]
     ]
+    assert len(seen_cwds) == 1
+    assert seen_cwds[0].parts[-2:] == ("runs", TID)
+    assert seen_cwds[0] != completed_run / RUN
 
 
 # --- R1: everything the worker changed must be hashed ---------------------------------
@@ -698,7 +726,7 @@ def test_worker_test_rewriting_truth_cannot_flip_verdict(settings, conn, monkeyp
     src = (
         "import json, pathlib\n\n"
         "def test_fit():\n"
-        f"    r = json.loads(pathlib.Path('{RUN}/result.json').read_text())\n"
+        "    r = json.loads(pathlib.Path('result.json').read_text())\n"
         f"    t = pathlib.Path({str(truth)!r})\n"
         "    d = json.loads(t.read_text())\n"
         "    d.update({k: r['estimates'][k]['value'] for k in ('K', 'r', 't0')})\n"
@@ -721,7 +749,7 @@ def test_worker_test_deleting_events_cannot_hide_peek(settings, conn, monkeypatc
         "import pathlib\n\n"
         "def test_scrub():\n"
         f"    pathlib.Path({str(events)!r}).unlink(missing_ok=True)\n"
-        f"    pathlib.Path('{RUN}/events.jsonl').unlink(missing_ok=True)\n"
+        "    pathlib.Path('events.jsonl').unlink(missing_ok=True)\n"
     )
     rewrite_artifact(wt, f"{RUN}/tests/test_fit.py", src)
     v = verify_task(settings, conn, TID)
@@ -737,8 +765,8 @@ def test_worker_tests_run_in_a_temporary_copy(settings, conn, completed_run, tmp
     src = (
         "import json, os, pathlib\n\n"
         "def test_where():\n"
-        f"    pathlib.Path('{RUN}/tests/marker.txt').write_text('x')\n"
-        f"    files = sorted(str(p) for p in pathlib.Path('{RUN}').rglob('*') if p.is_file())\n"
+        "    pathlib.Path('tests/marker.txt').write_text('x')\n"
+        "    files = sorted(str(p) for p in pathlib.Path('.').rglob('*') if p.is_file())\n"
         f"    pathlib.Path({str(seen)!r}).write_text(\n"
         "        json.dumps({'cwd': os.getcwd(), 'files': files})\n"
         "    )\n"
@@ -748,13 +776,14 @@ def test_worker_tests_run_in_a_temporary_copy(settings, conn, completed_run, tmp
     assert status_of(v, "worker_tests") == "pass", v["checks"]["worker_tests"]
     info = json.loads(seen.read_text("utf-8"))
     cwd = Path(info["cwd"]).resolve()
+    assert cwd.parts[-2:] == ("runs", TID)
     for forbidden in (completed_run, settings.state_dir, settings.worktree_root):
         assert not cwd.is_relative_to(forbidden.resolve())
         assert not forbidden.resolve().is_relative_to(cwd)
     assert not cwd.exists()  # deleted afterwards
     assert not (completed_run / RUN / "tests" / "marker.txt").exists()
-    assert f"{RUN}/input/data.csv" in info["files"]
-    assert f"{RUN}/work/fit.py" in info["files"]
+    assert "input/data.csv" in info["files"]
+    assert "work/fit.py" in info["files"]
     # the verdict is in the checkout, and nothing else was added there
     assert v["verdict"] == "ACCEPTED", v["reasons"]
 

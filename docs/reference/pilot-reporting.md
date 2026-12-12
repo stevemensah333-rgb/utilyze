@@ -98,6 +98,11 @@ macOS policy, including for descendant pytest processes. Runtime libraries and d
 remain readable as required. Unsupported native isolation fails closed. No Linux/Windows isolation
 qualification is claimed. Regular non-fresh verification keeps its existing laptop behavior.
 
+Worker pytest runs with cwd set to the copied `runs/<task_id>/`, matching the worker's cwd.
+The verifier builds `<python> -m pytest tests -q -p no:cacheprovider` itself; it never executes
+worker-provided command strings. Only run files are copied, so dependencies on sibling checkout
+modules are not supplied. Native fresh-clone isolation still denies the original files.
+
 Exports scrub the actual key's raw/text, JSON/repr, hex and padded/unpadded base64/base64url forms
 in memory, without logging key material. Non-missing key-read failures fail closed. This protects
 supported representations, not arbitrary novel obfuscation. Anchored POSIX no-follow reads prevent

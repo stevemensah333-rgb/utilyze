@@ -5,7 +5,7 @@ the final message written to the `-o` file, and the exit codes in the Task 7 bri
 Behaviour is selected with FAKE_CODEX_MODE (default: success).
 Modes: success, wrong_answer, blocked, early_blocked, fail, hang, escape, symlink_escape, peek,
 scrub_events, hostile_test, model_error, relative_source_writes, absolute_root_source_writes,
-literal_cwd, prescribed_fit.
+literal_cwd, prescribed_fit, relative_import.
 relative_source_writes: work/tests source edits relative to launch cwd, followed by success.
 absolute_root_source_writes: 0009's literal absolute repository-root edits, regardless of cwd.
 Neither mode implements native sandbox policy; the absolute mode must remain rejected.
@@ -27,6 +27,7 @@ import atexit
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import threading
@@ -318,18 +319,27 @@ def literal_cwd_task(ns, em: Emitter, task_id: str, out_path: Path) -> None:
         fit_source = FIT_SOURCE.replace(
             "float(np.median(t))", "float(t[np.argmin(np.abs(n - n.max() / 2))])"
         )
-    script, test = Path(script_dir) / "fit.py", Path(tests_dir) / "test_fit.py"
-    for path, source in ((script, fit_source), (test, TEST_SOURCE)):
+    relative_import = os.environ.get("FAKE_CODEX_MODE") == "relative_import"
+    script = Path(script_dir) / ("fit_logistic.py" if relative_import else "fit.py")
+    test = Path(tests_dir) / "test_fit.py"
+    test_source = (
+        "import math\nfrom work.fit_logistic import fit\n\n"
+        "def test_relative_import_fit():\n"
+        "    estimates = fit()\n"
+        "    assert all(math.isfinite(estimates[k]) for k in ('K', 'r', 't0'))\n"
+        if relative_import
+        else TEST_SOURCE
+    )
+    for path, source in ((script, fit_source), (test, test_source)):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(source)
     fitted = subprocess.run([python, str(script)], capture_output=True, text=True)
     em.command(f"{python} {script}", fitted.stdout + fitted.stderr, fitted.returncode)
-    tested = subprocess.run(
-        [python, "-m", "pytest", tests_dir, "-q", "-p", "no:cacheprovider"],
-        capture_output=True,
-        text=True,
-    )
-    em.command(f"{python} -m pytest {tests_dir}", tested.stdout + tested.stderr, tested.returncode)
+    test_command = shlex.split(re.search(r"Run the test with `([^`]+)`", ns.prompt)[1])
+    if test_command != [python, "-m", "pytest", Path(tests_dir).as_posix(), "-q"]:
+        fail(2, "expected exact run-directory pytest command")
+    tested = subprocess.run(test_command, capture_output=True, text=True)
+    em.command(shlex.join(test_command), tested.stdout + tested.stderr, tested.returncode)
     if fitted.returncode or tested.returncode:
         fail(1, "literal task commands failed")
     result = make_result(
@@ -419,7 +429,7 @@ def main() -> None:
         sys.exit(1)
     em.emit({"type": "turn.started"})
 
-    if mode in ("literal_cwd", "prescribed_fit"):
+    if mode in ("literal_cwd", "prescribed_fit", "relative_import"):
         literal_cwd_task(ns, em, task_id, out_path)
         return
 

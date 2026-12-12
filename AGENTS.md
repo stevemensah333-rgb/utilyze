@@ -30,6 +30,8 @@ These rules apply to every task.
 
 ### How to finish
 
+- Your tests will be run from the run directory with: python -m pytest tests -q. Make sure they pass that way before you finish.
+- Run exactly that command yourself from the run directory, using the Python interpreter given in your prompt.
 - Run your code and your tests before you answer. If the tests fail, fix them or report `blocked`.
 - Your final message must be only the JSON object required by the output schema. No prose around it.
 - Use `blocked` only after a command you actually ran has failed; quote the failing command and its error in `notes`. Never report `blocked` before you have run any command.

@@ -31,7 +31,10 @@ def setup(temp_repo, monkeypatch):
     conn.close()
 
 
-@pytest.mark.parametrize("mode,expected", [("success", "ACCEPTED"), ("wrong_answer", "REJECTED")])
+@pytest.mark.parametrize(
+    "mode,expected",
+    [("success", "ACCEPTED"), ("wrong_answer", "REJECTED"), ("relative_import", "ACCEPTED")],
+)
 def test_fresh_clone_matches_without_changing_original(setup, monkeypatch, mode, expected):
     from pilot import fresh_verify
 

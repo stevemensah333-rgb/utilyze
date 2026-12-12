@@ -582,7 +582,7 @@ def worker_test_command(settings: Settings, task_id: str) -> list[str]:
         str(settings.worker_python),
         "-m",
         "pytest",
-        f"runs/{task_id}/tests",
+        "tests",
         "-q",
         "-p",
         "no:cacheprovider",
@@ -679,7 +679,7 @@ def _run_worker_tests(run: _Run, copy_root: Path, aux: Path) -> Check:
         try:
             proc = subprocess.Popen(
                 cmd,
-                cwd=real,
+                cwd=real / run.run_rel,
                 stdin=subprocess.DEVNULL,
                 stdout=out,
                 stderr=subprocess.STDOUT,

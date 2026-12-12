@@ -636,8 +636,6 @@ def test_instruction_command_preserves_paths_with_spaces(settings, conn):
         "pytest",
         "tests",
         "-q",
-        "-p",
-        "no:cacheprovider",
     ]
 
 

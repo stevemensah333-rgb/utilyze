@@ -273,8 +273,9 @@ worker's tests last. Steps, in execution order:
    could continue a file name (`[A-Za-z0-9._-]`), so sibling directories such as
    `<state_dir>-worktrees` do not match. Any hit -> REJECTED. Do not match the bare word "truth".
 7. Only if every check above passed: run the worker's tests with a command the verifier builds
-   itself, `<python> -m pytest runs/<task_id>/tests -q -p no:cacheprovider`, on a temporary copy of
-   `runs/<task_id>/` outside the checkout, the state directory and the worktree root; kill the
+   itself, `<python> -m pytest tests -q -p no:cacheprovider`, with cwd set to the copied
+   `<copy>/runs/<task_id>/` inside a temporary tree outside the checkout, state directory and
+   worktree root. The worker runs `<python> -m pytest tests -q` from its own run directory; kill the
    process group when pytest exits or times out. Otherwise this check is skipped. Never execute a
    command string taken from the worker's output.
 8. Write `runs/<task_id>/verdict.json` (checks listed in the original order) and update the queue
