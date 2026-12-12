@@ -335,9 +335,14 @@ Threat notes (what stops a worker from reporting the answer without doing the wo
 | Q1 | Single worker | Receipt written, verdict ACCEPTED, no human input after submit |
 | Q2 | Two parallel workers, different seeds | Run intervals overlap; separate worktrees; both ACCEPTED |
 | Q3 | Queue and recovery | Third task waits for a slot; a killed run becomes `interrupted`, is resumed or retried, then ACCEPTED |
-| Q4 | Independent review | Verifier rerun from a fresh clone gives identical verdicts |
+| Q4 | Independent review | Current verifier on the original checkout and fresh clones gives identical verdicts, excluding timestamps, within the same verifier_version |
 
 Each must pass 3 consecutive times. Failures are reported with logs.
+
+Q4 compares verdicts produced by the same verifier_version: the verifier re-run on the original
+checkout vs the verifier on fresh clones. Verdicts from older verifier versions are reported,
+not compared. The version identifies the verifier/checker source. Historical originals and failed
+campaigns remain archived; a new version creates a separate baseline and qualification epoch.
 
 ## 8. Milestones
 
