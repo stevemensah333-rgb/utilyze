@@ -162,12 +162,13 @@ def claim(
             return None
         conn.execute(
             "UPDATE tasks SET status = 'running', slot = ?, pid = ?, claimed_at = ?, "
-            "attempts = attempts + 1 WHERE task_id = ?",
+            "attempts = attempts + 1, reason = NULL, finished_at = NULL WHERE task_id = ?",
             (slot, pid, now, row[0]),
         )
         conn.execute("COMMIT")
     except BaseException:
-        conn.execute("ROLLBACK")
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
         raise
     return get(conn, row[0])
 

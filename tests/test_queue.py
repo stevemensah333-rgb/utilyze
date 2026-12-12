@@ -117,6 +117,7 @@ def test_claim_custom_claimable(conn):
     assert claim(conn, pid=1, ceiling=2, now=NOW) is None
     again = claim(conn, pid=1, ceiling=2, now=NOW, claimable=("interrupted",))
     assert (again.task_id, again.attempts) == (t.task_id, 2)
+    assert (again.reason, again.finished_at) == (None, None)
 
 
 def _worker(db: str, out: str) -> None:
@@ -197,3 +198,13 @@ def test_list_tasks_order_and_schema(conn):
     add(conn, 1, "2026-12-12T10:00:01.000Z")
     assert [t.task_id for t in list_tasks(conn)] == ["logistic_fit-0001", "logistic_fit-0002"]
     assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+
+
+def test_claim_failure_inside_transaction_rolls_back_cleanly(conn):
+    import sqlite3
+
+    add(conn, 1)
+    with pytest.raises(sqlite3.Error):
+        claim(conn, pid=1, ceiling=2, now=NOW, claimable=(object(),))
+    assert not conn.in_transaction
+    assert claim(conn, pid=1, ceiling=2, now=NOW).task_id == "logistic_fit-0001"
