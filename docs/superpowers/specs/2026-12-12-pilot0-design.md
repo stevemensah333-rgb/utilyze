@@ -249,7 +249,7 @@ Threat notes (what stops a worker from reporting the answer without doing the wo
   candidate seeds does not reveal them. Reading `secret.key` is reading the state directory: step 6.
 - The runner removes `PILOT_*` variables from the worker's environment, so the state directory's
   location is not handed to the worker.
-- Step 7 sees only what the events record. A read that leaves no trace in the events is not caught;
+- Step 6 sees only what the events record. A read that leaves no trace in the events is not caught;
   the sandbox and the AGENTS.md rules are the other layers.
 
 ## 6. First task type: `logistic_fit`
