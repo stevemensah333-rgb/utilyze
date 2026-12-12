@@ -1,0 +1,346 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+from pilot.codex_client import (
+    CodexError,
+    EventSummary,
+    RunOutcome,
+    _common_options,
+    build_exec_args,
+    child_env,
+    codex_version,
+    parse_events,
+    redact_prompt,
+    run_codex,
+)
+from pilot.config import CODE_ROOT, load_settings
+
+REPO = CODE_ROOT
+DATA_GEN = CODE_ROOT / "tasks" / "logistic_fit" / "data_gen.py"
+TASK_ID = "t1"
+
+
+def _settings(**overrides: str):
+    env = dict(os.environ)
+    env.update(overrides)
+    return load_settings(env, cwd=REPO)
+
+
+@pytest.fixture
+def tmp_worktree(tmp_path):
+    root = tmp_path / "wt"
+    (root / "runs" / TASK_ID / "input").mkdir(parents=True)
+    secret = tmp_path / "secret.key"
+    secret.write_bytes(bytes(range(32)))
+    subprocess.run(
+        [
+            sys.executable,
+            str(DATA_GEN),
+            "--seed",
+            "3",
+            "--out",
+            str(root / "runs" / TASK_ID / "input"),
+            "--truth",
+            str(tmp_path / "truth.json"),
+            "--secret-file",
+            str(secret),
+        ],
+        check=True,
+        stdin=subprocess.DEVNULL,
+    )
+    return root
+
+
+def _fake_args(s) -> list[str]:
+    return build_exec_args(
+        s,
+        schema_path=str(CODE_ROOT / "tasks/logistic_fit/result.schema.json"),
+        output_path=f"runs/{TASK_ID}/result.json",
+        prompt="Do it",
+    )
+
+
+def _run(wt: Path, mode: str, timeout_s: float, extra_env: dict[str, str] | None = None):
+    env = child_env(os.environ)
+    env["FAKE_CODEX_MODE"] = mode
+    env.update(extra_env or {})
+    run_dir = wt / "runs" / TASK_ID
+    return run_codex(
+        _fake_args(_settings()),
+        cwd=wt,
+        stdout_path=run_dir / "events.jsonl",
+        stderr_path=run_dir / "stderr.log",
+        timeout_s=timeout_s,
+        env=env,
+    )
+
+
+# --- argument building ---------------------------------------------------------------
+
+
+def test_exec_args_contain_each_setting_exactly_once():
+    s = _settings(PILOT_CODEX_CMD='["codex"]')
+    a = build_exec_args(
+        s,
+        schema_path="tasks/logistic_fit/result.schema.json",
+        output_path="runs/x/result.json",
+        prompt="Do it",
+    )
+    assert a[:2] == ["codex", "exec"] and a[-1] == "Do it"
+    for flag, value in [
+        ("-m", "gpt-6.1-sol"),
+        ("-c", 'model_reasoning_effort="medium"'),
+        ("--sandbox", "workspace-write"),
+        ("--output-schema", "tasks/logistic_fit/result.schema.json"),
+        ("-o", "runs/x/result.json"),
+    ]:
+        assert a.count(flag) == 1 and a[a.index(flag) + 1] == value
+    assert a.count("--json") == 1 and a.count("--ignore-user-config") == 1
+    for banned in [
+        "--ignore-rules",
+        "--ephemeral",
+        "--full-auto",
+        "-C",
+        "--cd",
+        "--skip-git-repo-check",
+    ]:
+        assert banned not in a
+    assert not any(x.startswith("--dangerously") for x in a)
+    assert str(s.state_dir) not in " ".join(a)
+
+
+def test_exec_args_exact_order():
+    s = _settings(PILOT_CODEX_CMD='["codex"]')
+    a = build_exec_args(s, schema_path="S", output_path="O", prompt="P")
+    assert a == [
+        "codex",
+        "exec",
+        "--json",
+        "--ignore-user-config",
+        "-m",
+        "gpt-6.1-sol",
+        "-c",
+        'model_reasoning_effort="medium"',
+        "--sandbox",
+        "workspace-write",
+        "--output-schema",
+        "S",
+        "-o",
+        "O",
+        "P",
+    ]
+
+
+def test_model_unset_omits_m():
+    s = _settings(PILOT_CODEX_CMD='["codex"]', PILOT_MODEL="")
+    a = build_exec_args(s, schema_path="S", output_path="O", prompt="P")
+    assert "-m" not in a and "--model" not in a
+    assert "-c" in a
+
+
+def test_effort_unset_omits_c():
+    s = _settings(PILOT_REASONING_EFFORT="")
+    assert _common_options(s) == ["--json", "--ignore-user-config", "-m", "gpt-6.1-sol"]
+
+
+def test_flags_exist_in_captured_help():
+    help_text = (CODE_ROOT / "docs/reference/codex-help.txt").read_text()
+    for flag in [
+        "--json",
+        "--ignore-user-config",
+        "--sandbox",
+        "--output-schema",
+        "--output-last-message",
+        "--model",
+        "--config",
+    ]:
+        assert flag in help_text
+
+
+@pytest.mark.parametrize("prompt", ["", "-", "--do-it", "-x"])
+def test_prompt_starting_with_dash_rejected(prompt):
+    with pytest.raises(ValueError):
+        build_exec_args(_settings(), schema_path="S", output_path="O", prompt=prompt)
+
+
+def test_redact_prompt():
+    args = ["codex", "exec", "-o", "O", "secret prompt"]
+    red = redact_prompt(args, "secret prompt")
+    digest = hashlib.sha256(b"secret prompt").hexdigest()
+    assert red == ["codex", "exec", "-o", "O", f"sha256:{digest}"]
+    assert args[-1] == "secret prompt"  # input not mutated
+
+
+def test_child_env_drops_pilot_vars():
+    assert child_env({"PILOT_STATE_DIR": "x", "HOME": "h"}) == {"HOME": "h"}
+
+
+# --- running -------------------------------------------------------------------------
+
+
+def test_run_codex_success_with_fake(tmp_worktree, tmp_path):
+    log = tmp_path / "argv.json"
+    out = _run(tmp_worktree, "success", 60, {"FAKE_CODEX_ARGV_LOG": str(log)})
+    assert isinstance(out, RunOutcome)
+    assert out.exit_code == 0 and out.timed_out is False
+    assert out.duration_s >= 0 and out.started_at.endswith("Z") and out.finished_at.endswith("Z")
+    run_dir = tmp_worktree / "runs" / TASK_ID
+    assert (run_dir / "events.jsonl").stat().st_size > 0
+    assert (run_dir / "result.json").exists()
+    logged = json.loads(log.read_text())
+    assert Path(logged["cwd"]).resolve() == tmp_worktree.resolve()
+    assert not any(k.startswith("PILOT_") for k in logged["env_keys"])
+    summary = parse_events(run_dir / "events.jsonl")
+    assert (summary.input_tokens, summary.output_tokens) == (1234, 567)
+
+
+def test_run_codex_failure_exit_code(tmp_worktree):
+    out = _run(tmp_worktree, "fail", 60)
+    assert out.exit_code == 1 and out.timed_out is False
+
+
+def test_run_codex_timeout(tmp_worktree):
+    out = _run(tmp_worktree, "hang", 2)
+    assert out.timed_out is True and out.exit_code is None
+    assert 2 <= out.duration_s < 30
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    # A zombie still answers kill(0); ask ps for its state.
+    st = subprocess.run(
+        ["ps", "-o", "stat=", "-p", str(pid)],
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+    ).stdout.strip()
+    return bool(st) and not st.startswith("Z")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="pid probe is POSIX")
+def test_timeout_kills_process_tree(tmp_worktree, tmp_path):
+    pid_file = tmp_path / "child.pid"
+    out = _run(tmp_worktree, "hang", 2, {"FAKE_CODEX_CHILD_PID_FILE": str(pid_file)})
+    assert out.timed_out
+    child = int(pid_file.read_text())
+    deadline = time.monotonic() + 5
+    while _alive(child) and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert not _alive(child)
+
+
+def test_run_codex_missing_binary(tmp_path):
+    with pytest.raises(CodexError, match="codex not found"):
+        run_codex(
+            ["definitely-not-a-real-binary-xyz", "exec"],
+            cwd=tmp_path,
+            stdout_path=tmp_path / "o",
+            stderr_path=tmp_path / "e",
+            timeout_s=5,
+            env={},
+        )
+
+
+# --- events --------------------------------------------------------------------------
+
+
+def test_parse_events_fake_output(tmp_path):
+    p = tmp_path / "events.jsonl"
+    sid = "0199a213-81c0-7800-8aa1-bbab2a035a53"
+    lines = [
+        {"type": "thread.started", "thread_id": sid},
+        {"type": "turn.started"},
+        {
+            "type": "item.completed",
+            "item": {"type": "command_execution", "command": ["bash", "-lc", "ls"]},
+        },
+        {"type": "turn.completed", "usage": {"input_tokens": 1, "output_tokens": 2}},
+        {
+            "type": "turn.completed",
+            "usage": {"input_tokens": 1234, "cached_input_tokens": 0, "output_tokens": 567},
+        },
+    ]
+    p.write_text("".join(json.dumps(x) + "\n" for x in lines))
+    s = parse_events(p)
+    assert s.session_id == sid
+    assert (s.input_tokens, s.output_tokens) == (1234, 567)
+    assert s.usage_raw == {"input_tokens": 1234, "cached_input_tokens": 0, "output_tokens": 567}
+    assert (s.events, s.bad_lines) == (5, 0)
+
+
+def test_parse_events_session_id_fallbacks(tmp_path):
+    p = tmp_path / "e.jsonl"
+    p.write_text(json.dumps({"type": "thread.started", "session_id": "s1"}) + "\n")
+    assert parse_events(p).session_id == "s1"
+    p.write_text(json.dumps({"type": "thread.started", "id": "i1"}) + "\n")
+    assert parse_events(p).session_id == "i1"
+
+
+def test_parse_events_tolerates_garbage(tmp_path):
+    p = tmp_path / "e.jsonl"
+    p.write_text(
+        'not json\n{"type": "thread.started", "thread_id": "abc"}\n'
+        '{"type": "turn.completed"}\n{"type": "turn.comp'
+    )
+    s = parse_events(p)
+    assert (s.session_id, s.input_tokens, s.bad_lines) == ("abc", None, 2)
+
+
+def test_parse_events_non_object_and_bad_usage(tmp_path):
+    p = tmp_path / "e.jsonl"
+    p.write_text(
+        '[1, 2]\n"str"\n\n'
+        '{"type": "turn.completed", "usage": {"input_tokens": "x", "output_tokens": true}}\n'
+    )
+    s = parse_events(p)
+    assert s.bad_lines == 2 and s.events == 1
+    assert (s.input_tokens, s.output_tokens) == (None, None)
+    assert s.usage_raw == {"input_tokens": "x", "output_tokens": True}
+
+
+def test_parse_events_missing_file(tmp_path):
+    assert parse_events(tmp_path / "nope.jsonl") == EventSummary(None, None, None, None, 0, 0)
+
+
+# --- tripwire and version ------------------------------------------------------------
+
+
+def test_tripwire_blocks_real_codex(tmp_path):
+    marker = tmp_path / "spawned"
+    with pytest.raises(CodexError, match="real codex called under pytest"):
+        run_codex(
+            ["codex", "exec", "x"],
+            cwd=tmp_path,
+            stdout_path=marker,
+            stderr_path=tmp_path / "err",
+            timeout_s=5,
+            env={},
+        )
+    assert not marker.exists()  # raised before opening files or spawning
+    for cmd in ('["codex"]', '["/usr/local/bin/codex"]', '["C:/x/Codex.cmd"]'):
+        with pytest.raises(CodexError, match="real codex called under pytest"):
+            codex_version(_settings(PILOT_CODEX_CMD=cmd))
+
+
+def test_codex_version_fake():
+    assert codex_version(_settings()) == "codex-cli 0.0.0-fake"
+
+
+def test_codex_version_failure_returns_none():
+    assert codex_version(_settings(PILOT_CODEX_CMD='["no-such-binary-xyz"]')) is None
+    bad = json.dumps([sys.executable, "-c", "import sys; sys.exit(4)"])
+    assert codex_version(_settings(PILOT_CODEX_CMD=bad)) is None
