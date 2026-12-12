@@ -491,9 +491,11 @@ def _commands_run(run: _Run) -> str:
     for raw in data.split(b"\n"):
         try:
             event = json.loads(raw)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
-        item = event.get("item") if isinstance(event, dict) else None
+        if not isinstance(event, dict):
+            continue
+        item = event.get("item")
         if (
             event.get("type") == "item.completed"
             and isinstance(item, dict)

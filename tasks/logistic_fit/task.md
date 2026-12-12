@@ -15,11 +15,11 @@ by least squares, with a standard error for each.
 Write only inside `runs/{task_id}/`. Report only numbers your script produced.
 
 Your final message must be only the JSON object required by the output schema:
-`task_id`, `status` (`completed`, `blocked` or `in_progress`), `estimates` (`K`, `r`, `t0`, each with
-`value` and `stderr`), `script_path`, `test_path` (paths relative to the repository root)
+`task_id`, `status` (`completed`; `blocked` only as below; `in_progress` only for progress
+messages, never the final message), `estimates` (`K`, `r`, `t0`, each with `value` and `stderr`), `script_path`, `test_path` (paths relative to the repository root)
 and `notes`.
 
-Progress messages use status `in_progress` (null estimates, short note). Your only final
+Progress messages use status `in_progress` (null estimates, short note). Your final
 message is the result JSON with status `completed`, sent after you have run your fit script
 and your tests with `{python}`. Use `blocked` only as AGENTS.md says: after a command you ran
 failed, quoting that command in `notes`.

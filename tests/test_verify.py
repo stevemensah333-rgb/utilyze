@@ -975,3 +975,17 @@ def test_hostile_worker_test_cannot_change_verdict(settings, conn, tmp_path, mon
     time.sleep(3)
     assert not marker.exists()
     assert get(conn, TID).status == "accepted"
+
+
+@pytest.mark.parametrize("junk", ["5", "[" * 100000, '"text"', "null"])
+def test_commands_count_survives_bad_event_lines(settings, conn, monkeypatch, junk):
+    wt = make_run(settings, conn, "success", monkeypatch)
+    result = json.loads((wt / RUN / "result.json").read_text("utf-8"))
+    result["status"] = "blocked"
+    rewrite_artifact(wt, f"{RUN}/result.json", json.dumps(result))
+    events = wt / RUN / "events.jsonl"
+    rewrite_artifact(wt, f"{RUN}/events.jsonl", events.read_text() + junk + "\n")
+    v = verify_task(settings, conn, TID)
+    assert v["checks"]["result_status"]["detail"] == "status is blocked; commands run: 1"
+    assert "result_status: status is blocked" in v["reasons"]
+    assert not any("internal error" in r for r in v["reasons"])

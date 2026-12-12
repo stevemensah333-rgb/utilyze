@@ -268,3 +268,11 @@ def test_check_rejects_completed_with_null_estimates():
 def test_task_md_mentions_in_progress():
     text = (TASK_DIR / "task.md").read_text(encoding="utf-8")
     assert "in_progress" in text and "blocked" in text
+
+
+def test_task_md_final_status_wording():
+    text = " ".join((TASK_DIR / "task.md").read_text(encoding="utf-8").split())
+    assert "`status` (`completed`; `blocked` only as below; `in_progress` only for" in text
+    assert "never the final message" in text
+    assert "Your final message is the result JSON" in text
+    assert "only final message" not in text
