@@ -19,7 +19,7 @@ def test_defaults():
     assert s.sandbox == "workspace-write" and s.timeout_s == 1200 and s.tolerance == 0.05
     assert s.verify_timeout_s == 300
     assert s.codex_cmd == ("codex",)
-    assert s.state_dir == Path("~/.utilyze-pilot0").expanduser().resolve()
+    assert s.state_dir == Path("~/" + ".utilyze-pilot0").expanduser().resolve()
     assert s.worktree_root.name == ".utilyze-pilot0-worktrees"
     assert s.worker_venv.name == ".utilyze-pilot0-worker-venv"
     assert s.worker_python.parent.parent == s.worker_venv

@@ -21,12 +21,12 @@ All checks passed!
 ## 3. Dry-run with real defaults
 
 ```
-$ ls -d ~/.utilyze-pilot0 2>&1        # before
-ls: /Users/stephennyarkomensah/.utilyze-pilot0: No such file or directory
+$ ls -d <state_dir> 2>&1        # before
+ls: <state_dir>: No such file or directory
 $ env -u PILOT_STATE_DIR -u PILOT_WORKTREE_ROOT -u PILOT_WORKER_VENV -u PILOT_WORKER_PYTHON \
       -u PILOT_CODEX_CMD -u PILOT_REPO_ROOT uv run pilot dry-run --seed 1
 {
-  "cwd": "/Users/stephennyarkomensah/.utilyze-pilot0-worktrees/logistic_fit-DRYRUN",
+  "cwd": "<home>/.utilyze-pilot0-worktrees/logistic_fit-DRYRUN",
   "argv": [
     "codex",
     "exec",
@@ -42,7 +42,7 @@ $ env -u PILOT_STATE_DIR -u PILOT_WORKTREE_ROOT -u PILOT_WORKER_VENV -u PILOT_WO
     "tasks/logistic_fit/result.schema.json",
     "-o",
     "runs/logistic_fit-DRYRUN/result.json",
-    "# Fit a logistic growth curve\n\nFollow the rules in AGENTS.md at the repository root. Your task id is `logistic_fit-DRYRUN`.\n\nThe data is a CSV file with columns `t` and `N`, at `runs/logistic_fit-DRYRUN/input/data.csv`. It follows\nN(t) = K / (1 + exp(-r * (t - t0))) plus Gaussian noise. Estimate K, r and t0\nby least squares, with a standard error for each.\n\n1. Write a fitting script in `runs/logistic_fit-DRYRUN/work/`. It reads the CSV and prints the estimates.\n2. Write a pytest test in `runs/logistic_fit-DRYRUN/tests/` that reruns the fit on the same CSV\n   and checks that the estimates are finite and that the fitted curve describes the data.\n3. Run the script with `/Users/stephennyarkomensah/.utilyze-pilot0-worker-venv/bin/python`.\n4. Run the test with `/Users/stephennyarkomensah/.utilyze-pilot0-worker-venv/bin/python -m pytest runs/logistic_fit-DRYRUN/tests -q -p no:cacheprovider`.\n\nWrite only inside `runs/logistic_fit-DRYRUN/`. Report only numbers your script produced.\n\nYour final message must be only the JSON object required by the output schema:\n`task_id`, `status` (`completed` or `blocked`), `estimates` (`K`, `r`, `t0`, each with\n`value` and `stderr`), `script_path`, `test_path` (paths relative to the repository root)\nand `notes`. If you cannot finish, use status `blocked`, set unknown values to null and\nexplain in `notes`.\n"
+    "# Fit a logistic growth curve\n\nFollow the rules in AGENTS.md at the repository root. Your task id is `logistic_fit-DRYRUN`.\n\nThe data is a CSV file with columns `t` and `N`, at `runs/logistic_fit-DRYRUN/input/data.csv`. It follows\nN(t) = K / (1 + exp(-r * (t - t0))) plus Gaussian noise. Estimate K, r and t0\nby least squares, with a standard error for each.\n\n1. Write a fitting script in `runs/logistic_fit-DRYRUN/work/`. It reads the CSV and prints the estimates.\n2. Write a pytest test in `runs/logistic_fit-DRYRUN/tests/` that reruns the fit on the same CSV\n   and checks that the estimates are finite and that the fitted curve describes the data.\n3. Run the script with `<home>/.utilyze-pilot0-worker-venv/bin/python`.\n4. Run the test with `<home>/.utilyze-pilot0-worker-venv/bin/python -m pytest runs/logistic_fit-DRYRUN/tests -q -p no:cacheprovider`.\n\nWrite only inside `runs/logistic_fit-DRYRUN/`. Report only numbers your script produced.\n\nYour final message must be only the JSON object required by the output schema:\n`task_id`, `status` (`completed` or `blocked`), `estimates` (`K`, `r`, `t0`, each with\n`value` and `stderr`), `script_path`, `test_path` (paths relative to the repository root)\nand `notes`. If you cannot finish, use status `blocked`, set unknown values to null and\nexplain in `notes`.\n"
   ],
   "stdin": "DEVNULL",
   "timeout_s": 1200.0,
@@ -50,8 +50,8 @@ $ env -u PILOT_STATE_DIR -u PILOT_WORKTREE_ROOT -u PILOT_WORKER_VENV -u PILOT_WO
     "PILOT_*"
   ]
 }
-$ ls -d ~/.utilyze-pilot0 2>&1        # after
-ls: /Users/stephennyarkomensah/.utilyze-pilot0: No such file or directory
+$ ls -d <state_dir> 2>&1        # after
+ls: <state_dir>: No such file or directory
 ```
 
 Dry-run created no state directory. `git status` in the worktree stayed clean.

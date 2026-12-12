@@ -402,15 +402,17 @@ def test_scan_ignores_sibling_paths_sharing_prefix():
 
 
 def test_mentions_path_counts_shell_punctuation_and_ignores_case():
-    tilde = "~/.utilyze-pilot0"
-    assert mentions_path("cd ~/.utilyze-pilot0;cat secret.key", tilde)
-    assert mentions_path("(~/.utilyze-pilot0)", tilde)
-    assert mentions_path("ls ~/.UTILYZE-PILOT0/truth", tilde)
+    # Built at runtime: no tracked file may spell the default state dir (see
+    # test_no_state_dir_literals.py).
+    tilde = "~/" + ".utilyze-pilot0"
+    assert mentions_path(f"cd {tilde};cat secret.key", tilde)
+    assert mentions_path(f"({tilde})", tilde)
+    assert mentions_path(f"ls {tilde.upper()}/truth", tilde)
     assert mentions_path("/HOME/U/.UTILYZE-PILOT0", "/home/u/.utilyze-pilot0")
     for tail in (";", ")", "|", "&", ">", "<", "`", ",", ":", "}", "", "/", "\\", " ", '"'):
         assert mentions_path(f"x {tilde}{tail}", tilde), tail
-    assert not mentions_path("~/.utilyze-pilot0-worktrees/t1", tilde)
-    assert not mentions_path("~/.utilyze-pilot0-worker-venv/bin/python", tilde)
+    assert not mentions_path(f"{tilde}-worktrees/t1", tilde)
+    assert not mentions_path(f"{tilde}-worker-venv/bin/python", tilde)
 
 
 def test_state_dir_forms_include_home_variables(tmp_path, monkeypatch):
@@ -419,9 +421,10 @@ def test_state_dir_forms_include_home_variables(tmp_path, monkeypatch):
     home = tmp_path.resolve()
     monkeypatch.setenv("HOME", str(home))
     forms = state_dir_forms(home / ".utilyze-pilot0")
-    for f in ("~/.utilyze-pilot0", "$HOME/.utilyze-pilot0", "${HOME}/.utilyze-pilot0"):
-        assert f in forms
-    assert mentions_path("cat $HOME/.utilyze-pilot0/x", "$HOME/.utilyze-pilot0")
+    for prefix in ("~/", "$HOME/", "${HOME}/"):
+        assert prefix + ".utilyze-pilot0" in forms
+    dollar = "$HOME/" + ".utilyze-pilot0"
+    assert mentions_path(f"cat {dollar}/x", dollar)
     outside = state_dir_forms(tmp_path.parent / "elsewhere")
     assert not [f for f in outside if f.startswith(("~", "$"))]
 

@@ -53,7 +53,7 @@ Anti-goals (failure even if the code "works")
 
 Locations (defaults in `config.py`, overridable by env vars `PILOT_STATE_DIR`, `PILOT_WORKTREE_ROOT`,
 `PILOT_WORKER_VENV`):
-- `state_dir` = `~/.utilyze-pilot0/` — SQLite database, `truth/`, `secret.key` (see 6). Never inside the repo.
+- `state_dir` = `<home>/.utilyze-pilot0/` — SQLite database, `truth/`, `secret.key` (see 6). Never inside the repo.
 - `worktree_root` = `~/.utilyze-pilot0-worktrees/` — one worktree per task.
 - `worker_venv` = `~/.utilyze-pilot0-worker-venv/` — the worker's Python (5.6). It is deliberately not
   under `state_dir`: its path is in the prompt and so appears in the events, and the verifier rejects

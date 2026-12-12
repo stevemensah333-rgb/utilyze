@@ -26,7 +26,7 @@ venv/
 Thumbs.db
 desktop.ini
 
-# Pilot state lives outside the repo (~/.utilyze-pilot0/); never commit stray copies
+# Pilot state lives outside the repo (see spec §5); never commit stray copies
 *.sqlite
 *.sqlite3
 *.db
