@@ -23,6 +23,7 @@ from pilot.codex_client import (
     run_codex,
 )
 from pilot.config import CODE_ROOT, load_settings
+from tests.conftest import FAKE_CODEX
 
 REPO = CODE_ROOT
 DATA_GEN = CODE_ROOT / "tasks" / "logistic_fit" / "data_gen.py"
@@ -344,3 +345,101 @@ def test_codex_version_failure_returns_none():
     assert codex_version(_settings(PILOT_CODEX_CMD='["no-such-binary-xyz"]')) is None
     bad = json.dumps([sys.executable, "-c", "import sys; sys.exit(4)"])
     assert codex_version(_settings(PILOT_CODEX_CMD=bad)) is None
+
+
+# --- fix round 1 ---------------------------------------------------------------------
+
+
+@pytest.mark.skipif(os.name == "nt", reason="pid probe is POSIX")
+def test_keyboard_interrupt_kills_process_tree(tmp_worktree, tmp_path, monkeypatch):
+    pid_file = tmp_path / "child.pid"
+    real_wait = subprocess.Popen.wait
+
+    def interrupted_wait(self, timeout=None):
+        if timeout is None:
+            return real_wait(self)
+        deadline = time.monotonic() + 20
+        while not pid_file.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(subprocess.Popen, "wait", interrupted_wait)
+    with pytest.raises(KeyboardInterrupt):
+        _run(tmp_worktree, "hang", 60, {"FAKE_CODEX_CHILD_PID_FILE": str(pid_file)})
+    child = int(pid_file.read_text())
+    deadline = time.monotonic() + 5
+    while _alive(child) and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert not _alive(child)
+
+
+def test_popen_oserror_becomes_codex_error(tmp_path):
+    with pytest.raises(CodexError, match="codex failed to start"):
+        run_codex(
+            [sys.executable, "-c", "pass"],
+            cwd=tmp_path / "missing-dir",
+            stdout_path=tmp_path / "o",
+            stderr_path=tmp_path / "e",
+            timeout_s=5,
+            env={},
+        )
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["/usr/bin/env", "codex", "exec", "prompt"],
+        ["/usr/bin/env", "codex.cmd", "exec", "prompt"],
+    ],
+)
+def test_tripwire_catches_wrapped_codex(tmp_path, args):
+    # env={} (no PATH) keeps `env` from finding a real codex even if the tripwire regresses.
+    with pytest.raises(CodexError, match="real codex called under pytest"):
+        run_codex(
+            args,
+            cwd=tmp_path,
+            stdout_path=tmp_path / "o",
+            stderr_path=tmp_path / "e",
+            timeout_s=5,
+            env={},
+        )
+    assert not (tmp_path / "o").exists()
+
+
+def test_tripwire_ignores_prompt_and_fake(tmp_path):
+    # The prompt (last element) may mention codex; the fake's stem is fake_codex.
+    out = run_codex(
+        [sys.executable, str(FAKE_CODEX), "--version", "codex"],
+        cwd=tmp_path,
+        stdout_path=tmp_path / "o",
+        stderr_path=tmp_path / "e",
+        timeout_s=30,
+        env=child_env(os.environ),
+    )
+    assert out.timed_out is False
+
+
+def test_tripwire_resolved_name(tmp_path, monkeypatch):
+    if os.name == "nt":
+        pytest.skip("symlink creation needs privileges on Windows")
+    link_dir = tmp_path / "bin"
+    link_dir.mkdir()
+    target = tmp_path / "codex-real"
+    target.write_text("#!/bin/sh\nexit 0\n")
+    target.chmod(0o755)
+    (link_dir / "innocent").symlink_to(target)
+    monkeypatch.setenv("PATH", str(link_dir) + os.pathsep + os.environ["PATH"])
+    with pytest.raises(CodexError, match="real codex called under pytest"):
+        codex_version(_settings(PILOT_CODEX_CMD='["innocent"]'))
+
+
+def test_codex_version_uses_child_env(tmp_path):
+    log = tmp_path / "env.json"
+    script = (
+        "import json, os, sys; "
+        f"open({str(log)!r}, 'w').write(json.dumps(sorted(os.environ))); "
+        "print('v1')"
+    )
+    s = _settings(PILOT_CODEX_CMD=json.dumps([sys.executable, "-c", script]))
+    assert codex_version(s) == "v1"
+    assert not any(k.startswith("PILOT_") for k in json.loads(log.read_text()))

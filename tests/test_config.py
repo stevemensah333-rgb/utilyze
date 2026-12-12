@@ -178,3 +178,9 @@ def test_ensure_secret_never_exposes_short_file(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "link", spy)
     ensure_secret(path)
     assert sizes == [32]  # fully written before it gets its final name
+
+
+@pytest.mark.parametrize("value", ['high"', 'x" -c sandbox_mode="danger', "High", "lo w", "x1"])
+def test_bad_reasoning_effort_rejected(value):
+    with pytest.raises(ConfigError, match="PILOT_REASONING_EFFORT"):
+        load_settings({"PILOT_REASONING_EFFORT": value}, cwd=REPO)

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import secrets
 import subprocess
 from collections.abc import Mapping
@@ -142,6 +143,11 @@ def load_settings(environ: Mapping[str, str] | None = None, cwd: Path | None = N
         worker_python = _path(env["PILOT_WORKER_PYTHON"])
     else:
         worker_python = _worker_python(worker_venv)
+    reasoning_effort = _optional_str(env, "PILOT_REASONING_EFFORT", "medium")
+    if reasoning_effort is not None and not re.fullmatch(r"[a-z]+", reasoning_effort):
+        raise ConfigError(
+            f"PILOT_REASONING_EFFORT must be lowercase letters only, got {reasoning_effort!r}"
+        )
     sandbox = env.get("PILOT_SANDBOX", "workspace-write")
     if sandbox not in ALLOWED_SANDBOXES:
         raise ConfigError(f"PILOT_SANDBOX {sandbox!r} not allowed; use one of {ALLOWED_SANDBOXES}")
@@ -162,7 +168,7 @@ def load_settings(environ: Mapping[str, str] | None = None, cwd: Path | None = N
         worker_python=worker_python,
         codex_cmd=_codex_cmd(env),
         model=_optional_str(env, "PILOT_MODEL", "gpt-6.1-sol"),
-        reasoning_effort=_optional_str(env, "PILOT_REASONING_EFFORT", "medium"),
+        reasoning_effort=reasoning_effort,
         sandbox=sandbox,
         timeout_s=timeout_s,
         verify_timeout_s=verify_timeout_s,

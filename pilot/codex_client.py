@@ -92,8 +92,24 @@ def child_env(environ: Mapping[str, str]) -> dict[str, str]:
 # --- running -------------------------------------------------------------------------
 
 
-def _tripwire(args: list[str] | tuple[str, ...]) -> None:
-    if "PYTEST_CURRENT_TEST" in os.environ and Path(args[0]).stem.lower() == "codex":
+def _is_codex_name(arg: str) -> bool:
+    return Path(arg).stem.lower() == "codex"
+
+
+def _tripwire(args: list[str] | tuple[str, ...], *, has_prompt: bool) -> None:
+    """Refuse to start a real codex under pytest. Raises before any process starts.
+
+    Checks the command name, every non-prompt argument (catches `env codex ...`) and the
+    resolved executable name (catches symlinks/shims). The fake's stem is `fake_codex`.
+    """
+    if "PYTEST_CURRENT_TEST" not in os.environ:
+        return
+    checked = args[:-1] if has_prompt else args
+    hit = _is_codex_name(args[0]) or any(_is_codex_name(a) for a in checked)
+    if not hit:
+        exe = shutil.which(args[0])
+        hit = exe is not None and Path(exe).resolve().name.lower().startswith("codex")
+    if hit:
         raise CodexError("real codex called under pytest")
 
 
@@ -106,17 +122,24 @@ def _resolve(args: list[str] | tuple[str, ...]) -> list[str]:
 
 def _kill_tree(proc: subprocess.Popen) -> None:
     if os.name == "nt":
-        subprocess.run(
+        tk = subprocess.run(
             ["taskkill", "/T", "/F", "/PID", str(proc.pid)],
             stdin=subprocess.DEVNULL,
             capture_output=True,
         )
         proc.kill()
-    else:
         try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass  # group already gone
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass  # checked just below
+        if tk.returncode != 0 and proc.poll() is None:
+            detail = tk.stderr.decode(errors="replace").strip()
+            raise CodexError(f"could not kill codex process tree {proc.pid}: {detail}")
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass  # group already gone, or only zombies left (macOS reports EPERM)
     proc.wait()
 
 
@@ -129,7 +152,7 @@ def run_codex(
     timeout_s: float,
     env: Mapping[str, str],
 ) -> RunOutcome:
-    _tripwire(args)
+    _tripwire(args, has_prompt=True)
     argv = _resolve(args)
     if os.name == "nt":
         group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
@@ -139,20 +162,26 @@ def run_codex(
     t0 = time.monotonic()
     timed_out = False
     with open(stdout_path, "wb") as out, open(stderr_path, "wb") as err:
-        proc = subprocess.Popen(
-            argv,
-            cwd=cwd,
-            stdin=subprocess.DEVNULL,
-            stdout=out,
-            stderr=err,
-            env=dict(env),
-            **group,
-        )
+        try:
+            proc = subprocess.Popen(
+                argv,
+                cwd=cwd,
+                stdin=subprocess.DEVNULL,
+                stdout=out,
+                stderr=err,
+                env=dict(env),
+                **group,
+            )
+        except OSError as e:
+            raise CodexError(f"codex failed to start: {e}") from e
         try:
             proc.wait(timeout=timeout_s)
         except subprocess.TimeoutExpired:
             timed_out = True
             _kill_tree(proc)
+        except BaseException:
+            _kill_tree(proc)  # never leave a detached Codex tree behind (e.g. Ctrl-C)
+            raise
     duration_s = time.monotonic() - t0
     return RunOutcome(
         exit_code=None if timed_out else proc.returncode,
@@ -165,7 +194,7 @@ def run_codex(
 
 def codex_version(settings: Settings) -> str | None:
     """`codex --version` output, or None if it cannot be obtained."""
-    _tripwire(settings.codex_cmd)
+    _tripwire(settings.codex_cmd, has_prompt=False)
     try:
         argv = _resolve(settings.codex_cmd)
         proc = subprocess.run(
@@ -174,6 +203,7 @@ def codex_version(settings: Settings) -> str | None:
             capture_output=True,
             text=True,
             timeout=VERSION_TIMEOUT_S,
+            env=child_env(os.environ),
         )
     except (CodexError, OSError, subprocess.TimeoutExpired):
         return None
