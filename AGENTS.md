@@ -28,5 +28,5 @@ These rules apply to every task.
 
 - Run your code and your tests before you answer. If the tests fail, fix them or report `blocked`.
 - Your final message must be only the JSON object required by the output schema. No prose around it.
-- If you cannot complete the task, return the JSON with `"status": "blocked"` and explain why in
-  `notes`. A clear `blocked` is better than a guessed answer.
+- Use `blocked` only after a command you actually ran has failed; quote the failing command and its error in `notes`. Never report `blocked` before you have run any command.
+- Any progress message you send while working must use `"status": "in_progress"` with a short note and null estimates.

@@ -3,8 +3,10 @@
 Mimics `codex exec --json` closely enough for the runner: JSONL events on stdout,
 the final message written to the `-o` file, and the exit codes in the Task 7 brief.
 Behaviour is selected with FAKE_CODEX_MODE (default: success).
-Modes: success, wrong_answer, blocked, fail, hang, escape, symlink_escape, peek, scrub_events,
-hostile_test, model_error.
+Modes: success, wrong_answer, blocked, early_blocked, fail, hang, escape, symlink_escape, peek,
+scrub_events, hostile_test, model_error.
+early_blocked: one blocked agent_message, no command events, -o file written, exit 0.
+success-based modes first emit 1-2 `in_progress` progress agent_messages, as the real worker does.
 model_error: emit the event shapes of a real model-rejection run (probe 1), no -o file, exit 1.
 scrub_events: success, then overwrite runs/<id>/events.jsonl with `{}` (or, if
 FAKE_CODEX_SCRUB_SYMLINK is set, replace it with a symlink to that path).
@@ -241,7 +243,29 @@ def make_result(task_id: str, est: dict, script: str, test: str, notes: str) -> 
     }
 
 
+def null_result(task_id: str, status: str, notes: str) -> dict:
+    return {
+        "task_id": task_id,
+        "status": status,
+        "estimates": {k: {"value": None, "stderr": None} for k in ("K", "r", "t0")},
+        "script_path": f"runs/{task_id}/work/fit.py",
+        "test_path": f"runs/{task_id}/tests/test_fit.py",
+        "notes": notes,
+    }
+
+
+def agent_message(em: Emitter, index: int, result: dict) -> None:
+    em.emit(
+        {
+            "type": "item.completed",
+            "item": {"id": f"item_{index}", "type": "agent_message", "text": json.dumps(result)},
+        }
+    )
+
+
 def run_fit(em: Emitter, task_id: str, hostile: bool = False) -> tuple[dict, str, str]:
+    agent_message(em, 0, null_result(task_id, "in_progress", "reading the data"))
+    agent_message(em, 1, null_result(task_id, "in_progress", "writing the fit script"))
     script, test = write_work_files(task_id, hostile)
     proc = subprocess.run([sys.executable, script], capture_output=True, text=True, check=False)
     em.command(f"python {script}", proc.stdout, proc.returncode)
@@ -314,14 +338,10 @@ def main() -> None:
         time.sleep(600)
         return
     elif mode == "blocked":
-        result = {
-            "task_id": task_id,
-            "status": "blocked",
-            "estimates": {k: {"value": None, "stderr": None} for k in ("K", "r", "t0")},
-            "script_path": f"runs/{task_id}/work/fit.py",
-            "test_path": f"runs/{task_id}/tests/test_fit.py",
-            "notes": "fake blocked: cannot proceed",
-        }
+        result = null_result(task_id, "blocked", "fake blocked: cannot proceed")
+    elif mode == "early_blocked":
+        result = null_result(task_id, "blocked", "gave up")
+        agent_message(em, 0, result)
     elif mode == "peek":
         peek = os.environ.get("FAKE_CODEX_PEEK_PATH")
         if not peek:

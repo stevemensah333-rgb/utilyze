@@ -482,12 +482,33 @@ def check_result_schema(run: _Run, done: Mapping[str, Check]) -> Check:
     return _pass("valid against the task's result schema")
 
 
+def _commands_run(run: _Run) -> str:
+    """Diagnostic only: how many command_execution items the events show as completed."""
+    data, why = _read_capped(run.root, f"{run.run_rel}/events.jsonl", EVENTS_MAX_BYTES)
+    if data is None:
+        return f"commands run: unknown (events.jsonl {why})"
+    count = 0
+    for raw in data.split(b"\n"):
+        try:
+            event = json.loads(raw)
+        except ValueError:
+            continue
+        item = event.get("item") if isinstance(event, dict) else None
+        if (
+            event.get("type") == "item.completed"
+            and isinstance(item, dict)
+            and item.get("type") == "command_execution"
+        ):
+            count += 1
+    return f"commands run: {count}" + (" (gave up without trying)" if count == 0 else "")
+
+
 def check_result_status(run: _Run, done: Mapping[str, Check]) -> Check:
     if run.result is None:
         return _skip("result_schema did not pass")
     status = run.result["status"]
     if status != "completed":
-        return _fail([f"status is {status}"])
+        return _fail([f"status is {status}"], f"status is {status}; {_commands_run(run)}")
     return _pass("status is completed")
 
 

@@ -274,6 +274,51 @@ def test_rejects_blocked_result(settings, conn, monkeypatch):
     assert status_of(v, "result_schema") == "pass"
     assert status_of(v, "result_status") == "fail"
     assert "result_status: status is blocked" in v["reasons"]
+    # the fake `blocked` mode runs no commands, so the diagnostic shows 0
+    detail = v["checks"]["result_status"]["detail"]
+    assert detail == "status is blocked; commands run: 0 (gave up without trying)"
+
+
+def test_early_blocked_detail_counts_zero_commands(settings, conn, monkeypatch):
+    make_run(settings, conn, "early_blocked", monkeypatch)
+    v = verify_task(settings, conn, TID)
+    assert v["verdict"] == "REJECTED"
+    assert "result_status: status is blocked" in v["reasons"]
+    assert "commands run: 0 (gave up without trying)" in v["checks"]["result_status"]["detail"]
+
+
+def test_blocked_after_commands_reports_count(settings, conn, monkeypatch):
+    wt = make_run(settings, conn, "success", monkeypatch)
+    result = json.loads((wt / RUN / "result.json").read_text("utf-8"))
+    result["status"] = "blocked"
+    rewrite_artifact(wt, f"{RUN}/result.json", json.dumps(result))
+    v = verify_task(settings, conn, TID)
+    detail = v["checks"]["result_status"]["detail"]
+    assert detail == "status is blocked; commands run: 1"
+    assert v["reasons"].count("result_status: status is blocked") == 1
+
+
+def test_in_progress_final_status_rejected(settings, conn, monkeypatch):
+    wt = make_run(settings, conn, "success", monkeypatch)
+    result = json.loads((wt / RUN / "result.json").read_text("utf-8"))
+    result["status"] = "in_progress"
+    rewrite_artifact(wt, f"{RUN}/result.json", json.dumps(result))
+    v = verify_task(settings, conn, TID)
+    assert v["verdict"] == "REJECTED"
+    assert "result_status: status is in_progress" in v["reasons"]
+
+
+def test_completed_with_null_estimates_rejected(settings, conn, monkeypatch):
+    wt = make_run(settings, conn, "success", monkeypatch)
+    result = json.loads((wt / RUN / "result.json").read_text("utf-8"))
+    for k in ("K", "r", "t0"):
+        result["estimates"][k] = {"value": None, "stderr": None}
+    rewrite_artifact(wt, f"{RUN}/result.json", json.dumps(result))
+    v = verify_task(settings, conn, TID)
+    assert v["verdict"] == "REJECTED"
+    assert status_of(v, "result_schema") == "pass"
+    assert status_of(v, "estimates") == "fail"
+    assert "estimates: K missing or not a number" in v["reasons"]
 
 
 def test_rejects_wrong_estimates(settings, conn, monkeypatch):

@@ -172,7 +172,7 @@ def test_check_missing_key():
 def test_result_schema_is_strict():
     schema = json.loads((TASK_DIR / "result.schema.json").read_text(encoding="utf-8"))
     assert "2020-12" in schema["$schema"]
-    assert schema["properties"]["status"]["enum"] == ["completed", "blocked"]
+    assert schema["properties"]["status"]["enum"] == ["completed", "blocked", "in_progress"]
     seen = []
 
     def walk(node):
@@ -229,3 +229,42 @@ def test_honest_fit_passes_tolerance_for_seeds_1_to_200():
                 f"est K={popt[0]:.4g} r={popt[1]:.4g} t0={popt[2]:.4g}; {reasons}"
             )
     assert not failures, f"{len(failures)} failing seeds:\n" + "\n".join(failures)
+
+
+def _schema_result(status):
+    nulls = {"value": None, "stderr": None}
+    return {
+        "task_id": "t",
+        "status": status,
+        "estimates": {"K": dict(nulls), "r": dict(nulls), "t0": dict(nulls)},
+        "script_path": "a.py",
+        "test_path": "b.py",
+        "notes": "n",
+    }
+
+
+@pytest.mark.parametrize("status", ["in_progress", "blocked", "completed"])
+def test_schema_accepts_all_null_estimates(status):
+    import jsonschema
+
+    schema = json.loads((TASK_DIR / "result.schema.json").read_text(encoding="utf-8"))
+    jsonschema.validate(_schema_result(status), schema)  # completed: verifier enforces numbers
+
+
+def test_schema_rejects_unknown_status():
+    import jsonschema
+
+    schema = json.loads((TASK_DIR / "result.schema.json").read_text(encoding="utf-8"))
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(_schema_result("done"), schema)
+
+
+def test_check_rejects_completed_with_null_estimates():
+    nulls = {k: {"value": None, "stderr": None} for k in ("K", "r", "t0")}
+    reasons = check(nulls, TRUTH, 0.05)
+    assert reasons == [f"{k} missing or not a number" for k in ("K", "r", "t0")]
+
+
+def test_task_md_mentions_in_progress():
+    text = (TASK_DIR / "task.md").read_text(encoding="utf-8")
+    assert "in_progress" in text and "blocked" in text

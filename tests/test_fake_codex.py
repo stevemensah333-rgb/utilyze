@@ -106,8 +106,10 @@ def test_success_writes_result_and_events(wt):
         "cached_input_tokens": 0,
         "output_tokens": 567,
     }
-    cmds = [e for e in ev if e["type"] == "item.completed"]
-    assert cmds and cmds[0]["item"]["type"] == "command_execution"
+    cmds = [
+        e for e in ev if e["type"] == "item.completed" and e["item"]["type"] == "command_execution"
+    ]
+    assert cmds
     assert {"command", "aggregated_output", "exit_code"} <= set(cmds[0]["item"])
     text = out_file(wt).read_text()
     assert text.endswith("\n")
@@ -388,3 +390,52 @@ def test_model_error_mode_matches_real_fixture_shapes(wt):
     assert ev[1]["item"]["type"] == "error" and "gpt-x" in ev[1]["item"]["message"]
     assert "gpt-x" in ev[-1]["error"]["message"] and "model_not_found" in ev[-1]["error"]["message"]
     assert not (wt / "o.json").exists()
+
+
+def _agent_messages(ev):
+    return [
+        json.loads(e["item"]["text"])
+        for e in ev
+        if e["type"] == "item.completed" and e["item"]["type"] == "agent_message"
+    ]
+
+
+def _commands(ev):
+    return [
+        e for e in ev if e["type"] == "item.completed" and e["item"]["type"] == "command_execution"
+    ]
+
+
+def test_early_blocked_mode(wt):
+    r = run_fake(wt, "early_blocked")
+    assert r.returncode == 0
+    ev = events(r)
+    assert [e["type"] for e in ev] == [
+        "thread.started",
+        "turn.started",
+        "item.completed",
+        "turn.completed",
+    ]
+    assert not _commands(ev)
+    (msg,) = _agent_messages(ev)
+    jsonschema.validate(msg, RESULT_SCHEMA)
+    assert msg["status"] == "blocked" and msg["notes"] == "gave up"
+    assert all(v == {"value": None, "stderr": None} for v in msg["estimates"].values())
+    result = json.loads(out_file(wt).read_text())
+    assert result == msg
+    assert ev[-1]["usage"]
+
+
+def test_success_emits_progress_before_commands(wt):
+    ev = events(run_fake(wt, "success"))
+    msgs = _agent_messages(ev)
+    assert 1 <= len(msgs) <= 2
+    for m in msgs:
+        jsonschema.validate(m, RESULT_SCHEMA)
+        assert m["status"] == "in_progress"
+        assert all(v == {"value": None, "stderr": None} for v in m["estimates"].values())
+    first_cmd = next(
+        i for i, e in enumerate(ev) if e.get("item", {}).get("type") == "command_execution"
+    )
+    last_msg = max(i for i, e in enumerate(ev) if e.get("item", {}).get("type") == "agent_message")
+    assert last_msg < first_cmd

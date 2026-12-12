@@ -149,6 +149,7 @@ Per claimed task:
    needs is passed explicitly with a flag or `-c`; the full argument list is recorded in the
    receipt's `codex_command`.
    A wall-clock timeout (config, default 20 min) kills the process and marks the task `interrupted`.
+   Every task that uses --output-schema must include an `in_progress` status, because Codex applies the schema to every assistant message, including progress commentary (finding from Q1 attempt 1).
 5. Collect: exit code, session id and token usage from the events (parse defensively; see 5.7),
    the list of changed files from `git status --porcelain`, SHA-256 of every file under
    `runs/<task_id>/`.
@@ -277,9 +278,10 @@ Threat notes (what stops a worker from reporting the answer without doing the wo
   is not changed to make them pass.
 - `task.md`: asks the worker to write a fitting script in `runs/{task_id}/work/`, a pytest test in
   `runs/{task_id}/tests/` that reruns the fit, run both with `{python}`, and return the result JSON.
-- `result.schema.json`: `{task_id, status: completed|blocked, estimates: {K, r, t0: {value, stderr}},
+- `result.schema.json`: `{task_id, status: completed|blocked|in_progress, estimates: {K, r, t0: {value, stderr}},
   script_path, test_path, notes}`. All properties required, `additionalProperties: false`
-  (structured-output schemas usually require this).
+  (structured-output schemas usually require this). `in_progress` is for progress messages; only
+  `completed` can pass verification.
 - `check.py`: pass if each estimate is within relative tolerance of truth. Default tolerance 5%
   (`config.py`); fixed before the first live run and recorded in the report.
 

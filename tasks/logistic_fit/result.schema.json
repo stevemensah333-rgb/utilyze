@@ -19,7 +19,8 @@
       "type": "string",
       "enum": [
         "completed",
-        "blocked"
+        "blocked",
+        "in_progress"
       ]
     },
     "estimates": {
