@@ -62,7 +62,7 @@ MAX_WALK_ENTRIES = 100_000
 # because it runs with its own PYTHONPYCACHEPREFIX.
 CACHE_DIRS = frozenset({"__pycache__", ".pytest_cache"})
 # OS junk a file browser may drop into the run dir (gitignored); never copied or run.
-JUNK_FILES = frozenset({".DS_Store", "Thumbs.db"})
+JUNK_FILES = frozenset({".DS_Store", "Thumbs.db", "desktop.ini"})
 VERDICT_TMP = re.compile(r"\.verdict\..*\.tmp")
 # Controller ruling (fix round 1): a path mention is a hit unless the next character could
 # continue a file name. So shell punctuation (; ) | & > < ` , : }), separators, quotes,
@@ -386,7 +386,12 @@ def check_receipt_schema(run: _Run, done: Mapping[str, Check]) -> Check:
         for key, want in expected.items()
         if rec[key] != want
     ]
-    return _fail(reasons) if reasons else _pass("valid; task_id, task_type, run_branch match")
+    status, code = rec["exit_status"], rec["exit_code"]
+    if status != "completed" or code != 0:
+        reasons.append(f"run did not complete (exit_status {status}, exit_code {code})")
+    if reasons:
+        return _fail(reasons)
+    return _pass("valid; task_id, task_type, run_branch match; run completed with exit code 0")
 
 
 def check_artifact_hashes(run: _Run, done: Mapping[str, Check]) -> Check:
@@ -596,9 +601,10 @@ def _overlaps(a: Path, b: Path) -> bool:
 def check_worker_tests(run: _Run, done: Mapping[str, Check]) -> Check:
     """Runs LAST, after every evidence check has read what it needs: worker code is not
     sandboxed, so it must not be able to change anything the verdict depends on. It runs on
-    a temporary copy of runs/<id>/, never in the checkout."""
-    for name in ("receipt_schema", "artifact_hashes", "changed_files_scope"):
-        if done[name].status != "pass":
+    a temporary copy of runs/<id>/, never in the checkout. It runs only if every earlier
+    check passed: worker code is never run for a run that is already rejected."""
+    for name in CHECKS:
+        if name in done and done[name].status != "pass":
             return _skip(f"{name} did not pass; worker code not run")
     copy_root = Path(tempfile.mkdtemp(prefix="pilot-verify-copy-"))
     aux = Path(tempfile.mkdtemp(prefix="pilot-verify-aux-"))

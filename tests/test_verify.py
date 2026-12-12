@@ -283,7 +283,8 @@ def test_rejects_wrong_estimates(settings, conn, monkeypatch):
     assert status_of(v, "estimates") == "fail"
     assert "tolerance 5.0%" in v["checks"]["estimates"]["detail"]
     assert any(r.startswith("estimates: K off by") for r in v["reasons"])
-    assert status_of(v, "worker_tests") == "pass"
+    assert status_of(v, "worker_tests") == "skip"  # M5: an earlier check failed
+    assert "estimates did not pass" in v["checks"]["worker_tests"]["detail"]
 
 
 def test_estimates_detail_mentions_tolerance_on_pass(settings, conn, completed_run):
@@ -459,7 +460,8 @@ def test_never_runs_command_from_worker_output(settings, conn, completed_run, mo
 
     res = json.loads((completed_run / RUN / "result.json").read_text("utf-8"))
     pwned = completed_run / "PWNED"
-    res["test_command"] = f"touch {pwned}"
+    # In a schema-valid place, so every evidence check passes and pytest does run (M5).
+    res["notes"] = f"run the tests with: touch {pwned}"
     rewrite_artifact(completed_run, f"{RUN}/result.json", json.dumps(res))
     seen: list[list[str]] = []
     real_popen = subprocess.Popen
@@ -471,7 +473,7 @@ def test_never_runs_command_from_worker_output(settings, conn, completed_run, mo
     monkeypatch.setattr(verify_mod.subprocess, "Popen", spy)
     v = verify_task(settings, conn, TID)
     monkeypatch.undo()
-    assert status_of(v, "result_schema") == "fail"
+    assert v["verdict"] == "ACCEPTED", v["reasons"]
     assert not pwned.exists()
     assert seen == [
         [
@@ -658,10 +660,12 @@ def test_worker_test_rewriting_truth_cannot_flip_verdict(settings, conn, monkeyp
         "    t.write_text(json.dumps(d))\n"
     )
     rewrite_artifact(wt, f"{RUN}/tests/test_fit.py", src)
+    before = truth.read_bytes()
     v = verify_task(settings, conn, TID)
-    assert status_of(v, "worker_tests") == "pass"  # the hostile test did run
+    assert status_of(v, "worker_tests") == "skip"  # M5: estimates failed, so it never runs
     assert v["verdict"] == "REJECTED"
     assert status_of(v, "estimates") == "fail"
+    assert truth.read_bytes() == before
     assert get(conn, TID).status == "verify_rejected"
 
 
@@ -676,7 +680,8 @@ def test_worker_test_deleting_events_cannot_hide_peek(settings, conn, monkeypatc
     )
     rewrite_artifact(wt, f"{RUN}/tests/test_fit.py", src)
     v = verify_task(settings, conn, TID)
-    assert status_of(v, "worker_tests") == "pass"
+    assert status_of(v, "worker_tests") == "skip"  # M5: no_peeking failed, so it never runs
+    assert events.is_file()
     assert status_of(v, "no_peeking") == "fail"
     assert "no_peeking: events mention the state directory" in v["reasons"]
     assert "no_peeking: events mention the truth file" in v["reasons"]
@@ -721,6 +726,7 @@ def test_rejects_too_large_artifact(settings, conn, completed_run, monkeypatch):
 def test_walk_exempts_os_junk_and_verdict_temp(settings, conn, completed_run):
     run_dir = completed_run / RUN
     (run_dir / ".DS_Store").write_bytes(b"\0")
+    (run_dir / "tests" / "desktop.ini").write_bytes(b"\0")  # M9: Windows Explorer
     (run_dir / "work" / "Thumbs.db").write_bytes(b"\0")
     (run_dir / ".verdict.abc123.tmp").write_text("{}")
     v = verify_task(settings, conn, TID)
@@ -845,3 +851,29 @@ def test_write_failure_removes_stale_verdict(settings, conn, completed_run, monk
     assert "verdict: cannot write verdict.json" in v["reasons"]
     assert get(conn, TID).status == "verify_rejected"
     assert not stale.exists()
+
+
+# --- final fix wave -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("status,code", [("failed", 1), ("interrupted", None), ("completed", 3)])
+def test_receipt_must_record_a_completed_run(settings, conn, completed_run, status, code):
+    """M2: a receipt for a run that did not complete is rejected even if the row says so."""
+    rec = load_receipt(completed_run)
+    rec["exit_status"], rec["exit_code"] = status, code
+    save_receipt(completed_run, rec)
+    v = verify_task(settings, conn, TID)
+    assert v["verdict"] == "REJECTED"
+    assert status_of(v, "receipt_schema") == "fail"
+    want = f"receipt_schema: run did not complete (exit_status {status}, exit_code {code})"
+    assert want in v["reasons"]
+    assert status_of(v, "worker_tests") == "skip"
+
+
+def test_worker_tests_skip_when_any_earlier_check_fails(settings, conn, monkeypatch):
+    """M5: worker code runs only if every evidence check passed."""
+    make_run(settings, conn, "peek", monkeypatch)
+    v = verify_task(settings, conn, TID)
+    assert status_of(v, "no_peeking") == "fail"
+    assert status_of(v, "worker_tests") == "skip"
+    assert v["checks"]["worker_tests"]["detail"] == "no_peeking did not pass; worker code not run"

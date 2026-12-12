@@ -33,8 +33,9 @@ def _msg(what: str, p: subprocess.CompletedProcess[str]) -> str:
     return f"{what}: rc={p.returncode}\nstdout:\n{p.stdout}\nstderr:\n{p.stderr}"
 
 
-# A blocked worker writes null estimates and no tests, so those checks fail too, by design.
-BY_DESIGN_EXTRA = {"blocked": {"estimates", "worker_tests"}}
+# A blocked worker writes null estimates, so that check fails too, by design. worker_tests is
+# skipped (not failed): worker code never runs once an earlier check has failed.
+BY_DESIGN_EXTRA = {"blocked": {"estimates"}}
 
 CASES = [
     ("success", 0, "completed", 0, "ACCEPTED", None),
@@ -119,6 +120,8 @@ def test_end_to_end(
     failing = {k for k, v in checks.items() if v["status"] == "fail"}
     expected = {failed_check, *BY_DESIGN_EXTRA.get(mode, set())} if failed_check else set()
     assert failing == expected, str(data)
+    if failed_check:
+        assert checks["worker_tests"]["status"] == "skip", str(data)
     if failed_check:
         assert any(r.startswith(f"{failed_check}:") for r in data["reasons"]), str(data["reasons"])
     else:
