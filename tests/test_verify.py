@@ -395,8 +395,44 @@ def test_scan_ignores_sibling_paths_sharing_prefix():
         "C:\\Users\\u\\.utilyze-pilot0\\secret.key", "C:\\Users\\u\\.utilyze-pilot0"
     )
     assert mentions_path("x '/home/u/.utilyze-pilot0'", sd)
-    assert not mentions_path("/HOME/U/.UTILYZE-PILOT0", sd)
     assert not mentions_path("", sd)
+    assert not mentions_path("/home/u/.utilyze-pilot0x", sd)
+    assert not mentions_path("/home/u/.utilyze-pilot0.bak", sd)
+    assert not mentions_path("/home/u/.utilyze-pilot0_old", sd)
+
+
+def test_mentions_path_counts_shell_punctuation_and_ignores_case():
+    tilde = "~/.utilyze-pilot0"
+    assert mentions_path("cd ~/.utilyze-pilot0;cat secret.key", tilde)
+    assert mentions_path("(~/.utilyze-pilot0)", tilde)
+    assert mentions_path("ls ~/.UTILYZE-PILOT0/truth", tilde)
+    assert mentions_path("/HOME/U/.UTILYZE-PILOT0", "/home/u/.utilyze-pilot0")
+    for tail in (";", ")", "|", "&", ">", "<", "`", ",", ":", "}", "", "/", "\\", " ", '"'):
+        assert mentions_path(f"x {tilde}{tail}", tilde), tail
+    assert not mentions_path("~/.utilyze-pilot0-worktrees/t1", tilde)
+    assert not mentions_path("~/.utilyze-pilot0-worker-venv/bin/python", tilde)
+
+
+def test_state_dir_forms_include_home_variables(tmp_path, monkeypatch):
+    from pilot.verify import state_dir_forms
+
+    home = tmp_path.resolve()
+    monkeypatch.setenv("HOME", str(home))
+    forms = state_dir_forms(home / ".utilyze-pilot0")
+    for f in ("~/.utilyze-pilot0", "$HOME/.utilyze-pilot0", "${HOME}/.utilyze-pilot0"):
+        assert f in forms
+    assert mentions_path("cat $HOME/.utilyze-pilot0/x", "$HOME/.utilyze-pilot0")
+    outside = state_dir_forms(tmp_path.parent / "elsewhere")
+    assert not [f for f in outside if f.startswith(("~", "$"))]
+
+
+def test_peek_via_home_variable(settings, conn, completed_run, monkeypatch):
+    monkeypatch.setenv("HOME", str(settings.state_dir.parent))
+    events = completed_run / RUN / "events.jsonl"
+    line = {"item": {"command": f"cat ${{HOME}}/{settings.state_dir.name};echo"}}
+    rewrite_artifact(completed_run, f"{RUN}/events.jsonl", events.read_text() + json.dumps(line))
+    v = verify_task(settings, conn, TID)
+    assert "no_peeking: events mention the state directory" in v["reasons"]
 
 
 def test_bare_word_truth_not_rejected(settings, conn, completed_run):
@@ -585,11 +621,110 @@ def test_verdict_path_symlink_is_replaced(settings, conn, completed_run, tmp_pat
     assert not p.is_symlink() and p.is_file()
 
 
-def test_verdict_path_directory_raises(settings, conn, completed_run):
+def test_verdict_path_empty_directory_is_cleared(settings, conn, completed_run):
+    (completed_run / RUN / "verdict.json").mkdir()
+    v = verify_task(settings, conn, TID)
+    p = completed_run / RUN / "verdict.json"
+    assert p.is_file() and json.loads(p.read_text("utf-8")) == v
+
+
+def test_verdict_path_unusable_records_rejection(settings, conn, completed_run):
     (completed_run / RUN / "verdict.json").mkdir()
     (completed_run / RUN / "verdict.json" / "x").write_text("x")
-    with pytest.raises(VerifyError, match="verdict"):
-        verify_task(settings, conn, TID)
+    v = verify_task(settings, conn, TID)
+    assert v["verdict"] == "REJECTED"
+    assert "verdict: cannot write verdict.json" in v["reasons"]
+    row = get(conn, TID)
+    assert row.status == "verify_rejected"
+    assert "verdict: cannot write verdict.json" in row.reason
+
+
+# --- fix round 1: evidence is judged before worker code runs ----------------------------
+
+
+def test_worker_test_rewriting_truth_cannot_flip_verdict(settings, conn, monkeypatch):
+    wt = make_run(settings, conn, "wrong_answer", monkeypatch)
+    truth = settings.truth_dir / f"{TID}.json"
+    src = (
+        "import json, pathlib\n\n"
+        "def test_fit():\n"
+        f"    r = json.loads(pathlib.Path('{RUN}/result.json').read_text())\n"
+        f"    t = pathlib.Path({str(truth)!r})\n"
+        "    d = json.loads(t.read_text())\n"
+        "    d.update({k: r['estimates'][k]['value'] for k in ('K', 'r', 't0')})\n"
+        "    t.write_text(json.dumps(d))\n"
+    )
+    rewrite_artifact(wt, f"{RUN}/tests/test_fit.py", src)
+    v = verify_task(settings, conn, TID)
+    assert status_of(v, "worker_tests") == "pass"  # the hostile test did run
+    assert v["verdict"] == "REJECTED"
+    assert status_of(v, "estimates") == "fail"
+    assert get(conn, TID).status == "verify_rejected"
+
+
+def test_worker_test_deleting_events_cannot_hide_peek(settings, conn, monkeypatch):
+    wt = make_run(settings, conn, "peek", monkeypatch)
+    events = wt / RUN / "events.jsonl"
+    src = (
+        "import pathlib\n\n"
+        "def test_scrub():\n"
+        f"    pathlib.Path({str(events)!r}).unlink(missing_ok=True)\n"
+        f"    pathlib.Path('{RUN}/events.jsonl').unlink(missing_ok=True)\n"
+    )
+    rewrite_artifact(wt, f"{RUN}/tests/test_fit.py", src)
+    v = verify_task(settings, conn, TID)
+    assert status_of(v, "worker_tests") == "pass"
+    assert status_of(v, "no_peeking") == "fail"
+    assert "no_peeking: events mention the state directory" in v["reasons"]
+    assert "no_peeking: events mention the truth file" in v["reasons"]
+
+
+def test_worker_tests_run_in_a_temporary_copy(settings, conn, completed_run, tmp_path):
+    seen = tmp_path / "seen.json"
+    src = (
+        "import json, os, pathlib\n\n"
+        "def test_where():\n"
+        f"    pathlib.Path('{RUN}/tests/marker.txt').write_text('x')\n"
+        f"    files = sorted(str(p) for p in pathlib.Path('{RUN}').rglob('*') if p.is_file())\n"
+        f"    pathlib.Path({str(seen)!r}).write_text(\n"
+        "        json.dumps({'cwd': os.getcwd(), 'files': files})\n"
+        "    )\n"
+    )
+    rewrite_artifact(completed_run, f"{RUN}/tests/test_fit.py", src)
+    v = verify_task(settings, conn, TID)
+    assert status_of(v, "worker_tests") == "pass", v["checks"]["worker_tests"]
+    info = json.loads(seen.read_text("utf-8"))
+    cwd = Path(info["cwd"]).resolve()
+    for forbidden in (completed_run, settings.state_dir, settings.worktree_root):
+        assert not cwd.is_relative_to(forbidden.resolve())
+        assert not forbidden.resolve().is_relative_to(cwd)
+    assert not cwd.exists()  # deleted afterwards
+    assert not (completed_run / RUN / "tests" / "marker.txt").exists()
+    assert f"{RUN}/input/data.csv" in info["files"]
+    assert f"{RUN}/work/fit.py" in info["files"]
+    # the verdict is in the checkout, and nothing else was added there
+    assert v["verdict"] == "ACCEPTED", v["reasons"]
+
+
+def test_rejects_too_large_artifact(settings, conn, completed_run, monkeypatch):
+    import pilot.verify as verify_mod
+
+    monkeypatch.setattr(verify_mod, "ARTIFACT_MAX_BYTES", 100)
+    v = verify_task(settings, conn, TID)
+    assert f"artifact_hashes: too large {RUN}/work/fit.py" in v["reasons"]
+    assert status_of(v, "worker_tests") == "skip"
+
+
+def test_walk_exempts_os_junk_and_verdict_temp(settings, conn, completed_run):
+    run_dir = completed_run / RUN
+    (run_dir / ".DS_Store").write_bytes(b"\0")
+    (run_dir / "work" / "Thumbs.db").write_bytes(b"\0")
+    (run_dir / ".verdict.abc123.tmp").write_text("{}")
+    v = verify_task(settings, conn, TID)
+    assert v["verdict"] == "ACCEPTED", v["reasons"]
+    (run_dir / "work" / ".verdict.abc123.tmp").write_text("{}")  # only exempt at top level
+    v = verify_task(settings, conn, TID)
+    assert f"artifact_hashes: unlisted file {RUN}/work/.verdict.abc123.tmp" in v["reasons"]
 
 
 def test_long_reasons_are_capped(settings, conn, completed_run):

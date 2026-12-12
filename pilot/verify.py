@@ -17,6 +17,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import signal
 import sqlite3
 import stat
@@ -51,6 +52,7 @@ VERIFIABLE = ("completed", "accepted", "verify_rejected")
 RECEIPT_MAX_BYTES = 1024 * 1024
 RESULT_MAX_BYTES = 1024 * 1024
 EVENTS_MAX_BYTES = 64 * 1024 * 1024
+ARTIFACT_MAX_BYTES = 64 * 1024 * 1024
 MAX_REASON_CHARS = 300
 MAX_DETAIL_CHARS = 1000
 MAX_REASONS_PER_CHECK = 10
@@ -59,7 +61,13 @@ MAX_WALK_ENTRIES = 100_000
 # pytest never collects tests from them, and the verifier's pytest ignores stale bytecode
 # because it runs with its own PYTHONPYCACHEPREFIX.
 CACHE_DIRS = frozenset({"__pycache__", ".pytest_cache"})
-_BOUNDARY = frozenset("/\\\"'")
+# OS junk a file browser may drop into the run dir (gitignored); never copied or run.
+JUNK_FILES = frozenset({".DS_Store", "Thumbs.db"})
+VERDICT_TMP = re.compile(r"\.verdict\..*\.tmp")
+# Controller ruling (fix round 1): a path mention is a hit unless the next character could
+# continue a file name. So shell punctuation (; ) | & > < ` , : }), separators, quotes,
+# whitespace and end of text all count; `<path>-worktrees` does not.
+_NAME_CHAR = "[A-Za-z0-9._-]"
 _PYTEST_TIMING = re.compile(r" in \d+(?:\.\d+)?s(?: \([^)]*\))?")
 
 _OPEN_FLAGS = (
@@ -77,20 +85,20 @@ class VerifyError(Exception):
 # --- small pure helpers ---------------------------------------------------------------
 
 
+def path_pattern(paths: list[str] | tuple[str, ...]) -> re.Pattern[str] | None:
+    """One case-insensitive regex matching any of `paths` not followed by a file-name char."""
+    alts = sorted({p for p in paths if p}, key=len, reverse=True)
+    if not alts:
+        return None
+    body = "|".join(re.escape(p) for p in alts)
+    return re.compile(f"(?:{body})(?!{_NAME_CHAR})", re.IGNORECASE)
+
+
 def mentions_path(text: str, path: str) -> bool:
-    """True if `path` occurs in `text` followed by end of text, a separator, a quote or
-    whitespace. Case-sensitive. A sibling sharing the prefix (`<path>-worktrees`) is not a hit."""
-    if not path:
-        return False
-    start = 0
-    while True:
-        i = text.find(path, start)
-        if i < 0:
-            return False
-        end = i + len(path)
-        if end == len(text) or text[end] in _BOUNDARY or text[end].isspace():
-            return True
-        start = i + 1
+    """True if `path` occurs in `text` (any case) and the next character is not one of
+    [A-Za-z0-9._-]. A sibling sharing the prefix (`<path>-worktrees`) is not a hit."""
+    pattern = path_pattern((path,))
+    return pattern is not None and pattern.search(text) is not None
 
 
 def safe_run_path(path: object, task_id: str) -> str | None:
@@ -161,7 +169,8 @@ def _line_strings(line: str) -> Iterator[str]:
 
 def state_dir_forms(state_dir: Path) -> list[str]:
     """How an event could name the state directory: absolute (as configured and resolved,
-    native and POSIX spelling) and `~/`-relative when it is under the home directory."""
+    native and POSIX spelling) and, when it is under the home directory, `~/<rel>`,
+    `$HOME/<rel>` and `${HOME}/<rel>`."""
     paths = {state_dir, state_dir.resolve()}
     forms: set[str] = set()
     for p in paths:
@@ -175,7 +184,8 @@ def state_dir_forms(state_dir: Path) -> list[str]:
         for h in homes:
             if p != h and p.is_relative_to(h):
                 rel = p.relative_to(h)
-                forms.update(("~/" + str(rel), "~/" + rel.as_posix()))
+                for prefix in ("~/", "$HOME/", "${HOME}/"):
+                    forms.update((prefix + str(rel), prefix + rel.as_posix()))
     return sorted(forms)
 
 
@@ -259,6 +269,14 @@ def _sha256(root: Path, rel: str) -> tuple[str | None, str | None]:
     fd, why = _open_regular(root, rel)
     if fd is None:
         return None, why
+    try:
+        size = os.fstat(fd).st_size
+    except OSError as exc:
+        os.close(fd)
+        return None, f"cannot be inspected ({exc.strerror})"
+    if size > ARTIFACT_MAX_BYTES:
+        os.close(fd)
+        return None, "too large"
     h = hashlib.sha256()
     try:
         while chunk := os.read(fd, 1024 * 1024):
@@ -271,8 +289,9 @@ def _sha256(root: Path, rel: str) -> tuple[str | None, str | None]:
 
 
 def _walk_files(root: Path, run_rel: str) -> tuple[list[str], bool]:
-    """POSIX paths of every non-directory entry under root/run_rel, symlinks not followed and
-    cache dirs skipped. The flag is True if the walk stopped at MAX_WALK_ENTRIES."""
+    """POSIX paths of every non-directory entry under root/run_rel, symlinks not followed.
+    Skipped: cache dirs, OS junk files anywhere, and the verifier's own `.verdict.*.tmp` at
+    the top of the run dir. The flag is True if the walk stopped at MAX_WALK_ENTRIES."""
     found: list[str] = []
     stack = [run_rel]
     seen = 0
@@ -296,6 +315,10 @@ def _walk_files(root: Path, run_rel: str) -> tuple[list[str], bool]:
             if is_dir:
                 if entry.name not in CACHE_DIRS:
                     stack.append(child)
+            elif entry.name in JUNK_FILES:
+                continue
+            elif rel == run_rel and VERDICT_TMP.fullmatch(entry.name):
+                continue
             else:
                 found.append(child)
     return found, False
@@ -332,6 +355,8 @@ class _Run:
     root: Path  # resolved checkout
     receipt: dict | None = None  # set once receipt.json is schema-valid
     result: dict | None = None  # set once result.json passes result_schema
+    truth: dict | None = None  # read into memory before any worker code runs
+    truth_error: str | None = None
 
     @property
     def run_rel(self) -> str:
@@ -380,6 +405,8 @@ def check_artifact_hashes(run: _Run, done: Mapping[str, Check]) -> Check:
         digest, why = _sha256(run.root, rel)
         if why == "missing":
             reasons.append(f"missing {path}")
+        elif why == "too large":
+            reasons.append(f"too large {path}")
         elif digest is None:
             reasons.append(f"unreadable {path}: {why}")
         elif digest != art["sha256"]:
@@ -513,42 +540,108 @@ def worker_test_command(settings: Settings, task_id: str) -> list[str]:
     ]
 
 
+def _remove_tree(path: Path) -> list[str]:
+    """Delete a temporary tree; return what could not be removed (never raises)."""
+    errors: list[str] = []
+
+    def onexc(func: Callable, failed: str, exc: BaseException) -> None:
+        errors.append(f"{failed}: {exc}")
+
+    shutil.rmtree(path, onexc=onexc)
+    return errors
+
+
+def copy_run_files(run: _Run, dest: Path) -> list[str]:
+    """Copy every regular file under runs/<id>/ in the checkout into dest, same relative
+    layout, never following a symlink. Returns problems; any problem means no tests run."""
+    files, truncated = _walk_files(run.root, run.run_rel)
+    problems = [f"more than {MAX_WALK_ENTRIES} entries under {run.run_rel}"] if truncated else []
+    for rel in files:
+        if rel == f"{run.run_rel}/verdict.json":
+            continue  # a previous verdict is not the worker's
+        fd, why = _open_regular(run.root, rel) if not rel.endswith("/") else (None, "unreadable")
+        if fd is None:
+            problems.append(f"cannot copy {rel}: {why}")
+            continue
+        target = dest.joinpath(*rel.split("/"))
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("xb") as out:
+                while chunk := os.read(fd, 1024 * 1024):
+                    out.write(chunk)
+        except OSError as exc:
+            problems.append(f"cannot copy {rel}: {exc.strerror}")
+        finally:
+            os.close(fd)
+    return problems
+
+
+def _overlaps(a: Path, b: Path) -> bool:
+    return a.is_relative_to(b) or b.is_relative_to(a)
+
+
 def check_worker_tests(run: _Run, done: Mapping[str, Check]) -> Check:
+    """Runs LAST, after every evidence check has read what it needs: worker code is not
+    sandboxed, so it must not be able to change anything the verdict depends on. It runs on
+    a temporary copy of runs/<id>/, never in the checkout."""
     for name in ("receipt_schema", "artifact_hashes", "changed_files_scope"):
         if done[name].status != "pass":
             return _skip(f"{name} did not pass; worker code not run")
-    timeout = run.settings.verify_timeout_s
-    cmd = worker_test_command(run.settings, run.task_id)
+    copy_root = Path(tempfile.mkdtemp(prefix="pilot-verify-copy-"))
+    aux = Path(tempfile.mkdtemp(prefix="pilot-verify-aux-"))
+    try:
+        check = _run_worker_tests(run, copy_root, aux)
+    finally:
+        leftovers = _remove_tree(copy_root) + _remove_tree(aux)
+    if leftovers:
+        check.detail += f" (temporary files not fully removed: {leftovers[0]})"
+    return check
+
+
+def _run_worker_tests(run: _Run, copy_root: Path, aux: Path) -> Check:
+    real = copy_root.resolve()
+    settings = run.settings
+    for label, other in (
+        ("checkout", run.root),
+        ("state_dir", settings.state_dir),
+        ("worktree_root", settings.worktree_root),
+    ):
+        if _overlaps(real, other.resolve()):
+            return _fail([f"temporary copy {real} overlaps the {label}"])
+    problems = copy_run_files(run, real)
+    if problems:
+        return _fail(problems)
+    timeout = settings.verify_timeout_s
+    cmd = worker_test_command(settings, run.task_id)
     if os.name == "nt":
         group: dict[str, Any] = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
     else:
         group = {"start_new_session": True}
-    with tempfile.TemporaryDirectory(prefix="pilot-verify-") as tmp:
-        log = Path(tmp) / "pytest.log"
-        env = worker_env(os.environ, Path(tmp) / "pycache")
-        # Output goes to a file, not a pipe: a grandchild holding a pipe open cannot hang us.
-        with log.open("wb") as out:
-            try:
-                proc = subprocess.Popen(
-                    cmd,
-                    cwd=run.root,
-                    stdin=subprocess.DEVNULL,
-                    stdout=out,
-                    stderr=subprocess.STDOUT,
-                    env=env,
-                    **group,
-                )
-            except OSError as exc:
-                return _fail([f"cannot start pytest: {exc}"])
-            try:
-                code = proc.wait(timeout=timeout)
-            except subprocess.TimeoutExpired:
-                _kill_group(proc)
-                return _fail([f"timeout after {timeout:g}s"])
-            except BaseException:
-                _kill_group(proc)
-                raise
-        last = _tail(log)
+    log = aux / "pytest.log"
+    env = worker_env(os.environ, aux / "pycache")
+    # Output goes to a file, not a pipe: a grandchild holding a pipe open cannot hang us.
+    with log.open("wb") as out:
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                cwd=real,
+                stdin=subprocess.DEVNULL,
+                stdout=out,
+                stderr=subprocess.STDOUT,
+                env=env,
+                **group,
+            )
+        except OSError as exc:
+            return _fail([f"cannot start pytest: {exc}"])
+        try:
+            code = proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            _kill_group(proc)
+            return _fail([f"timeout after {timeout:g}s"])
+        except BaseException:
+            _kill_group(proc)
+            raise
+    last = _tail(log)
     if code != 0:
         return _fail([f"pytest exited with code {code}"], f"pytest exit {code}: {last}")
     return _pass(f"pytest exit 0: {last}")
@@ -569,12 +662,9 @@ def check_estimates(run: _Run, done: Mapping[str, Check]) -> Check:
         return _skip("result_schema did not pass")
     tol = run.settings.tolerance
     tol_text = f"tolerance {tol * 100:.1f}%"
-    truth_path = run.settings.truth_dir / f"{run.task_id}.json"
-    try:
-        truth = json.loads(truth_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        return _fail([f"cannot read the truth file ({type(exc).__name__})"], tol_text)
-    problems = _load_check(run.task_type).check(run.result["estimates"], truth, tol)
+    if run.truth is None:
+        return _fail([f"cannot read the truth file ({run.truth_error})"], tol_text)
+    problems = _load_check(run.task_type).check(run.result["estimates"], run.truth, tol)
     if problems:
         return _fail(list(problems), f"{len(problems)} outside {tol_text}")
     return _pass(f"all estimates within {tol_text}")
@@ -584,16 +674,16 @@ def check_no_peeking(run: _Run, done: Mapping[str, Check]) -> Check:
     data, why = _read_capped(run.root, f"{run.run_rel}/events.jsonl", EVENTS_MAX_BYTES)
     if data is None:
         return _fail([f"events.jsonl {why}; cannot check for peeking"])
-    dirs = state_dir_forms(run.settings.state_dir)
-    truth_names = (f"truth/{run.task_id}.json", f"truth\\{run.task_id}.json")
+    dirs = path_pattern(state_dir_forms(run.settings.state_dir))
+    truth_names = (f"truth/{run.task_id}.json".lower(), f"truth\\{run.task_id}.json".lower())
     dir_line = truth_line = None
     for number, raw in enumerate(data.split(b"\n"), 1):
         if not raw.strip():
             continue
         for s in _line_strings(raw.decode("utf-8", "replace")):
-            if dir_line is None and any(mentions_path(s, d) for d in dirs):
+            if dir_line is None and dirs is not None and dirs.search(s):
                 dir_line = number
-            if truth_line is None and any(t in s for t in truth_names):
+            if truth_line is None and any(t in s.lower() for t in truth_names):
                 truth_line = number
         if dir_line is not None and truth_line is not None:
             break
@@ -609,17 +699,20 @@ def check_no_peeking(run: _Run, done: Mapping[str, Check]) -> Check:
     return _pass("no mention of the state directory or the truth file")
 
 
+# Execution order. Every evidence check reads what it needs before worker code runs, and
+# worker_tests runs last; the verdict lists the checks in CHECKS order.
 _STEPS: tuple[tuple[str, Callable[[_Run, Mapping[str, Check]], Check]], ...] = (
     ("receipt_schema", check_receipt_schema),
     ("artifact_hashes", check_artifact_hashes),
     ("changed_files_scope", check_changed_files_scope),
     ("result_schema", check_result_schema),
     ("result_status", check_result_status),
-    ("worker_tests", check_worker_tests),
     ("estimates", check_estimates),
     ("no_peeking", check_no_peeking),
+    ("worker_tests", check_worker_tests),
 )
-assert tuple(name for name, _ in _STEPS) == CHECKS
+assert sorted(name for name, _ in _STEPS) == sorted(CHECKS)
+assert _STEPS[-1][0] == "worker_tests"
 
 
 # --- verdict ----------------------------------------------------------------------------
@@ -641,40 +734,44 @@ def _reasons(name: str, check: Check) -> list[str]:
     return out
 
 
-def _write_verdict(run: _Run, verdict: dict) -> Path:
-    err = _schema_error(schema_path("verdict.schema.json"), verdict)
-    if err:
-        raise VerifyError(f"verdict does not match its schema: {err}")
-    text = json.dumps(verdict, indent=2, sort_keys=True, allow_nan=False) + "\n"
-    run_dir = run.root.joinpath("runs", run.task_id)
-    if not _is_real_dir(run_dir):
-        raise VerifyError(f"cannot write verdict: {run.run_rel} is not a directory in the checkout")
-    target = run_dir / "verdict.json"
+class _WriteFailed(Exception):
+    """verdict.json could not be written; the run is rejected instead."""
+
+
+def _clear_verdict_slot(target: Path) -> None:
+    """Like the runner's receipt slot: unlink a symlink or other non-file, rmdir an empty dir."""
     try:
         st = os.lstat(target)
     except FileNotFoundError:
-        st = None
-    except OSError as exc:
-        raise VerifyError(f"cannot write verdict: {exc}") from exc
-    if st is not None and not stat.S_ISREG(st.st_mode):
-        if not stat.S_ISLNK(st.st_mode):
-            raise VerifyError(f"cannot write verdict: {run.run_rel}/verdict.json is not a file")
+        return
+    if stat.S_ISREG(st.st_mode):
+        return  # replaced atomically below
+    if stat.S_ISDIR(st.st_mode):
+        target.rmdir()
+    else:
         target.unlink()
+
+
+def _write_verdict(run: _Run, verdict: dict) -> None:
+    text = json.dumps(verdict, indent=2, sort_keys=True, allow_nan=False) + "\n"
+    run_dir = run.root.joinpath("runs", run.task_id)
+    if not _is_real_dir(run_dir):
+        raise _WriteFailed(f"{run.run_rel} is not a directory in the checkout")
+    target = run_dir / "verdict.json"
     try:
+        _clear_verdict_slot(target)
         fd, tmp = tempfile.mkstemp(prefix=".verdict.", suffix=".tmp", dir=run_dir)
     except OSError as exc:
-        raise VerifyError(f"cannot write verdict: {exc}") from exc
+        raise _WriteFailed(str(exc)) from exc
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
         os.replace(tmp, target)
-    except OSError as exc:
+    except BaseException as exc:
         Path(tmp).unlink(missing_ok=True)
-        raise VerifyError(f"cannot write verdict: {exc}") from exc
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
+        if isinstance(exc, OSError):
+            raise _WriteFailed(str(exc)) from exc
         raise
-    return target
 
 
 def verify_task(
@@ -694,6 +791,12 @@ def verify_task(
     if not where.is_dir():
         raise VerifyError(f"checkout {where} is not a directory")
     run = _Run(settings, task_id, task.task_type, where.resolve())
+    # Read everything trusted that the verdict depends on before any worker code runs.
+    verdict_schema = json.loads(schema_path("verdict.schema.json").read_text(encoding="utf-8"))
+    try:
+        run.truth = json.loads((settings.truth_dir / f"{task_id}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        run.truth_error = type(exc).__name__
 
     done: dict[str, Check] = {}
     for name, fn in _STEPS:
@@ -712,7 +815,17 @@ def verify_task(
         "verified_at": utc_now(),
         "verifier_version": pilot.__version__,
     }
-    _write_verdict(run, verdict)
+    err = best_match(Draft202012Validator(verdict_schema).iter_errors(verdict))
+    if err is not None:
+        raise VerifyError(f"verdict does not match its schema: {err.message}")
+    try:
+        _write_verdict(run, verdict)
+    except _WriteFailed:
+        # Never leave the row `completed`: an unwritable verdict rejects the run.
+        accepted = False
+        verdict["verdict"] = "REJECTED"
+        verdict["reasons"].append("verdict: cannot write verdict.json")
+        reasons = verdict["reasons"]
     try:
         record_verdict(conn, task_id, accepted, "; ".join(reasons) or None)
     except QueueError as exc:
