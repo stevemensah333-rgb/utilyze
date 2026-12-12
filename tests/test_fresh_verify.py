@@ -12,9 +12,21 @@ from tests.test_verify import TID, make_run
 
 
 @pytest.fixture
-def setup(temp_repo):
+def setup(temp_repo, monkeypatch):
     settings = load_settings()
     conn = connect(settings.db_path)
+    from pilot.fresh_verify import capture_original
+    from pilot.q4_runtime import prepare_runtime
+
+    prepare_runtime(settings, conn)
+    real = verify_task
+
+    def original_and_capture(*args, **kwargs):
+        result = real(*args, **kwargs)
+        capture_original(args[0], args[1], args[2])
+        return result
+
+    monkeypatch.setitem(globals(), "verify_task", original_and_capture)
     yield settings, conn
     conn.close()
 
@@ -28,20 +40,20 @@ def test_fresh_clone_matches_without_changing_original(setup, monkeypatch, mode,
     original = verify_task(settings, conn, TID)
     original_bytes = (wt / f"runs/{TID}/verdict.json").read_bytes()
     task = get(conn, TID)
-    real_verify = fresh_verify.verify_task
+    real_git = fresh_verify._git
     observed = []
+    expected_commit = git(["rev-parse", "HEAD"], wt).strip()
 
-    def inspect_clone(settings, conn, task_id, checkout=None, **kwargs):
-        assert checkout != wt and checkout.is_dir()
-        assert (checkout / ".git").is_dir()
-        assert not (checkout / ".git/objects/info/alternates").exists()
-        assert (
-            git(["rev-parse", "HEAD"], checkout).strip() == git(["rev-parse", "HEAD"], wt).strip()
-        )
-        observed.append(checkout)
-        return real_verify(settings, conn, task_id, checkout, **kwargs)
+    def inspect_clone(args, cwd):
+        value = real_git(args, cwd)
+        if args[0] == "checkout":
+            assert cwd != wt and (cwd / ".git").is_dir()
+            assert not (cwd / ".git/objects/info/alternates").exists()
+            assert real_git(["rev-parse", "HEAD"], cwd) == expected_commit
+            observed.append(cwd)
+        return value
 
-    monkeypatch.setattr(fresh_verify, "verify_task", inspect_clone)
+    monkeypatch.setattr(fresh_verify, "_git", inspect_clone)
     result = fresh_verify.verify_fresh(settings, conn, TID)
     assert result["matches"] is True
     assert result["fresh"]["verdict"] == expected == original["verdict"]
@@ -58,9 +70,15 @@ def test_fresh_clone_detects_mismatch_without_overwriting_original(setup):
     wt = make_run(settings, conn)
     verify_task(settings, conn, TID)
     path = wt / f"runs/{TID}/verdict.json"
+    from pilot.fresh_verify import evidence_fingerprint
+
     baseline = json.loads(path.read_text())
-    baseline["checks"]["estimates"]["detail"] = "different original evidence"
-    path.write_text(json.dumps(baseline))
+    baseline["checks"]["estimates"]["detail"] = "different captured evidence"
+    receipt = json.loads((wt / f"runs/{TID}/receipt.json").read_text())
+    conn.execute(
+        "UPDATE original_verdicts SET verdict_json=?,evidence_sha256=?",
+        (json.dumps(baseline), evidence_fingerprint(receipt, baseline)),
+    )
     before = path.read_bytes(), get(conn, TID)
     result = verify_fresh(settings, conn, TID)
     assert not result["matches"]
@@ -150,5 +168,131 @@ def test_dirty_original_receipt_cannot_reuse_committed_q4_proof(setup):
     path.write_text(json.dumps(receipt))
     before = path.read_bytes(), get(conn, TID)
     result = verify_fresh(settings, conn, TID)
-    assert not result["matches"]
+    assert result["matches"]
+    from pilot.fresh_verify import capture_original
+
+    with pytest.raises(VerifyError, match="immutable"):
+        capture_original(settings, conn, TID)
     assert (path.read_bytes(), get(conn, TID)) == before
+
+
+def test_fresh_verification_survives_original_run_removal(setup):
+    from pilot.fresh_verify import verify_fresh
+
+    settings, conn = setup
+    wt = make_run(settings, conn)
+    verify_task(settings, conn, TID)
+    hidden = wt.with_name(wt.name + "-unavailable")
+    wt.rename(hidden)
+    try:
+        assert verify_fresh(settings, conn, TID)["matches"]
+    finally:
+        hidden.rename(wt)
+
+
+def test_isolated_worker_cannot_use_absolute_original_file(setup):
+    import hashlib
+
+    from pilot.fresh_verify import verify_fresh
+
+    settings, conn = setup
+    wt = make_run(settings, conn)
+    canary = settings.repo_root / "private-original"
+    canary.write_text("ORIGINAL_PRIVATE")
+    test = wt / f"runs/{TID}/tests/test_fit.py"
+    test.write_text(
+        "import pathlib,subprocess,sys\n"
+        "def test_original_dependency():\n"
+        f'    assert pathlib.Path({str(canary)!r}).read_text() == "ORIGINAL_PRIVATE"\n'
+        '    subprocess.run([sys.executable,"-c",'
+        '"import pathlib,sys;pathlib.Path(sys.argv[1]).read_text()",'
+        f"{str(canary)!r}],check=True)\n"
+    )
+    path = wt / f"runs/{TID}/receipt.json"
+    receipt = json.loads(path.read_text())
+    for artifact in receipt["artifacts"]:
+        if artifact["path"].endswith("tests/test_fit.py"):
+            artifact["sha256"] = hashlib.sha256(test.read_bytes()).hexdigest()
+    path.write_text(json.dumps(receipt))
+    git(["add", "-A"], wt)
+    git(["commit", "-qm", "original absolute dependency"], wt)
+    original = verify_task(settings, conn, TID)
+    assert original["verdict"] == "ACCEPTED"
+    result = verify_fresh(settings, conn, TID)
+    assert not result["matches"]
+    assert result["fresh"]["checks"]["worker_tests"]["status"] == "fail"
+    assert result["fresh"]["checks"]["worker_tests"]["detail"] == "pytest exit 1: 1 failed"
+    assert get(conn, TID).status == "accepted"
+
+
+def test_worker_branch_cannot_supply_checker_or_schema(setup):
+    from pilot.fresh_verify import verify_fresh
+
+    settings, conn = setup
+    wt = make_run(settings, conn)
+    (wt / "tasks/logistic_fit/check.py").write_text('raise RuntimeError("POISONED_CHECKER")')
+    (wt / "tasks/logistic_fit/result.schema.json").write_text('{"type":"null"}')
+    git(["add", "-A"], wt)
+    git(["commit", "-qm", "poison worker checker"], wt)
+    assert verify_task(settings, conn, TID)["verdict"] == "ACCEPTED"
+    assert verify_fresh(settings, conn, TID)["matches"]
+
+
+def test_missing_native_isolation_cannot_qualify(setup, monkeypatch):
+    from pilot import fresh_verify
+
+    settings, conn = setup
+    make_run(settings, conn)
+    verify_task(settings, conn, TID)
+
+    def unavailable(*args, **kwargs):
+        raise OSError("native isolation unavailable")
+
+    monkeypatch.setattr(fresh_verify, "sandbox_command", unavailable)
+    with pytest.raises(VerifyError, match="isolation unavailable"):
+        fresh_verify.verify_fresh(settings, conn, TID)
+    assert conn.execute("select matches from fresh_verifications").fetchone() == (0,)
+
+
+def test_historical_captured_attempt_is_independent_of_latest(setup):
+    from pilot.fresh_verify import verify_fresh
+    from pilot.runner import run_once
+
+    settings, conn = setup
+    first = make_run(settings, conn)
+    verify_task(settings, conn, TID)
+    conn.execute("UPDATE tasks SET status='interrupted' WHERE task_id=?", (TID,))
+    second = run_once(settings, conn)
+    assert second.status == "completed"
+    verify_task(settings, conn, TID)
+    assert get(conn, TID).attempts == 2
+    assert verify_fresh(settings, conn, TID, attempt=1)["matches"]
+    assert verify_fresh(settings, conn, TID, attempt=2)["matches"]
+    assert first != second.worktree
+
+
+def test_attempt_flag_requires_fresh_clone(setup):
+    from pilot.cli import main
+
+    settings, conn = setup
+    make_run(settings, conn)
+    verify_task(settings, conn, TID)
+    assert main(["verify", TID, "--attempt", "1"]) == 2
+
+
+def test_explicit_checkout_does_not_read_default_run(setup):
+    import shutil
+
+    from pilot.cli import main
+
+    settings, conn = setup
+    wt = make_run(settings, conn)
+    verify_task(settings, conn, TID)
+    other = settings.repo_root.parent / "explicit-checkout"
+    shutil.copytree(wt / "runs", other / "runs")
+    hidden = wt.with_name(wt.name + "-unavailable")
+    wt.rename(hidden)
+    try:
+        assert main(["verify", TID, "--checkout", str(other)]) == 0
+    finally:
+        hidden.rename(wt)

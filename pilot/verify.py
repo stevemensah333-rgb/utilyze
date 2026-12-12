@@ -216,31 +216,30 @@ def _is_real_dir(path: Path) -> bool:
 def _open_regular(root: Path, rel: str) -> tuple[int | None, str | None]:
     """(fd, None) for a regular file at root/rel with no symlink anywhere in its path,
     else (None, why). `rel` is a normalised POSIX path from safe_run_path."""
-    full = root.joinpath(*rel.split("/"))
+    parts = (*root.parts[1:], *rel.split("/"))
+    if not root.is_absolute() or any(p in ("", ".", "..") for p in parts):
+        return None, "unsafe path"
+    if os.name != "posix" or not hasattr(os, "O_NOFOLLOW"):
+        return None, "anchored no-follow reads unavailable on this platform"
+    directories = []
     try:
-        st = os.lstat(full)
+        parent = os.open(root.anchor, os.O_RDONLY | os.O_DIRECTORY)
+        directories.append(parent)
+        for part in parts[:-1]:
+            parent = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+            directories.append(parent)
+        fd = os.open(parts[-1], _OPEN_FLAGS, dir_fd=parent)
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            os.close(fd)
+            return None, "is not a regular file"
+        return fd, None
     except FileNotFoundError:
         return None, "missing"
     except OSError as exc:
-        return None, f"cannot be inspected ({exc.strerror})"
-    if stat.S_ISLNK(st.st_mode):
-        return None, "is a symlink"
-    if not stat.S_ISREG(st.st_mode):
-        return None, "is not a regular file"
-    if not _no_links(full):
-        return None, "is reached through a symlink"
-    try:
-        fd = os.open(full, _OPEN_FLAGS)
-    except OSError as exc:
-        return None, f"cannot be opened ({exc.strerror})"
-    try:
-        regular = stat.S_ISREG(os.fstat(fd).st_mode)
-    except OSError:
-        regular = False
-    if not regular:
-        os.close(fd)
-        return None, "is not a regular file"
-    return fd, None
+        return None, f"cannot be opened safely; symlinks are not followed ({exc.strerror})"
+    finally:
+        for directory in reversed(directories):
+            os.close(directory)
 
 
 def _read_capped(root: Path, rel: str, cap: int) -> tuple[bytes | None, str | None]:
@@ -360,6 +359,7 @@ class _Run:
     result: dict | None = None  # set once result.json passes result_schema
     truth: dict | None = None  # read into memory before any worker code runs
     truth_error: str | None = None
+    isolated: bool = False
 
     @property
     def run_rel(self) -> str:
@@ -669,6 +669,11 @@ def _run_worker_tests(run: _Run, copy_root: Path, aux: Path) -> Check:
         group = {"start_new_session": True}
     log = aux / "pytest.log"
     env = worker_env(os.environ, aux / "pycache")
+    if run.isolated:
+        # Native policy is inherited from the isolated verifier process. Applying
+        # another seatbelt profile from an already sandboxed process is refused.
+        env.pop("PYTHONPATH", None)
+        env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
     # Output goes to a file, not a pipe: a grandchild holding a pipe open cannot hang us.
     with log.open("wb") as out:
         try:
@@ -866,12 +871,51 @@ def verify_task(
     if not where.is_dir():
         raise VerifyError(f"checkout {where} is not a directory")
     run = _Run(settings, task_id, task.task_type, where.resolve(), branch, task.attempts)
-    # Read everything trusted that the verdict depends on before any worker code runs.
-    verdict_schema = json.loads(schema_path("verdict.schema.json").read_text(encoding="utf-8"))
     try:
         run.truth = json.loads((settings.truth_dir / f"{task_id}.json").read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         run.truth_error = type(exc).__name__
+
+    verdict = _evaluate(run)
+    if record:
+        try:
+            record_verdict(
+                conn,
+                task_id,
+                verdict["verdict"] == "ACCEPTED",
+                "; ".join(verdict["reasons"]) or None,
+            )
+        except QueueError as exc:
+            raise VerifyError(f"verdict written but not recorded: {exc}") from exc
+    return verdict
+
+
+def verify_checkout(
+    settings: Settings,
+    identity: dict,
+    checkout: Path,
+    truth: dict | None,
+    truth_error: str | None = None,
+) -> dict:
+    """Check only explicit clone evidence and supplied truth, with native-isolated tests."""
+    run = _Run(
+        settings,
+        identity["task_id"],
+        identity["task_type"],
+        checkout.resolve(),
+        identity["branch"],
+        identity["attempt"],
+        truth=truth,
+        truth_error=truth_error,
+        isolated=True,
+    )
+    return _evaluate(run)
+
+
+def _evaluate(run: _Run) -> dict:
+    task_id = run.task_id
+    # Read everything trusted that the verdict depends on before any worker code runs.
+    verdict_schema = json.loads(schema_path("verdict.schema.json").read_text(encoding="utf-8"))
 
     done: dict[str, Check] = {}
     for name, fn in _STEPS:
@@ -902,9 +946,4 @@ def verify_task(
         verdict["verdict"] = "REJECTED"
         verdict["reasons"].append("verdict: cannot write verdict.json")
         reasons = verdict["reasons"]
-    if record:
-        try:
-            record_verdict(conn, task_id, accepted, "; ".join(reasons) or None)
-        except QueueError as exc:
-            raise VerifyError(f"verdict written but not recorded: {exc}") from exc
     return verdict

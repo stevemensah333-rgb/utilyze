@@ -72,3 +72,24 @@ HTML-escaped, and home prefixes (current home, common Unix/Windows homes and hom
 redacted throughout both outputs. Control tokens are not selected. Output files are replaced
 atomically; an existing output symlink is replaced, not followed. A symlinked reports directory
 is refused. The only output writes are the requested generated report files.
+
+## Isolation review amendment
+
+Fresh verification now requires a pre-captured immutable baseline and trusted runtime. Ordinary
+`pilot verify TASK_ID` prepares the runtime before checking and captures its saved output afterward.
+Historical existing verdicts may be imported by the operator using `capture_original`; this capture
+phase reads saved original metadata but executes no worker. A fresh phase never reopens that run.
+A dirty original cannot replace an archived baseline. `--fresh-clone --attempt N` selects history;
+`--attempt` without `--fresh-clone` is rejected. Explicit `--checkout` does not archive another path.
+
+The native-isolated verifier runs from a fingerprinted trusted snapshot inside each clone. It uses
+explicit task/attempt identity and supplied truth; it does not query the original queue or load
+schemas/checkers from the worker branch. Original checkout/run/state contents are denied by the
+macOS policy, including for descendant pytest processes. Runtime libraries and directory metadata
+remain readable as required. Unsupported native isolation fails closed. No Linux/Windows isolation
+qualification is claimed. Regular non-fresh verification keeps its existing laptop behavior.
+
+Exports scrub the actual key's raw/text, JSON/repr, hex and padded/unpadded base64/base64url forms
+in memory, without logging key material. Non-missing key-read failures fail closed. This protects
+supported representations, not arbitrary novel obfuscation. Anchored POSIX no-follow reads prevent
+parent-directory symlink redirection; unsupported secure readers fail closed.

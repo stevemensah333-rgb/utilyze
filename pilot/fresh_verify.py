@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -15,9 +18,11 @@ from jsonschema import Draft202012Validator
 
 from pilot.clock import utc_now
 from pilot.config import Settings, schema_path
+from pilot.isolation import sandbox_command
 from pilot.naming import attempt_names
-from pilot.queue import get, latest_attempt, transaction
-from pilot.verify import VerifyError, _read_capped, verify_task
+from pilot.q4_runtime import runtime_digest
+from pilot.queue import get, transaction
+from pilot.verify import VerifyError, _read_capped
 
 AUDIT_SCHEMA = """
 CREATE TABLE IF NOT EXISTS fresh_verifications (
@@ -60,50 +65,116 @@ def _git(args: list[str], cwd: Path) -> str:
     return result.stdout.strip()
 
 
-def verify_fresh(settings: Settings, conn: sqlite3.Connection, task_id: str) -> dict:
+BASELINE_SCHEMA = """
+CREATE TABLE IF NOT EXISTS original_verdicts (
+ task_id TEXT, attempt INTEGER, task_type TEXT NOT NULL, branch TEXT NOT NULL,
+ run_commit TEXT NOT NULL, receipt_json TEXT NOT NULL, verdict_json TEXT NOT NULL,
+ evidence_sha256 TEXT NOT NULL, captured_at TEXT NOT NULL,
+ PRIMARY KEY(task_id,attempt)
+)
+"""
+
+
+def capture_original(
+    settings: Settings, conn: sqlite3.Connection, task_id: str, *, attempt: int | None = None
+) -> dict:
+    """Explicit pre-isolation capture only; never re-evaluate or replace a saved verdict."""
+    from pilot.queue import list_attempts
+
     task = get(conn, task_id)
-    if task.status not in ("accepted", "verify_rejected"):
-        raise VerifyError("fresh clone requires an original verdict; verify the task first")
-    attempt = latest_attempt(conn, task_id)
-    branch, dirname = attempt_names(task_id, 1)
-    if attempt:
-        branch, dirname = attempt.branch, attempt.worktree
-    original_root = settings.worktree_root / dirname
-    data, error = _read_capped(original_root, f"runs/{task_id}/verdict.json", 1024 * 1024)
+    number = attempt or task.attempts
+    rows = [r for r in list_attempts(conn, task_id) if r.attempt == number]
+    branch, dirname = attempt_names(task_id, number)
+    if rows:
+        branch, dirname = rows[0].branch, rows[0].worktree
+    root = settings.worktree_root / dirname
+    values = []
+    for kind in ("receipt", "verdict"):
+        data, error = _read_capped(root, f"runs/{task_id}/{kind}.json", 1024 * 1024)
+        try:
+            value = json.loads(data) if data else None
+            schema = json.loads(schema_path(f"{kind}.schema.json").read_text())
+            if value is None or not Draft202012Validator(schema).is_valid(value):
+                raise ValueError(error or "invalid schema")
+            if value["task_id"] != task_id:
+                raise ValueError("wrong task")
+            values.append(value)
+        except (ValueError, TypeError, RecursionError) as exc:
+            raise VerifyError(f"cannot capture original {kind}: {type(exc).__name__}") from exc
+    receipt, verdict = values
+    if receipt["attempt"] != number or receipt["run_branch"] != branch:
+        raise VerifyError("original receipt identity does not match selected attempt")
+    commit = _git(["rev-parse", "--verify", f"refs/heads/{branch}^{{commit}}"], settings.repo_root)
+    digest = evidence_fingerprint(receipt, verdict)
+    conn.execute(BASELINE_SCHEMA)
+    prior = conn.execute(
+        "SELECT evidence_sha256,run_commit FROM original_verdicts WHERE task_id=? AND attempt=?",
+        (task_id, number),
+    ).fetchone()
+    if prior and prior != (digest, commit):
+        raise VerifyError("original baseline is immutable; refusing replacement")
+    conn.execute(
+        "INSERT OR IGNORE INTO original_verdicts VALUES (?,?,?,?,?,?,?,?,?)",
+        (
+            task_id,
+            number,
+            task.task_type,
+            branch,
+            commit,
+            json.dumps(receipt),
+            json.dumps(verdict),
+            digest,
+            utc_now(),
+        ),
+    )
+    return {
+        "task_id": task_id,
+        "attempt": number,
+        "branch": branch,
+        "run_commit": commit,
+        "evidence_sha256": digest,
+    }
+
+
+def verify_fresh(
+    settings: Settings, conn: sqlite3.Connection, task_id: str, *, attempt: int | None = None
+) -> dict:
+    """Use captured state + clone only. Original run directories are never opened here."""
+    task = get(conn, task_id)
+    number = attempt or task.attempts
     try:
-        original = json.loads(data) if data is not None else None
-        schema = json.loads(schema_path("verdict.schema.json").read_text())
-        if original is None or not Draft202012Validator(schema).is_valid(original):
-            raise ValueError(error or "invalid schema")
-        if original["task_id"] != task_id:
-            raise ValueError("wrong task id")
-        if original["verdict"] != ("ACCEPTED" if task.status == "accepted" else "REJECTED"):
-            raise ValueError("does not match queue verdict")
-    except (ValueError, TypeError, RecursionError) as exc:
-        raise VerifyError(f"cannot read original verdict: {exc}") from exc
-    data, error = _read_capped(original_root, f"runs/{task_id}/receipt.json", 1024 * 1024)
-    try:
-        receipt = json.loads(data) if data is not None else None
-        schema = json.loads(schema_path("receipt.schema.json").read_text())
-        if receipt is None or not Draft202012Validator(schema).is_valid(receipt):
-            raise ValueError(error or "invalid schema")
-        if receipt["task_id"] != task_id or receipt["attempt"] != task.attempts:
-            raise ValueError("wrong task or attempt")
-    except (ValueError, TypeError, RecursionError) as exc:
-        raise VerifyError(f"cannot read original receipt: {exc}") from exc
-    fingerprint = evidence_fingerprint(receipt, original)
+        row = conn.execute(
+            "SELECT task_type,branch,run_commit,receipt_json,verdict_json,"
+            "evidence_sha256 FROM original_verdicts WHERE task_id=? AND attempt=?",
+            (task_id, number),
+        ).fetchone()
+        runtime = conn.execute("SELECT path,digest FROM verifier_runtime WHERE id=1").fetchone()
+    except sqlite3.OperationalError as exc:
+        raise VerifyError(
+            "capture original verdict and prepare trusted runtime before fresh verification"
+        ) from exc
+    if not row or not runtime:
+        raise VerifyError(
+            "capture original verdict and prepare trusted runtime before fresh verification"
+        )
+    task_type, branch, commit, receipt_json, original_json, fingerprint = row
+    original = json.loads(original_json)
+    trusted = Path(runtime[0])
+    if runtime_digest(trusted) != runtime[1]:
+        raise VerifyError("trusted verifier runtime fingerprint mismatch")
     start = time.monotonic()
     fresh = None
     clone_fingerprint = None
-    commit = None
     failure = None
-    comparison_error = "verdict or committed receipt mismatch"
+    identity = {"task_id": task_id, "task_type": task_type, "attempt": number, "branch": branch}
     try:
-        commit = _git(
-            ["rev-parse", "--verify", f"refs/heads/{branch}^{{commit}}"], settings.repo_root
+        truth_data, truth_problem = _read_capped(
+            settings.state_dir, f"truth/{task_id}.json", 1024 * 1024
         )
+        truth = json.loads(truth_data) if truth_data else None
         with tempfile.TemporaryDirectory(prefix="pilot-fresh-") as temporary:
-            clone = Path(temporary) / "checkout"
+            workspace = Path(temporary).resolve()
+            clone = workspace / "checkout"
             _git(
                 [
                     "clone",
@@ -115,19 +186,63 @@ def verify_fresh(settings: Settings, conn: sqlite3.Connection, task_id: str) -> 
                     str(settings.repo_root),
                     str(clone),
                 ],
-                Path(temporary),
+                workspace,
             )
-            clone = clone.resolve()
             _git(["checkout", "--quiet", "--detach", commit], clone)
-            fresh = verify_task(settings, conn, task_id, clone, record=False)
-            clone_data, _ = _read_capped(clone, f"runs/{task_id}/receipt.json", 1024 * 1024)
-            try:
-                clone_receipt = json.loads(clone_data) if clone_data is not None else None
-                if isinstance(clone_receipt, dict):
-                    clone_fingerprint = evidence_fingerprint(clone_receipt, fresh)
-            except (ValueError, TypeError, RecursionError) as exc:
-                comparison_error = f"cannot parse committed receipt: {type(exc).__name__}"
-    except VerifyError as exc:
+            bundle = clone / ".q4-trusted-runtime"
+            if bundle.exists() or bundle.is_symlink():
+                raise VerifyError("reserved verifier path occupied by worker branch")
+            shutil.copytree(trusted, bundle)
+            scratch = workspace / "scratch"
+            scratch.mkdir()
+            values = dataclasses.asdict(settings)
+            for key, value in values.items():
+                if isinstance(value, Path):
+                    values[key] = str(value)
+            values["repo_root"] = str(clone)
+            payload = {
+                "settings": values,
+                "identity": identity,
+                "checkout": str(clone),
+                "truth": truth,
+                "truth_error": truth_problem if truth is None else None,
+            }
+            cmd = sandbox_command(
+                [
+                    str(Path(sys.executable).resolve()),
+                    "-I",
+                    "-B",
+                    str(bundle / "pilot/q4_entry.py"),
+                ],
+                read_roots=[clone, scratch, settings.worker_python.parent.parent],
+                write_roots=[clone / "runs" / task_id, scratch],
+                directory=scratch,
+                deny_roots=[settings.repo_root, settings.worktree_root, settings.state_dir],
+            )
+            env = {
+                k: v
+                for k, v in os.environ.items()
+                if not k.startswith(("PILOT_", "FAKE_", "PYTHON"))
+            }
+            env.update(TMPDIR=str(scratch), TMP=str(scratch), TEMP=str(scratch))
+            result = subprocess.run(
+                cmd,
+                cwd=clone,
+                env=env,
+                input=json.dumps(payload),
+                capture_output=True,
+                text=True,
+                timeout=settings.verify_timeout_s + 60,
+            )
+            if result.returncode:
+                raise VerifyError(
+                    f"isolated verifier failed ({result.returncode}): {result.stderr[-2000:]}"
+                )
+            fresh = json.loads(result.stdout)
+            data, _ = _read_capped(clone, f"runs/{task_id}/receipt.json", 1024 * 1024)
+            if data:
+                clone_fingerprint = evidence_fingerprint(json.loads(data), fresh)
+    except (VerifyError, OSError, ValueError, subprocess.TimeoutExpired) as exc:
         failure = str(exc)
     matches = (
         fresh is not None
@@ -147,15 +262,15 @@ def verify_fresh(settings: Settings, conn: sqlite3.Connection, task_id: str) -> 
         "fresh_json,error,evidence_sha256) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         (
             task_id,
-            task.attempts,
+            number,
             branch,
             commit,
             verified_at,
             duration,
             int(matches),
-            json.dumps(original),
+            original_json,
             json.dumps(fresh) if fresh else None,
-            failure or (comparison_error if not matches else None),
+            failure or ("verdict or committed receipt mismatch" if not matches else None),
             fingerprint,
         ),
     )
@@ -168,4 +283,5 @@ def verify_fresh(settings: Settings, conn: sqlite3.Connection, task_id: str) -> 
         "run_commit": commit,
         "duration_s": duration,
         "verified_at": verified_at,
+        "isolated": True,
     }

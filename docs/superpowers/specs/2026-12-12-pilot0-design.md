@@ -279,7 +279,13 @@ worker's tests last. Steps, in execution order:
    row to `accepted` or `verify_rejected`.
 Exit code 0 only for ACCEPTED.
 
-Note: worker code is not sandboxed at verify time. Running it last, on a copy, and only for a run that has passed every evidence check means it cannot change the verdict it is judged by. It can still reach the operator's files (including the state directory) while it runs; this is accepted for Pilot 0 laptop runs only (see §10).
+For M3 fresh-clone verification, original verdicts are captured before isolation. A trusted verifier
+snapshot inside each new clone checks explicit task/attempt identity with supplied truth, using
+native filesystem isolation that denies original checkout/run/state contents to it and descendants.
+Unsupported isolation fails closed; current qualification targets macOS. Historical baselines are
+immutable and comparisons exclude only observation time. See `docs/reference/pilot-reporting.md`.
+
+Note: worker code in regular non-fresh verification is not sandboxed at verify time. Running it last, on a copy, and only for a run that has passed every evidence check means it cannot change the verdict it is judged by. It can still reach the operator's files (including the state directory) while it runs; this is accepted for Pilot 0 laptop runs only (see §10).
 
 Threat notes (what stops a worker from reporting the answer without doing the work):
 - The truth file lives under `state_dir`, outside the repo and the worktree; reading it shows up in

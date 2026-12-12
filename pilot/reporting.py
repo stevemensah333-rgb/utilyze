@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import html
 import json
 import math
@@ -25,25 +26,54 @@ from pilot.verify import _read_capped
 CAP = 1024 * 1024
 
 
-def redact_text(text: str) -> str:
+def redact_text(text: str, markers: tuple[str, ...] = ()) -> str:
+    for marker in markers:
+        text = text.replace(marker, "[REDACTED_SECRET]")
     home = Path.home()
     for spelling in sorted({str(home), home.as_posix()}, key=len, reverse=True):
         text = text.replace(spelling, "<home>")
+    text = re.sub(r"(?i)\\\\[^/\\]+[/\\]+Users[/\\]+[^/\\\r\n\"'<>]+", "<home>", text)
     text = re.sub(r"(?i)[A-Z]:[/\\]+Users[/\\]+[^/\\\r\n\"'<>]+", "<home>", text)
-    text = re.sub(r"(?i)/(?:Users|home)/[^/\\\r\n\"'<>]+", "<home>", text)
+    text = re.sub(r"(?i)[/\\]+(?:Users|home)[/\\]+[^/\\\r\n\"'<>]+", "<home>", text)
     for spelling in ("${HOME}", "$HOME", "%USERPROFILE%"):
         text = text.replace(spelling, "<home>")
     return re.sub(r"~[/\\]", "<home>/", text)
 
 
-def redact(value: Any) -> Any:
+def redact(value: Any, markers: tuple[str, ...] = ()) -> Any:
     if isinstance(value, str):
-        return redact_text(value)
+        return redact_text(value, markers)
     if isinstance(value, dict):
-        return {redact_text(str(k)): redact(v) for k, v in value.items()}
+        return {redact_text(str(k), markers): redact(v, markers) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
-        return [redact(v) for v in value]
+        return [redact(v, markers) for v in value]
     return value
+
+
+def secret_markers(settings: Settings) -> tuple[str, ...]:
+    data, error = _read_capped(settings.state_dir, "secret.key", 33)
+    if data is None:
+        if error == "missing":
+            return ()
+        raise OSError("cannot safely read the export privacy key")
+    if len(data) != 32:
+        raise OSError("invalid export privacy key length")
+    forms = {
+        data.hex(),
+        data.hex().upper(),
+        base64.b64encode(data).decode(),
+        base64.urlsafe_b64encode(data).decode(),
+        repr(data),
+    }
+    forms.update(value.rstrip("=") for value in tuple(forms))
+    text = data.decode("latin-1")
+    forms.update((text, json.dumps(text)[1:-1]))
+    try:
+        text = data.decode("utf-8")
+        forms.update((text, json.dumps(text)[1:-1]))
+    except UnicodeError:
+        forms.add(json.dumps(data.decode("latin-1"))[1:-1])
+    return tuple(sorted(forms, key=len, reverse=True))
 
 
 def _json(root: Path, rel: str, warnings: list[str], *, optional: bool = False) -> dict | None:
@@ -70,7 +100,12 @@ def _json(root: Path, rel: str, warnings: list[str], *, optional: bool = False) 
 
 
 def _number(value: Any) -> int | float | None:
-    return value if type(value) in (int, float) and math.isfinite(value) and value >= 0 else None
+    try:
+        return (
+            value if type(value) in (int, float) and math.isfinite(value) and value >= 0 else None
+        )
+    except OverflowError:
+        return None
 
 
 def _span(start: str | None, end: str | None) -> float | None:
@@ -124,7 +159,7 @@ def _qualification(reports: list[dict], audits: list[dict], runs: list[dict] | N
     required = {
         (r["task_id"], r["attempt"], r.get("evidence_sha256"), r.get("branch"))
         for r in (runs or [])
-        if r["status"] in ("accepted", "verify_rejected")
+        if r["status"] in ("completed", "accepted", "verify_rejected")
     }
     result["Q4"] = {"status": "NOT RUN", "source": "no current fresh-clone evidence"}
     if audits and required:
@@ -190,6 +225,7 @@ def observed_overlaps(rows: list[dict], *, execution: bool = False) -> list[dict
 
 
 def collect_snapshot(settings: Settings) -> dict:
+    markers = secret_markers(settings)
     warnings: list[str] = []
     tasks, attempts, audits = [], [], []
     if settings.db_path.exists():
@@ -317,7 +353,8 @@ def collect_snapshot(settings: Settings) -> dict:
             "execution_overlaps": observed_overlaps(rows, execution=True),
             "retry_delays": retries,
             "warnings": warnings,
-        }
+        },
+        markers,
     )
 
 
@@ -356,6 +393,7 @@ def write_report(
     usage_notes: list[str] | None = None,
 ) -> Path:
     snapshot = collect_snapshot(settings)
+    markers = secret_markers(settings)
     lines = [
         "# Pilot 0 qualification report",
         "",
@@ -425,8 +463,10 @@ def write_report(
         "Dashboard allowance changes include operator usage on the same login; "
         "receipt token counts cover workers only.",
     ]
-    lines.extend(redact_text(n) for n in (usage_notes or []))
+    lines.extend(redact_text(n, markers) for n in (usage_notes or []))
     for report in snapshot["manual_reports"]:
         lines += ["", f"### {report['name']}", "", "````text", report["text"], "````"]
     lines += ["", "## Evidence warnings", ""] + [cell(w) for w in snapshot["warnings"]]
-    return write_output(settings, "qualification.md", redact_text("\n".join(lines).rstrip() + "\n"))
+    return write_output(
+        settings, "qualification.md", redact_text("\n".join(lines).rstrip() + "\n", markers)
+    )

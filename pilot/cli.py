@@ -15,8 +15,9 @@ from pilot.clock import utc_now
 from pilot.codex_client import SESSION_ID_RE, build_resume_args
 from pilot.config import CEILING, ConfigError, Settings, load_settings, task_dir
 from pilot.dashboard import write_dashboard
-from pilot.fresh_verify import verify_fresh
+from pilot.fresh_verify import capture_original, verify_fresh
 from pilot.goals import GoalsError, load_goals
+from pilot.q4_runtime import prepare_runtime
 from pilot.queue import QueueError, Task, connect, list_attempts, list_tasks, next_task_id, submit
 from pilot.reporting import write_report
 from pilot.runner import RESUME_PROMPT, RunnerError, build_invocation, run_once
@@ -156,14 +157,18 @@ def cmd_verify(args: argparse.Namespace, settings: Settings) -> int:
     conn = connect(settings.db_path)
     try:
         if args.fresh_clone:
-            result = verify_fresh(settings, conn, args.task_id)
+            result = verify_fresh(settings, conn, args.task_id, attempt=args.attempt)
             verdict = result["fresh"]
             print(f"{args.task_id} fresh-clone {'MATCH' if result['matches'] else 'MISMATCH'}")
             if not result["matches"]:
                 print("  fresh verdict or committed receipt differs from the saved original")
                 return 1
         else:
+            if checkout is None:
+                prepare_runtime(settings, conn)
             verdict = verify_task(settings, conn, args.task_id, checkout)
+            if checkout is None:
+                capture_original(settings, conn, args.task_id)
     finally:
         conn.close()
     print(f"{args.task_id} {verdict['verdict']}")
@@ -277,6 +282,7 @@ def build_parser() -> argparse.ArgumentParser:
     checkout = p.add_mutually_exclusive_group()
     checkout.add_argument("--checkout")
     checkout.add_argument("--fresh-clone", action="store_true")
+    p.add_argument("--attempt", type=int, help="captured historical attempt for --fresh-clone")
     p.set_defaults(func=cmd_verify)
 
     p = sub.add_parser("dry-run", help="print the codex invocation without running it")
@@ -302,6 +308,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         parser = build_parser()
         args = parser.parse_args(argv)
+        if args.command == "verify" and args.attempt is not None:
+            if not args.fresh_clone or args.attempt < 1:
+                parser.error("--attempt requires --fresh-clone and a positive attempt number")
         if args.command == "run" and args.workers is not None and not 1 <= args.workers <= CEILING:
             parser.error("--workers must be between 1 and 2")
     except SystemExit as exc:  # --help exits 0, usage errors exit 2
