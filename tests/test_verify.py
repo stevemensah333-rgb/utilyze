@@ -804,3 +804,41 @@ def test_verify_imports_are_independent():
         pattern = rf"^\s*(from|import)\s+pilot\.{mod}|from \. import {mod}|from \.{mod}"
         assert not re.search(pattern, src, re.M)
         assert not re.search(rf"^\s*from\s+pilot\s+import\s+.*\b{mod}\b", src, re.M)
+
+
+# --- fix round 2: nothing the worker test forks outlives it -------------------------------
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX process groups")
+def test_worker_test_child_is_killed_after_normal_exit(settings, conn, completed_run, tmp_path):
+    marker = tmp_path / "late-write.txt"
+    child = f"import time,pathlib; time.sleep(2); pathlib.Path({str(marker)!r}).write_text('x')"
+    src = (
+        "import subprocess, sys\n\n"
+        "def test_spawn():\n"
+        f"    subprocess.Popen([sys.executable, '-c', {child!r}])\n"
+    )
+    rewrite_artifact(completed_run, f"{RUN}/tests/test_fit.py", src)
+    v = verify_task(settings, conn, TID)
+    assert status_of(v, "worker_tests") == "pass", v["checks"]["worker_tests"]
+    time.sleep(3)
+    assert not marker.exists()
+
+
+def test_write_failure_removes_stale_verdict(settings, conn, completed_run, monkeypatch):
+    import pilot.verify as verify_mod
+
+    verify_task(settings, conn, TID)
+    stale = completed_run / RUN / "verdict.json"
+    assert stale.is_file()
+
+    def boom(*a, **k):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(verify_mod.tempfile, "mkstemp", boom)
+    v = verify_task(settings, conn, TID)
+    monkeypatch.undo()
+    assert v["verdict"] == "REJECTED"
+    assert "verdict: cannot write verdict.json" in v["reasons"]
+    assert get(conn, TID).status == "verify_rejected"
+    assert not stale.exists()

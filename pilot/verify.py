@@ -512,6 +512,19 @@ def _kill_group(proc: subprocess.Popen) -> None:
     proc.wait()
 
 
+def _kill_leftovers(proc: subprocess.Popen) -> None:
+    """After pytest exits normally, kill whatever it left in its process group, so nothing a
+    worker test forked can touch the queue DB or verdict.json after the verdict is recorded."""
+    if os.name == "nt":
+        # TODO(M2/live): orphans on Windows need a Job object; CREATE_NEW_PROCESS_GROUP alone
+        # does not let us kill descendants once the parent has exited.
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass  # group already empty, or only zombies left (macOS reports EPERM)
+
+
 def _tail(path: Path, limit: int = 4000) -> str:
     try:
         with path.open("rb") as fh:
@@ -635,6 +648,7 @@ def _run_worker_tests(run: _Run, copy_root: Path, aux: Path) -> Check:
             return _fail([f"cannot start pytest: {exc}"])
         try:
             code = proc.wait(timeout=timeout)
+            _kill_leftovers(proc)
         except subprocess.TimeoutExpired:
             _kill_group(proc)
             return _fail([f"timeout after {timeout:g}s"])
@@ -752,6 +766,19 @@ def _clear_verdict_slot(target: Path) -> None:
         target.unlink()
 
 
+def _remove_stale_verdict(run: _Run) -> None:
+    """Best effort: drop an old regular verdict.json so the disk does not contradict the DB."""
+    run_dir = run.root.joinpath("runs", run.task_id)
+    if not _is_real_dir(run_dir):
+        return  # never touch anything through a symlinked or missing run dir
+    target = run_dir / "verdict.json"
+    try:
+        if stat.S_ISREG(os.lstat(target).st_mode):
+            target.unlink()
+    except OSError:
+        pass  # nothing there, or not removable; the queue row already says verify_rejected
+
+
 def _write_verdict(run: _Run, verdict: dict) -> None:
     text = json.dumps(verdict, indent=2, sort_keys=True, allow_nan=False) + "\n"
     run_dir = run.root.joinpath("runs", run.task_id)
@@ -822,6 +849,7 @@ def verify_task(
         _write_verdict(run, verdict)
     except _WriteFailed:
         # Never leave the row `completed`: an unwritable verdict rejects the run.
+        _remove_stale_verdict(run)
         accepted = False
         verdict["verdict"] = "REJECTED"
         verdict["reasons"].append("verdict: cannot write verdict.json")
