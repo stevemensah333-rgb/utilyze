@@ -197,3 +197,17 @@ def test_ensure_secret_never_exposes_short_file(tmp_path, monkeypatch):
 def test_bad_reasoning_effort_rejected(value):
     with pytest.raises(ConfigError, match="PILOT_REASONING_EFFORT"):
         load_settings({"PILOT_REASONING_EFFORT": value}, cwd=REPO)
+
+
+def test_resume_flag_default_off():
+    assert load_settings({}, cwd=REPO).resume_enabled is False
+
+
+@pytest.mark.parametrize("v,exp", [("1", True), ("true", True), ("0", False), ("false", False)])
+def test_resume_flag_values(v, exp):
+    assert load_settings({"PILOT_RESUME_ENABLED": v}, cwd=REPO).resume_enabled is exp
+
+
+def test_resume_flag_bad_value():
+    with pytest.raises(ConfigError, match="PILOT_RESUME_ENABLED"):
+        load_settings({"PILOT_RESUME_ENABLED": "yes"}, cwd=REPO)

@@ -28,6 +28,7 @@ from pilot.codex_client import (
     run_codex,
 )
 from pilot.config import CEILING, Settings, ensure_secret
+from pilot.naming import attempt_names
 from pilot.queue import Task, claim, complete, fail, interrupt, safe_reason, set_session
 from pilot.receipt import sha256_file, write_receipt
 
@@ -58,9 +59,7 @@ class RunResult:
     receipt_path: Path | None
 
 
-def run_names(task_id: str, attempt: int) -> tuple[str, str]:
-    """(branch, worktree dirname) for a run. M1 uses one branch per task."""
-    return f"run/{task_id}", task_id
+run_names = attempt_names
 
 
 def render_prompt(template: str, *, task_id: str, python: str, input_path: str) -> str:
