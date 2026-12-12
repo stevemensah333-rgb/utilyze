@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "logistic_fit result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task_id",
+    "status",
+    "estimates",
+    "script_path",
+    "test_path",
+    "notes"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "completed",
+        "blocked"
+      ]
+    },
+    "estimates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "K",
+        "r",
+        "t0"
+      ],
+      "properties": {
+        "K": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "stderr"
+          ],
+          "properties": {
+            "value": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "stderr": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        },
+        "r": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "stderr"
+          ],
+          "properties": {
+            "value": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "stderr": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        },
+        "t0": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "stderr"
+          ],
+          "properties": {
+            "value": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "stderr": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "script_path": {
+      "type": "string"
+    },
+    "test_path": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}
