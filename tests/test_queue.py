@@ -218,3 +218,30 @@ def test_complete_with_reason_note(conn):
     tid2 = add(conn, 2)
     claim(conn, pid=1, ceiling=2, now=NOW)
     assert complete(conn, tid2, NOW).reason is None
+
+
+BAD = b"runs/x/bad\xff".decode("utf-8", "surrogateescape")  # same as os.fsdecode on POSIX
+
+
+def test_reasons_with_lone_surrogates_are_stored(conn):
+    for n, fn in (
+        (1, lambda c, i: complete(c, i, NOW, reason=f"unhashable artifacts: {BAD}")),
+        (2, lambda c, i: fail(c, i, f"boom {BAD} \ud800", NOW)),
+        (3, lambda c, i: interrupt(c, i, f"died {BAD}", NOW)),
+    ):
+        tid = add(conn, n)
+        claim(conn, pid=1, ceiling=3, now=NOW)
+        t = fn(conn, tid)
+        t.reason.encode("utf-8")  # strict: no surrogates left
+        assert "bad\\xff" in t.reason
+    t = record_verdict(conn, "logistic_fit-0001", False, f"bad {BAD}")
+    assert t.reason == "bad runs/x/bad\\xff"
+
+
+def test_safe_reason():
+    from pilot.queue import safe_reason
+
+    assert safe_reason("plain é") == "plain é"
+    assert safe_reason(BAD) == "runs/x/bad\\xff"
+    assert safe_reason(None) is None
+    safe_reason("\ud800").encode("utf-8")

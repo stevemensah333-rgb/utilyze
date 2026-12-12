@@ -304,3 +304,31 @@ def test_tracked_gitlink_and_non_utf8_name(tmp_path):
     assert bad == ["runs/x/nested"]
     assert {a["path"] for a in arts} == expect
     assert head(repo) == base
+
+
+def test_final_reason_non_utf8_name_is_encodable():
+    bad = b"runs/x/bad\xff".decode("utf-8", "surrogateescape")  # os.fsdecode on POSIX
+    r = final_reason(None, [bad], False)
+    r.encode("utf-8")
+    assert r == "unhashable artifacts: runs/x/bad\\xff"
+
+
+def test_final_reason_caps_unhashable_list():
+    names = [f"runs/x/f{i:02d}" for i in range(13)]
+    r = final_reason("codex exited with code 1", names, False)
+    assert r == (
+        "codex exited with code 1; unhashable artifacts: " + ", ".join(names[:10]) + " (+3 more)"
+    )
+    assert final_reason(None, names[:10], False).endswith("f09")
+
+
+def test_final_queue_transition_error_propagates(settings, conn, monkeypatch):
+    import pilot.runner as runner_mod
+
+    def boom(*a, **k):
+        raise RuntimeError("db gone")
+
+    monkeypatch.setattr(runner_mod, "complete", boom)
+    add_task(conn)
+    with pytest.raises(RuntimeError, match="db gone"):
+        run_once(settings, conn)

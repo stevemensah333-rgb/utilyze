@@ -45,6 +45,20 @@ _COLUMNS = (
 )
 
 
+def safe_reason(reason: str | None) -> str | None:
+    """Make a reason storable: lone surrogates (from os.fsdecode of non-UTF-8 names) become
+    backslash escapes, so sqlite3 never raises UnicodeEncodeError on a worker-chosen name."""
+    if reason is None:
+        return None
+    # Surrogates outside the surrogateescape range (U+DC80..U+DCFF) cannot round-trip to
+    # bytes; spell them as \uXXXX first. The rest become \xNN via backslashreplace.
+    text = "".join(
+        f"\\u{ord(c):04x}" if "\ud800" <= c <= "\udfff" and not "\udc80" <= c <= "\udcff" else c
+        for c in reason
+    )
+    return text.encode("utf-8", "surrogateescape").decode("utf-8", "backslashreplace")
+
+
 class QueueError(Exception):
     """Illegal queue operation; the message is the reason."""
 
@@ -205,7 +219,7 @@ def _finish(conn: sqlite3.Connection, task_id: str, status: str, reason: str | N
         task_id,
         ("running",),
         "status = ?, reason = ?, finished_at = ?, pid = NULL, slot = NULL",
-        (status, reason, now),
+        (status, safe_reason(reason), now),
     )
 
 
@@ -231,5 +245,5 @@ def record_verdict(
         task_id,
         ("completed", "accepted", "verify_rejected"),
         "status = ?, reason = ?",
-        (status, reason),
+        (status, safe_reason(reason)),
     )

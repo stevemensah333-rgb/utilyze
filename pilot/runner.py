@@ -26,10 +26,11 @@ from pilot.codex_client import (
     run_codex,
 )
 from pilot.config import CEILING, Settings, ensure_secret
-from pilot.queue import Task, claim, complete, fail, interrupt, set_session
+from pilot.queue import Task, claim, complete, fail, interrupt, safe_reason, set_session
 from pilot.receipt import sha256_file, write_receipt
 
 DATA_GEN_TIMEOUT_S = 120.0
+MAX_REASON_NAMES = 10
 
 
 class RunnerError(Exception):
@@ -179,7 +180,10 @@ def final_reason(base: str | None, unhashable: list[str], tampered: bool) -> str
     """The queue reason: the exit reason plus notes about worker-tampered outputs."""
     parts = [base] if base else []
     if unhashable:
-        parts.append(f"unhashable artifacts: {', '.join(unhashable)}")
+        names = ", ".join(safe_reason(n) for n in unhashable[:MAX_REASON_NAMES])
+        extra = len(unhashable) - MAX_REASON_NAMES
+        more = f" (+{extra} more)" if extra > 0 else ""
+        parts.append(f"unhashable artifacts: {names}{more}")
     if tampered:
         parts.append("events.jsonl tampered")
     return "; ".join(parts) or None
@@ -277,6 +281,8 @@ def run_task(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
         reason = f"runner error: {type(e).__name__}: {e}"
         fail(conn, task.task_id, reason, utc_now())
         return RunResult(task.task_id, "failed", reason, settings.worktree_root / dirname, None)
+    # The final transition is deliberately outside the try: if it raises, the error
+    # propagates and the row stays `running` for M2 recovery rather than being misreported.
     now = utc_now()
     if result.status == "completed":
         complete(conn, task.task_id, now, reason=result.reason)
