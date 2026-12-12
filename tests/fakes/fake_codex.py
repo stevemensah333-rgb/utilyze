@@ -19,6 +19,7 @@ FAKE_CODEX_LINGER_MARKER (any mode): leave a child behind that writes that file 
 from __future__ import annotations
 
 import argparse
+import atexit
 import json
 import os
 import subprocess
@@ -274,6 +275,15 @@ def run_fit(em: Emitter, task_id: str, hostile: bool = False) -> tuple[dict, str
     return json.loads(proc.stdout), script, test
 
 
+def timeline_line(path: str, row: dict) -> None:
+    data = (json.dumps(row) + "\n").encode("utf-8")
+    fd = os.open(path, os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
+    try:
+        os.write(fd, data)
+    finally:
+        os.close(fd)
+
+
 def main() -> None:
     check_stdin()
     argv = sys.argv[1:]
@@ -299,8 +309,27 @@ def main() -> None:
     out_path = Path(ns.output)
     task_id = out_path.parent.name
 
+    timeline = os.environ.get("FAKE_CODEX_TIMELINE")
+    if timeline:
+        row = {
+            "task_id": task_id,
+            "sub": "resume" if argv[:2] == ["exec", "resume"] else "exec",
+            "session_arg": getattr(ns, "session_id", None),
+            "cwd": os.getcwd(),
+            "pid": os.getpid(),
+            "start": time.time(),
+            "end": None,
+        }
+        timeline_line(timeline, row)
+        atexit.register(lambda: timeline_line(timeline, {**row, "end": time.time()}))
+
     em = Emitter(ns.json)
-    em.emit({"type": "thread.started", "thread_id": str(uuid.uuid4())})
+    em.emit(
+        {
+            "type": "thread.started",
+            "thread_id": getattr(ns, "session_id", None) or str(uuid.uuid4()),
+        }
+    )
     if mode == "model_error":
         model = ns.model or "unknown"
         text = f"The '{model}' model is not supported when using Codex with a ChatGPT account."
@@ -325,6 +354,9 @@ def main() -> None:
         em.emit({"type": "turn.failed", "error": {"message": body}})
         sys.exit(1)
     em.emit({"type": "turn.started"})
+
+    if mode not in ("hang", "fail", "model_error"):
+        time.sleep(float(os.environ.get("FAKE_CODEX_SLEEP_S", "0")))
 
     result: dict | None
     if mode == "fail":

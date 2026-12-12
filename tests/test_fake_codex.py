@@ -439,3 +439,82 @@ def test_success_emits_progress_before_commands(wt):
     )
     last_msg = max(i for i, e in enumerate(ev) if e.get("item", {}).get("type") == "agent_message")
     assert last_msg < first_cmd
+
+
+def test_sleep_delays_result(wt):
+    import time
+
+    start = time.monotonic()
+    r = run_fake(wt, env_extra={"FAKE_CODEX_SLEEP_S": "1.5"})
+    assert time.monotonic() - start >= 1.5
+    assert r.returncode == 0 and out_file(wt).is_file()
+
+
+def test_timeline_start_and_end_lines(wt, tmp_path):
+    timeline = tmp_path / "timeline.jsonl"
+    r = run_fake(wt, env_extra={"FAKE_CODEX_TIMELINE": str(timeline)})
+    assert r.returncode == 0
+    start, end = [json.loads(line) for line in timeline.read_text().splitlines()]
+    assert start["task_id"] == TASK_ID and start["sub"] == "exec"
+    assert start["session_arg"] is None and Path(start["cwd"]) == wt
+    assert start["pid"] > 0 and start["end"] is None
+    assert end == {**start, "end": end["end"]}
+    assert end["end"] >= start["start"]
+
+
+def test_resume_reuses_session_id(wt, tmp_path):
+    sid = "00000000-0000-0000-0000-000000000001"
+    timeline = tmp_path / "timeline.jsonl"
+    r = run_fake(
+        wt,
+        args=["exec", "resume", "--json", "-o", f"runs/{TASK_ID}/result.json", sid, "Go"],
+        env_extra={"FAKE_CODEX_TIMELINE": str(timeline)},
+    )
+    assert r.returncode == 0
+    assert events(r)[0]["thread_id"] == sid
+    start, end = [json.loads(line) for line in timeline.read_text().splitlines()]
+    assert start["sub"] == "resume" and start["session_arg"] == sid
+    assert end["end"] is not None
+
+
+def test_parallel_timelines_do_not_interleave(wt, tmp_path):
+    import os
+
+    timeline = tmp_path / "timeline.jsonl"
+    env = dict(
+        os.environ,
+        FAKE_CODEX_MODE="blocked",
+        FAKE_CODEX_SLEEP_S="0.1",
+        FAKE_CODEX_TIMELINE=str(timeline),
+    )
+    procs = [
+        subprocess.Popen(
+            [
+                sys.executable,
+                str(FAKE_CODEX),
+                "exec",
+                "--json",
+                "-o",
+                f"runs/{TASK_ID}/result.json",
+                "Go",
+            ],
+            cwd=wt,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+        )
+        for _ in range(2)
+    ]
+    try:
+        for p in procs:
+            assert p.wait(timeout=10) == 0
+    finally:
+        for p in procs:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+    rows = [json.loads(line) for line in timeline.read_text().splitlines()]
+    assert len(rows) == 4
+    for p in procs:
+        a, b = [r for r in rows if r["pid"] == p.pid]
+        assert a["end"] is None and b["end"] >= a["start"]
