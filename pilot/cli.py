@@ -185,15 +185,15 @@ def cmd_dry_run(args: argparse.Namespace, settings: Settings) -> int:
         inv.args = build_resume_args(
             settings,
             session_id=args.resume,
-            schema_path=inv.schema_rel,
-            output_path=inv.output_rel,
+            schema_path=str(inv.cwd.parents[1] / inv.schema_rel),
+            output_path=str(inv.cwd.parents[1] / inv.output_rel),
             prompt=RESUME_PROMPT,
         )
         extra["mode"] = "resume"
     print(
         json.dumps(
             {
-                "cwd": str(settings.worktree_root / task.task_id),
+                "cwd": str(inv.cwd),
                 "argv": inv.args,
                 "stdin": "DEVNULL",
                 "timeout_s": settings.timeout_s,

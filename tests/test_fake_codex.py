@@ -518,3 +518,15 @@ def test_parallel_timelines_do_not_interleave(wt, tmp_path):
     for p in procs:
         a, b = [r for r in rows if r["pid"] == p.pid]
         assert a["end"] is None and b["end"] >= a["start"]
+
+
+def test_relative_source_writes_are_logged_at_launch_root(wt):
+    r = run_fake(wt, mode="relative_source_writes")
+    assert r.returncode == 0, r.stderr
+    assert (wt / "work/fit_logistic.py").is_file()
+    assert (wt / "tests/test_fit_logistic.py").is_file()
+    edits = [e["item"] for e in events(r) if e.get("item", {}).get("type") == "file_change"]
+    assert {x["path"] for x in edits[0]["changes"]} == {
+        str(wt / "work/fit_logistic.py"),
+        str(wt / "tests/test_fit_logistic.py"),
+    }

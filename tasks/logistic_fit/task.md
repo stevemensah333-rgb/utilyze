@@ -9,8 +9,8 @@ by least squares, with a standard error for each.
 1. Write a fitting script in `runs/{task_id}/work/`. It reads the CSV and prints the estimates.
 2. Write a pytest test in `runs/{task_id}/tests/` that reruns the fit on the same CSV
    and checks that the estimates are finite and that the fitted curve describes the data.
-3. Run the script with `{python}`.
-4. Run the test with `{python} -m pytest runs/{task_id}/tests -q -p no:cacheprovider`.
+3. Run the script with `"{python}"`.
+4. Run the test with `"{python}" -m pytest "runs/{task_id}/tests" -q -p no:cacheprovider`.
 
 Write only inside `runs/{task_id}/`. Report only numbers your script produced.
 

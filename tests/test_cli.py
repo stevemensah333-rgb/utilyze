@@ -81,7 +81,9 @@ def test_dry_run_prints_real_argv_without_running(monkeypatch, capsys):
     assert out["argv"][:2] == ["codex", "exec"] and "--ignore-user-config" in out["argv"]
     assert out["stdin"] == "DEVNULL" and out["env_removed"] == ["PILOT_*"]
     assert out["timeout_s"] == settings.timeout_s
-    assert out["cwd"] == str(settings.worktree_root / "logistic_fit-DRYRUN")
+    assert out["cwd"] == str(
+        settings.worktree_root / "logistic_fit-DRYRUN/runs/logistic_fit-DRYRUN"
+    )
     assert not settings.db_path.exists()
     assert not settings.state_dir.exists()
     assert not settings.worktree_root.exists()

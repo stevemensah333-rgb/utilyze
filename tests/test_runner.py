@@ -74,9 +74,13 @@ def test_build_invocation_relative_paths(settings, conn):
     assert inv.output_rel == f"runs/{TID}/result.json"
     assert inv.events_rel == f"runs/{TID}/events.jsonl"
     assert inv.stderr_rel == f"runs/{TID}/stderr.log"
-    assert inv.prompt == (f"do {TID} with {settings.worker_python} on runs/{TID}/input/data.csv")
+    wt = settings.worktree_root / TID
+    assert inv.cwd == wt / "runs" / TID
+    assert inv.prompt.endswith(
+        f"do {TID} with {settings.worker_python} on {wt}/runs/{TID}/input/data.csv"
+    )
     assert inv.args[-1] == inv.prompt
-    assert "--output-schema" in inv.args and inv.schema_rel in inv.args
+    assert inv.args[inv.args.index("--output-schema") + 1] == str(wt / inv.schema_rel)
 
 
 def test_success_run_writes_valid_receipt(settings, conn):
@@ -121,19 +125,23 @@ def test_success_run_writes_valid_receipt(settings, conn):
     assert git(["rev-parse", "HEAD"], settings.repo_root).strip() == base
 
 
-def test_codex_called_with_cwd_worktree_and_no_pilot_env(settings, conn, tmp_path, monkeypatch):
+def test_codex_called_with_cwd_task_directory_and_no_pilot_env(
+    settings, conn, tmp_path, monkeypatch
+):
     log = tmp_path / "argv.json"
     monkeypatch.setenv("FAKE_CODEX_ARGV_LOG", str(log))
     add_task(conn)
     r = run_once(settings, conn)
     assert r.status == "completed"
     seen = json.loads(log.read_text("utf-8"))
-    assert Path(seen["cwd"]).resolve() == r.worktree.resolve()
+    assert Path(seen["cwd"]).resolve() == (r.worktree / "runs" / TID).resolve()
     assert not [k for k in seen["env_keys"] if k.startswith("PILOT_")]
     argv = seen["argv"]
     assert argv[0] == "exec"
-    assert argv[argv.index("-o") + 1] == f"runs/{TID}/result.json"
-    assert argv[argv.index("--output-schema") + 1] == "tasks/logistic_fit/result.schema.json"
+    assert argv[argv.index("-o") + 1] == str(r.worktree / f"runs/{TID}/result.json")
+    assert argv[argv.index("--output-schema") + 1] == str(
+        r.worktree / "tasks/logistic_fit/result.schema.json"
+    )
     assert str(settings.worker_python) in argv[-1]
     assert f"runs/{TID}/input/data.csv" in argv[-1]
 
@@ -468,7 +476,8 @@ def test_resume_used_when_enabled(settings, conn, interrupted_run, monkeypatch, 
     seen = json.loads(log.read_text())
     assert seen["argv"][:2] == ["exec", "resume"]
     assert seen["argv"][-2:] == [sid, RESUME_PROMPT]
-    assert Path(seen["cwd"]) == r.worktree and "--sandbox" not in seen["argv"]
+    assert Path(seen["cwd"]) == r.worktree / "runs" / TID
+    assert "--sandbox" not in seen["argv"]
     assert rec["session_id"] == sid
 
 
@@ -590,3 +599,61 @@ def test_custom_task_id_does_not_alias_another_tasks_retry(settings, conn, monke
     assert retry.worktree.name == ("sample" if resume else "sample.a2")
     assert capture.read_bytes() == saved
     assert (settings.state_dir / "runs" / "sample.a2" / "events.jsonl").is_file()
+
+
+def test_relative_source_edits_stay_in_task_directory(settings, conn, monkeypatch):
+    """Moving Codex back to repo cwd makes relative source edits escape task scope."""
+    from pilot.verify import verify_task
+
+    monkeypatch.setenv("FAKE_CODEX_MODE", "relative_source_writes")
+    add_task(conn)
+    r = run_once(settings, conn)
+    assert r.status == "completed", r.reason
+    assert not (r.worktree / "work/fit_logistic.py").exists()
+    assert not (r.worktree / "tests/test_fit_logistic.py").exists()
+    assert (r.worktree / f"runs/{TID}/work/fit_logistic.py").is_file()
+    assert (r.worktree / f"runs/{TID}/tests/test_fit_logistic.py").is_file()
+    assert verify_task(settings, conn, TID)["verdict"] == "ACCEPTED"
+
+
+def test_instruction_command_preserves_paths_with_spaces(settings, conn):
+    import re
+    import shlex
+    from dataclasses import replace
+
+    settings = replace(
+        settings,
+        worktree_root=settings.worktree_root / "Pilot Worktrees",
+        worker_python=Path("/Worker Environment/bin/python"),
+    )
+    task = add_task(conn)
+    template = (settings.repo_root / "tasks/logistic_fit/task.md").read_text()
+    inv = build_invocation(settings, task, template)
+    command = re.search(r"Run the test with `([^`]+)`", inv.prompt).group(1)
+    assert shlex.split(command) == [
+        str(settings.worker_python),
+        "-m",
+        "pytest",
+        (settings.worktree_root / TID / "runs" / TID / "tests").as_posix(),
+        "-q",
+        "-p",
+        "no:cacheprovider",
+    ]
+
+
+def test_absolute_root_edits_remain_rejected_with_task_cwd(settings, conn, monkeypatch):
+    """The fake bypasses native policy; cwd must never hide literal outside writes."""
+    from pilot.verify import verify_task
+
+    monkeypatch.setenv("FAKE_CODEX_MODE", "absolute_root_source_writes")
+    add_task(conn)
+    r = run_once(settings, conn)
+    assert r.status == "completed", r.reason
+    assert (r.worktree / "work/fit_logistic.py").is_file()
+    assert (r.worktree / "tests/test_fit_logistic.py").is_file()
+    v = verify_task(settings, conn, TID)
+    assert v["verdict"] == "REJECTED"
+    assert set(v["reasons"]) == {
+        f"changed_files_scope: outside runs/{TID}/: tests/test_fit_logistic.py",
+        f"changed_files_scope: outside runs/{TID}/: work/fit_logistic.py",
+    }

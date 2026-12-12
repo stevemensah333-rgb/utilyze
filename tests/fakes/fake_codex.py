@@ -4,7 +4,10 @@ Mimics `codex exec --json` closely enough for the runner: JSONL events on stdout
 the final message written to the `-o` file, and the exit codes in the Task 7 brief.
 Behaviour is selected with FAKE_CODEX_MODE (default: success).
 Modes: success, wrong_answer, blocked, early_blocked, fail, hang, escape, symlink_escape, peek,
-scrub_events, hostile_test, model_error.
+scrub_events, hostile_test, model_error, relative_source_writes, absolute_root_source_writes.
+relative_source_writes: work/tests source edits relative to launch cwd, followed by success.
+absolute_root_source_writes: 0009's literal absolute repository-root edits, regardless of cwd.
+Neither mode implements native sandbox policy; the absolute mode must remain rejected.
 early_blocked: one blocked agent_message, no command events, -o file written, exit 0.
 success-based modes first emit 1-2 `in_progress` progress agent_messages, as the real worker does.
 model_error: emit the event shapes of a real model-rejection run (probe 1), no -o file, exit 1.
@@ -355,6 +358,37 @@ def main() -> None:
         sys.exit(1)
     em.emit({"type": "turn.started"})
 
+    if mode in ("relative_source_writes", "absolute_root_source_writes"):
+        changes = []
+        for rel, source in (
+            ("work/fit_logistic.py", FIT_SOURCE),
+            ("tests/test_fit_logistic.py", TEST_SOURCE),
+        ):
+            path = (
+                out_path.resolve().parents[2] / rel
+                if mode == "absolute_root_source_writes"
+                else Path(rel)
+            )
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(source, encoding="utf-8")
+            changes.append({"path": str(path.resolve()), "kind": "add"})
+        em.emit(
+            {
+                "type": "item.completed",
+                "item": {
+                    "id": "relative_sources",
+                    "type": "file_change",
+                    "changes": changes,
+                    "status": "completed",
+                },
+            }
+        )
+
+    # The canned task implementation uses repository-relative paths. Preserve the
+    # actual launch cwd in argv/timeline logs and in the reproduction above.
+    if out_path.is_absolute() and out_path.parent.parent.name == "runs":
+        os.chdir(out_path.parents[2])
+
     if mode not in ("hang", "fail", "model_error"):
         time.sleep(float(os.environ.get("FAKE_CODEX_SLEEP_S", "0")))
 
@@ -390,6 +424,8 @@ def main() -> None:
         "symlink_escape",
         "scrub_events",
         "hostile_test",
+        "relative_source_writes",
+        "absolute_root_source_writes",
     ):
         est, script, test = run_fit(em, task_id, mode == "hostile_test")
         if mode == "wrong_answer":

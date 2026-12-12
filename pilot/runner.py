@@ -63,6 +63,7 @@ class RunnerError(Exception):
 
 @dataclass
 class Invocation:
+    cwd: Path
     args: list[str]
     prompt: str
     schema_rel: str
@@ -96,18 +97,33 @@ def _run_dir(task_id: str) -> str:
     return f"runs/{task_id}"
 
 
-def build_invocation(settings: Settings, task: Task, template: str) -> Invocation:
+def build_invocation(
+    settings: Settings, task: Task, template: str, *, worktree: Path | None = None
+) -> Invocation:
     run_dir = _run_dir(task.task_id)
+    wt = worktree or settings.worktree_root / run_names(task.task_id, max(1, task.attempts))[1]
+    cwd = wt / run_dir
     prompt = render_prompt(
         template,
         task_id=task.task_id,
         python=str(settings.worker_python),
         input_path=f"{run_dir}/input/data.csv",
     )
+    # Task instructions use repo-relative paths, but the worker's writable root is
+    # now the task directory. Resolve instruction paths explicitly; result paths
+    # remain repository-relative as required by the result schema/verifier.
+    prompt = prompt.replace(f"{run_dir}/", f"{cwd.as_posix()}/")
+    prompt = (
+        f"Repository root: {wt.as_posix()}\nWorking directory: {cwd.as_posix()}\n"
+        "Report script_path and test_path relative to the repository root.\n\n" + prompt
+    )
     schema_rel = f"tasks/{task.task_type}/result.schema.json"
     output_rel = f"{run_dir}/result.json"
-    args = build_exec_args(settings, schema_path=schema_rel, output_path=output_rel, prompt=prompt)
+    args = build_exec_args(
+        settings, schema_path=str(wt / schema_rel), output_path=str(wt / output_rel), prompt=prompt
+    )
     return Invocation(
+        cwd=cwd,
         args=args,
         prompt=prompt,
         schema_rel=schema_rel,
@@ -335,14 +351,15 @@ def _execute(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
         )
 
     template = (wt / "tasks" / task.task_type / "task.md").read_text(encoding="utf-8")
-    inv = build_invocation(settings, task, template)
+    _checked_run_dir(wt, tid)
+    inv = build_invocation(settings, task, template, worktree=wt)
     if mode == "resume":
         inv.prompt = RESUME_PROMPT
         inv.args = build_resume_args(
             settings,
             session_id=task.session_id,
-            schema_path=inv.schema_rel,
-            output_path=inv.output_rel,
+            schema_path=str(wt / inv.schema_rel),
+            output_path=str(wt / inv.output_rel),
             prompt=inv.prompt,
         )
     version = codex_version(settings) or "unknown"
@@ -367,7 +384,7 @@ def _execute(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
 
     outcome = run_codex(
         inv.args,
-        cwd=wt,
+        cwd=inv.cwd,
         stdout_path=events_private,
         stderr_path=stderr_private,
         timeout_s=settings.timeout_s,

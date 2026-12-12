@@ -124,7 +124,7 @@ Table `tasks`:
   task to `running` with a free slot; commit.
 - On startup the runner marks `running` rows whose pid no longer exists as `interrupted` (M2).
 - Recovery policy (M2): an interrupted task gets one retry. Prefer `codex exec resume <SESSION_ID>`
-  when a session id was recorded, run with the task's worktree as cwd and the id passed explicitly;
+  when a session id was recorded, run with the task directory inside its worktree as cwd and the id passed explicitly;
   never `--last`, because with two workers "most recent" is ambiguous. Because `exec resume` accepts
   no `--sandbox` flag, resume is used only after a live run confirms that a resumed session keeps
   `workspace-write`; until then the retry starts fresh. Max 2 attempts, then `failed`. `PILOT_MAX_ATTEMPTS=1` may lower the ceiling for a bounded
@@ -145,10 +145,16 @@ Per claimed task:
    `<state_dir>/truth/<task_id>.json`, outside the repo and outside the worktree.
 3. Render the prompt from `tasks/<type>/task.md`, filling `{task_id}`, `{python}` (absolute path of
    the pre-built interpreter, see 5.6) and the input path.
-4. Invoke Codex with the worktree as working directory:
-   `codex exec --json --ignore-user-config -m <model> --sandbox workspace-write --output-schema <schema path> -o runs/<task_id>/result.json "<prompt>"`
+4. Invoke Codex with `runs/<task_id>/` inside the worktree as working directory (Q2 attempt-1 scope fix):
+   `codex exec --json --ignore-user-config -m <model> --sandbox workspace-write --output-schema <schema path> -o <absolute run directory>/result.json "<prompt>"`
    stdout goes to `runs/<task_id>/events.jsonl`, stderr to `runs/<task_id>/stderr.log`.
-   stdin is `subprocess.DEVNULL`; the cwd is the worktree.
+   stdin is `subprocess.DEVNULL`; the cwd is the task directory. Schema/output arguments and
+   instruction paths are absolute. Receipt/result paths remain relative to the repository root.
+   Relative `work/` and `tests/` writes therefore land inside the permitted task directory, and
+   the default workspace-write sandbox root is narrowed to that directory. The verifier still
+   rejects every changed path outside `runs/<task_id>/`; no files are silently removed or moved.
+   Fakes cover cwd-relative writes and 0009's literal absolute root targets; the latter remain
+   rejected without native sandbox enforcement. Fake tests do not prove that enforcement.
    Live runs (and resumes) pass `--ignore-user-config` but not `--ignore-rules`. Any setting a run
    needs is passed explicitly with a flag or `-c`; the full argument list is recorded in the
    receipt's `codex_command`.
@@ -170,7 +176,8 @@ that invocation's control port, random secret, completion-proof path and supervi
 attempt row and activates it. Runner death before activation cannot launch Codex. Runner death
 after activation leaves a lifetime owner that recovery can ask to stop; recording Codex's pid is
 not required for safe cleanup. Codex itself still gets DEVNULL stdin, the original argument list,
-worktree cwd, and the sanitized worker environment.
+task-directory cwd, and the sanitized worker environment. Previously recorded sessions may
+retain broader permissions; resumed sandbox behavior remains unqualified and resume stays off live.
 
 Recovery never sends signals to persisted numeric PIDs. It authenticates an invocation-specific
 endpoint or validates its schema-checked, HMAC-bound completion proof. POSIX supervisors retain
@@ -220,7 +227,7 @@ interpreter outside the worktree must be confirmed in the first live run.
 - Auth: reuses saved CLI login by default; `CODEX_API_KEY` is the API-key alternative (not used).
 - `codex --version` prints `codex-cli <semver>` (e.g. `codex-cli 0.146.1`).
 - `-C/--cd <DIR>` exists for `exec` but not for `exec resume`. The runner sets the subprocess cwd to
-  the worktree for both and does not pass `-C`.
+  the task directory for both and does not pass `-C`.
 - `codex exec resume` accepts `--json`, `--output-schema`, `-o`, `-m`, `-c`, `--skip-git-repo-check`
   and `--ephemeral`, but not `-s/--sandbox`, `-C/--cd` or `--add-dir`. Without `--all` it only sees
   sessions recorded for the current directory.
