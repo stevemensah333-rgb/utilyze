@@ -133,7 +133,9 @@ Table `tasks`:
 
 Per claimed task:
 1. Create a worktree: `git worktree add <worktree_root>/<task_id> -b run/<task_id>` from the current
-   commit. `worktree_root` is outside the repo directory.
+   commit. `worktree_root` is outside the repo directory. A fresh retry (attempt n >= 2, M2) uses its
+   own branch and worktree, `run/<task_id>-a<n>` and `<worktree_root>/<task_id>-a<n>`, so earlier
+   attempts' evidence is kept; a resumed attempt reuses the previous attempt's branch and worktree.
 2. Materialise inputs: run the task's `data_gen.py` with the task's seed. Write the data to
    `runs/<task_id>/input/` inside the worktree. Write the true parameters to
    `<state_dir>/truth/<task_id>.json`, outside the repo and outside the worktree.
