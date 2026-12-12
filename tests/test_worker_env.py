@@ -1,11 +1,37 @@
 from __future__ import annotations
 
+import subprocess
 import tomllib
+import types
+
+import pytest
 
 from pilot.config import CODE_ROOT, load_settings
-from pilot.worker_env import build_setup_commands, setup_worker_env, smoke_command
+from pilot.worker_env import _run, build_setup_commands, setup_worker_env, smoke_command
 
 UV = "/fake/uv"
+# Only this test may reach subprocess.run, and it runs a path that does not exist.
+ALLOW_SPAWN = {"test_run_helper_maps_missing_binary_to_127"}
+
+
+@pytest.fixture(autouse=True)
+def no_spawn(request, monkeypatch):
+    """No test here may run uv, pip or a real interpreter (setup-worker-env uses the network)."""
+    if request.node.name in ALLOW_SPAWN:
+        return
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("would spawn")
+
+    # Swap the module's reference, not subprocess.run itself: fixtures such as temp_repo
+    # still need the real subprocess for git.
+    stub = types.SimpleNamespace(run=refuse, DEVNULL=subprocess.DEVNULL)
+    monkeypatch.setattr("pilot.worker_env.subprocess", stub)
+
+
+def test_guard_blocks_spawn():
+    with pytest.raises(AssertionError, match="would spawn"):
+        _run(["uv", "--version"])
 
 
 def fake_which(name):
@@ -83,8 +109,6 @@ def test_uv_missing(temp_repo, capsys):
 
 
 def test_run_helper_maps_missing_binary_to_127(tmp_path):
-    from pilot.worker_env import _run
-
     assert _run([str(tmp_path / "does-not-exist")]) == 127
 
 
