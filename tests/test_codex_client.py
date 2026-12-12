@@ -398,24 +398,29 @@ def test_codex_version_failure_returns_none():
 @pytest.mark.skipif(os.name == "nt", reason="pid probe is POSIX")
 def test_keyboard_interrupt_kills_process_tree(tmp_worktree, tmp_path, monkeypatch):
     pid_file = tmp_path / "child.pid"
-    real_wait = subprocess.Popen.wait
 
-    def interrupted_wait(self, timeout=None):
-        if timeout is None:
-            return real_wait(self)
-        deadline = time.monotonic() + 20
+    def interrupt(pid):
+        deadline = time.monotonic() + 5
         while not pid_file.exists() and time.monotonic() < deadline:
-            time.sleep(0.05)
+            time.sleep(0.02)
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(subprocess.Popen, "wait", interrupted_wait)
+    d = tmp_worktree / "runs" / TASK_ID
     with pytest.raises(KeyboardInterrupt):
-        _run(tmp_worktree, "hang", 60, {"FAKE_CODEX_CHILD_PID_FILE": str(pid_file)})
-    child = int(pid_file.read_text())
-    deadline = time.monotonic() + 5
-    while _alive(child) and time.monotonic() < deadline:
-        time.sleep(0.1)
-    assert not _alive(child)
+        run_codex(
+            _fake_args(_settings()),
+            cwd=tmp_worktree,
+            stdout_path=d / "events.jsonl",
+            stderr_path=d / "stderr.log",
+            timeout_s=10,
+            env=dict(
+                child_env(os.environ),
+                FAKE_CODEX_MODE="hang",
+                FAKE_CODEX_CHILD_PID_FILE=str(pid_file),
+            ),
+            on_start=interrupt,
+        )
+    assert not _alive(int(pid_file.read_text()))
 
 
 def test_popen_oserror_becomes_codex_error(tmp_path):
@@ -490,32 +495,30 @@ def test_codex_version_uses_child_env(tmp_path):
     assert not any(k.startswith("PILOT_") for k in json.loads(log.read_text()))
 
 
-def test_interrupt_keeps_original_exception_if_kill_fails(tmp_path, monkeypatch):
-    import pilot.codex_client as cc
+def test_interrupt_keeps_original_cause_when_cleanup_unconfirmed(tmp_path, monkeypatch):
+    import pilot.supervision as supervision
 
-    real_wait = subprocess.Popen.wait
+    real_stop = supervision.request_stop
 
-    def interrupted_wait(self, timeout=None):
-        if timeout is None:
-            return real_wait(self)
-        real_wait(self)  # let the trivial child finish so nothing is left running
+    def failing_stop(control):
+        real_stop(control)  # no child is leaked by the simulated lost confirmation
+        raise supervision.OwnershipError("access denied confirming cleanup")
+
+    def interrupt(pid):
         raise KeyboardInterrupt
 
-    def failing_kill(proc):
-        raise CodexError("could not kill codex process tree 1: access denied")
-
-    monkeypatch.setattr(subprocess.Popen, "wait", interrupted_wait)
-    monkeypatch.setattr(cc, "_kill_tree", failing_kill)
-    with pytest.raises(KeyboardInterrupt) as info:
+    monkeypatch.setattr(supervision, "request_stop", failing_stop)
+    with pytest.raises(supervision.CleanupPendingError, match="access denied") as info:
         run_codex(
-            [sys.executable, "-c", "pass"],
+            [sys.executable, "-c", "import time; time.sleep(30)"],
             cwd=tmp_path,
             stdout_path=tmp_path / "o",
             stderr_path=tmp_path / "e",
-            timeout_s=30,
+            timeout_s=10,
             env=child_env(os.environ),
+            on_start=interrupt,
         )
-    assert any("access denied" in n for n in getattr(info.value, "__notes__", []))
+    assert isinstance(info.value.__cause__, KeyboardInterrupt)
 
 
 posix_only = pytest.mark.skipif(os.name == "nt", reason="POSIX-only file types")
@@ -731,7 +734,7 @@ def test_kill_orphan_kills_group(tmp_worktree, tmp_path):
     from pilot.codex_client import kill_orphan
 
     started = threading.Event()
-    seen = []
+    seen, controls = [], []
     pid_file = tmp_path / "child.pid"
     d = tmp_worktree / "runs" / TASK_ID
 
@@ -752,6 +755,7 @@ def test_kill_orphan_kills_group(tmp_worktree, tmp_path):
             timeout_s=10,
             env=env,
             on_start=on_start,
+            on_owned=controls.append,
         )
         assert started.wait(5)
         deadline = time.monotonic() + 5
@@ -760,9 +764,45 @@ def test_kill_orphan_kills_group(tmp_worktree, tmp_path):
                 time.sleep(0.02)
             child = int(pid_file.read_text())
         finally:
-            kill_orphan(seen[0])
+            kill_orphan(controls[0])
         assert f.result(timeout=5).exit_code != 0
     deadline = time.monotonic() + 5
     while _alive(child) and time.monotonic() < deadline:
         time.sleep(0.02)
     assert not _alive(child)
+
+
+def test_numeric_orphan_pid_is_refused(tmp_path, monkeypatch):
+    import pilot.codex_client as cc
+
+    signals = []
+    monkeypatch.setattr(cc.os, "killpg", lambda *args: signals.append(args))
+    with pytest.raises(cc.CodexError, match="ownership"):
+        cc.kill_orphan(22222)
+    assert signals == []
+
+
+def test_run_codex_persists_control_before_execution(tmp_worktree):
+    from pilot.supervision import read_completion
+
+    owned, starts, stopped = [], [], []
+    d = tmp_worktree / "runs" / TASK_ID
+
+    def bind(control):
+        assert not (d / "events.jsonl").exists()
+        owned.append(control)
+
+    result = run_codex(
+        _fake_args(_settings()),
+        cwd=tmp_worktree,
+        stdout_path=d / "events.jsonl",
+        stderr_path=d / "stderr.log",
+        timeout_s=10,
+        env=child_env(os.environ),
+        on_owned=bind,
+        on_start=starts.append,
+        on_stopped=lambda: stopped.append(True),
+    )
+    assert result.exit_code == 0
+    assert len(owned) == len(starts) == len(stopped) == 1
+    assert read_completion(owned[0]).stopped

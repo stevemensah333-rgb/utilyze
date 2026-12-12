@@ -127,15 +127,19 @@ Table `tasks`:
   when a session id was recorded, run with the task's worktree as cwd and the id passed explicitly;
   never `--last`, because with two workers "most recent" is ambiguous. Because `exec resume` accepts
   no `--sandbox` flag, resume is used only after a live run confirms that a resumed session keeps
-  `workspace-write`; until then the retry starts fresh. Max 2 attempts, then `failed`.
+  `workspace-write`; until then the retry starts fresh. Max 2 attempts, then `failed`. `PILOT_MAX_ATTEMPTS=1` may lower the ceiling for a bounded
+  qualification; it cannot raise the ceiling above 2.
 
 ### 5.4 Runner (`runner.py` + `codex_client.py`)
 
 Per claimed task:
 1. Create a worktree: `git worktree add <worktree_root>/<task_id> -b run/<task_id>` from the current
    commit. `worktree_root` is outside the repo directory. A fresh retry (attempt n >= 2, M2) uses its
-   own branch and worktree, `run/<task_id>-a<n>` and `<worktree_root>/<task_id>-a<n>`, so earlier
+   own branch and worktree, `run/<task_id>.a<n>` and `<worktree_root>/<task_id>.a<n>`, so earlier
    attempts' evidence is kept; a resumed attempt reuses the previous attempt's branch and worktree.
+   The dot is reserved for attempt names: task ids contain only letters, digits, underscores and
+   hyphens, enforced both at CLI parsing and queue submission. This prevents a custom id ending
+   in `-a2` from aliasing another task's retry (approved review fixes, 2026-12-12).
 2. Materialise inputs: run the task's `data_gen.py` with the task's seed. Write the data to
    `runs/<task_id>/input/` inside the worktree. Write the true parameters to
    `<state_dir>/truth/<task_id>.json`, outside the repo and outside the worktree.
@@ -157,6 +161,32 @@ Per claimed task:
    set the queue row to `completed` or `failed`.
 
 The runner never decides whether a result is correct.
+
+### 5.4.1 Process ownership (review fixes, 2026-12-12)
+
+A trusted supervisor is launched in an isolated Python process by absolute source path. It binds
+an authenticated localhost control endpoint but does not launch Codex until the runner commits
+that invocation's control port, random secret, completion-proof path and supervisor pid to the
+attempt row and activates it. Runner death before activation cannot launch Codex. Runner death
+after activation leaves a lifetime owner that recovery can ask to stop; recording Codex's pid is
+not required for safe cleanup. Codex itself still gets DEVNULL stdin, the original argument list,
+worktree cwd, and the sanitized worker environment.
+
+Recovery never sends signals to persisted numeric PIDs. It authenticates an invocation-specific
+endpoint or validates its schema-checked, HMAC-bound completion proof. POSIX supervisors retain
+their own child unreaped until the original process group is stopped and no live members remain;
+macOS kqueue and Linux waitid with WNOWAIT observe exit without allowing PID reuse. Windows uses
+an owned Job Object and process/thread handles, assigning the suspended child before resuming it.
+Permission errors are not cleanup success without independent confirmation that no live group
+members remain. Unknown ownership or cleanup retains `running`, pid and slot with a reason and
+nonzero CLI exit. Ambiguous legacy running attempts also retain capacity. Recovery still never
+accepts a task; only verification can do that.
+
+Queue schema version 3 stores supervision metadata and an explicit capture dirname per attempt.
+Migration preserves old branches, worktrees and capture locations. Control secrets are omitted
+from CLI JSON status and never passed to the worker. The signed completion proof is private to
+the orchestrator and validated against `schemas/process.schema.json` before writing and reading.
+This supersedes earlier PID-only orphan cleanup and the unrecorded-PID crash limitation.
 
 ### 5.5 Receipt (`schemas/receipt.schema.json`)
 

@@ -29,7 +29,7 @@ from pilot.codex_client import (
     redact_prompt,
     run_codex,
 )
-from pilot.config import CEILING, MAX_ATTEMPTS, Settings, ensure_secret
+from pilot.config import CEILING, Settings, ensure_secret
 from pilot.goals import load_goals
 from pilot.naming import attempt_names, private_dirname
 from pilot.queue import (
@@ -39,12 +39,15 @@ from pilot.queue import (
     complete,
     fail,
     interrupt,
+    latest_attempt,
     list_attempts,
+    note_running_if,
     safe_reason,
     set_session,
     update_attempt,
 )
 from pilot.receipt import sha256_file, write_receipt
+from pilot.supervision import CleanupPendingError, Control
 
 DATA_GEN_TIMEOUT_S = 120.0
 MAX_REASON_NAMES = 10
@@ -265,7 +268,7 @@ def install_copy(src: Path, dest: Path) -> None:
 
 
 def _prior_session_evidence(settings: Settings, task_id: str, previous: Attempt) -> Path:
-    dirname = private_dirname(attempt_names(task_id, previous.attempt)[1])
+    dirname = previous.capture_dir or private_dirname(attempt_names(task_id, previous.attempt)[1])
     name = "session.events.jsonl" if previous.mode == "resume" else "events.jsonl"
     return settings.state_dir / "runs" / dirname / name
 
@@ -348,6 +351,20 @@ def _execute(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
     private = private_run_dir(settings, private_dirname(attempt_names(tid, task.attempts)[1]))
     events_private = private / "events.jsonl"
     stderr_private = private / "stderr.log"
+
+    def bind_owner(control: Control) -> None:
+        if conn.in_transaction:
+            raise RunnerError("supervision ownership must be committed before activation")
+        update_attempt(
+            conn,
+            tid,
+            task.attempts,
+            supervisor_pid=control.supervisor_pid,
+            control_port=control.port,
+            control_token=control.token,
+            control_path=str(control.completion_path),
+        )
+
     outcome = run_codex(
         inv.args,
         cwd=wt,
@@ -356,6 +373,8 @@ def _execute(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
         timeout_s=settings.timeout_s,
         env=child_env(os.environ),
         on_start=lambda pid: update_attempt(conn, tid, task.attempts, codex_pid=pid),
+        on_owned=bind_owner,
+        on_stopped=lambda: update_attempt(conn, tid, task.attempts, control_stopped=1),
     )
     _checked_run_dir(wt, tid)
     events_artifact = events_private
@@ -421,6 +440,13 @@ def run_task(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
     # A BaseException leaves the row running for startup recovery.
     try:
         result = _execute(settings, conn, task)
+    except CleanupPendingError as exc:
+        reason = f"process cleanup unconfirmed: {exc}; slot retained"
+        if note_running_if(conn, task.task_id, pid=task.pid, reason=reason) is None:
+            raise RunnerError("task ownership changed while cleanup was pending") from exc
+        attempt = latest_attempt(conn, task.task_id)
+        wt = settings.worktree_root / (attempt.worktree if attempt else dirname)
+        return RunResult(task.task_id, "running", reason, wt, None)
     except Exception as e:  # noqa: BLE001 - every failure becomes the row's reason
         reason = f"runner error: {type(e).__name__}: {e}"
         fail(conn, task.task_id, reason, utc_now())
@@ -431,10 +457,10 @@ def run_task(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
     if result.status == "completed":
         complete(conn, task.task_id, now, reason=result.reason)
     elif result.status == "interrupted":
-        if task.attempts >= MAX_ATTEMPTS:
+        if task.attempts >= settings.max_attempts:
             result.status = "failed"
             result.reason = (
-                f"attempt {task.attempts} of {MAX_ATTEMPTS} interrupted: "
+                f"attempt {task.attempts} of {settings.max_attempts} interrupted: "
                 f"{result.reason or 'interrupted'}"
             )
             fail(conn, task.task_id, result.reason, now)
@@ -454,6 +480,7 @@ def run_once(settings: Settings, conn: sqlite3.Connection) -> RunResult | None:
         ceiling=CEILING,
         now=utc_now(),
         goal_limits={g.id: g.max_concurrent for g in goals.values()},
+        max_attempts=settings.max_attempts,
     )
     if task is None:
         return None

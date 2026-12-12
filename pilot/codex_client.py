@@ -10,17 +10,22 @@ import json
 import os
 import re
 import shutil
-import signal
 import stat
 import subprocess
 import sys
-import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from pilot.clock import utc_now
 from pilot.config import Settings
+from pilot.supervision import (
+    CleanupPendingError,
+    Completion,
+    Control,
+    OwnershipError,
+    launch,
+    request_stop,
+)
 
 VERSION_TIMEOUT_S = 30.0
 MAX_EVENTS_BYTES = 64 * 1024 * 1024
@@ -169,61 +174,11 @@ def _resolve(args: list[str] | tuple[str, ...]) -> list[str]:
     return [exe, *args[1:]]
 
 
-def _kill_tree(proc: subprocess.Popen) -> None:
-    if os.name == "nt":
-        tk = subprocess.run(
-            ["taskkill", "/T", "/F", "/PID", str(proc.pid)],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-        )
-        proc.kill()
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            pass  # checked just below
-        if tk.returncode != 0 and proc.poll() is None:
-            detail = tk.stderr.decode(errors="replace").strip()
-            raise CodexError(f"could not kill codex process tree {proc.pid}: {detail}")
-        return
-    try:
-        os.killpg(proc.pid, signal.SIGKILL)
-    except (ProcessLookupError, PermissionError):
-        pass  # group already gone, or only zombies left (macOS reports EPERM)
-    proc.wait()
-
-
-def _kill_leftovers(proc: subprocess.Popen) -> None:
-    """After Codex exits normally, kill whatever it left in its process group, so nothing it
-    forked can write into the worktree after the runner collects and commits it."""
-    if os.name == "nt":
-        # TODO(M2/live): orphans on Windows need a Job object (as in verify.py).
-        return
-    try:
-        os.killpg(proc.pid, signal.SIGKILL)
-    except (ProcessLookupError, PermissionError):
-        pass  # group already empty, or only zombies left (macOS reports EPERM)
-
-
-def kill_orphan(pid: int) -> None:
-    """Kill the detached Codex process group of a dead runner."""
-    if pid <= 0:
-        return
-    if os.name == "nt":
-        args = ["taskkill", "/T", "/F", "/PID", str(pid)]
-        _tripwire(args, has_prompt=False)
-        proc = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True)
-        if proc.returncode != 0:
-            from pilot.procs import pid_alive
-
-            if pid_alive(pid):
-                raise CodexError(
-                    f"could not kill orphan {pid}: {proc.stderr.decode(errors='replace').strip()}"
-                )
-        return
-    try:
-        os.killpg(pid, signal.SIGKILL)
-    except (ProcessLookupError, PermissionError):
-        pass  # gone, or only zombies left on macOS
+def kill_orphan(control: Control) -> Completion:
+    """Stop only an authenticated process instance, never a stored numeric PID/PGID."""
+    if not isinstance(control, Control):
+        raise CodexError("ownership metadata required; numeric PID cleanup refused")
+    return request_stop(control)
 
 
 def run_codex(
@@ -235,51 +190,30 @@ def run_codex(
     timeout_s: float,
     env: Mapping[str, str],
     on_start: Callable[[int], None] | None = None,
+    on_owned: Callable[[Control], None] | None = None,
+    on_stopped: Callable[[], None] | None = None,
 ) -> RunOutcome:
     _tripwire(args, has_prompt=True)
     argv = _resolve(args)
-    if os.name == "nt":
-        group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
-    else:
-        group = {"start_new_session": True}
-    started_at = utc_now()
-    t0 = time.monotonic()
-    timed_out = False
-    with open(stdout_path, "wb") as out, open(stderr_path, "wb") as err:
-        try:
-            proc = subprocess.Popen(
-                argv,
-                cwd=cwd,
-                stdin=subprocess.DEVNULL,
-                stdout=out,
-                stderr=err,
-                env=dict(env),
-                **group,
-            )
-        except OSError as e:
-            raise CodexError(f"codex failed to start: {e}") from e
-        try:
-            if on_start is not None:
-                on_start(proc.pid)
-            proc.wait(timeout=timeout_s)
-            _kill_leftovers(proc)
-        except subprocess.TimeoutExpired:
-            timed_out = True
-            _kill_tree(proc)
-        except BaseException as e:
-            # Never leave a detached Codex tree behind (e.g. Ctrl-C), but keep the original error.
-            try:
-                _kill_tree(proc)
-            except CodexError as kill_err:
-                e.add_note(f"while cleaning up: {kill_err}")
-            raise
-    duration_s = time.monotonic() - t0
+    try:
+        done = launch(
+            argv,
+            cwd=cwd,
+            stdout_path=stdout_path,
+            stderr_path=stderr_path,
+            timeout_s=timeout_s,
+            env=env,
+            on_start=on_start,
+            on_owned=on_owned,
+            on_stopped=on_stopped,
+            has_prompt=True,
+        )
+    except CleanupPendingError:
+        raise  # caller must retain the attempt's ownership and slot
+    except (OSError, OwnershipError) as exc:
+        raise CodexError(f"codex failed to start or supervise: {exc}") from exc
     return RunOutcome(
-        exit_code=None if timed_out else proc.returncode,
-        timed_out=timed_out,
-        started_at=started_at,
-        finished_at=utc_now(),
-        duration_s=duration_s,
+        done.exit_code, done.timed_out, done.started_at, done.finished_at, done.duration_s
     )
 
 

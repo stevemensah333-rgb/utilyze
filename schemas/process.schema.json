@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["payload", "mac"],
+  "properties": {
+    "mac": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "payload": {
+      "type": "object", "additionalProperties": false,
+      "required": ["version", "instance", "stopped", "codex_pid", "exit_code", "timed_out", "started_at", "finished_at", "duration_s", "error"],
+      "properties": {
+        "version": {"const": 1}, "instance": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "stopped": {"const": true}, "codex_pid": {"type": ["integer", "null"], "minimum": 1},
+        "exit_code": {"type": ["integer", "null"]}, "timed_out": {"type": "boolean"},
+        "started_at": {"type": "string", "pattern": "Z$"}, "finished_at": {"type": "string", "pattern": "Z$"},
+        "duration_s": {"type": "number", "minimum": 0}, "error": {"type": ["string", "null"]}
+      }
+    }
+  }
+}

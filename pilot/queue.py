@@ -12,7 +12,7 @@ from typing import Any
 
 from pilot.admit import Decision, TaskRequest
 from pilot.config import MAX_ATTEMPTS
-from pilot.naming import attempt_names
+from pilot.naming import attempt_names, validate_task_id
 
 STATUSES = (
     "rejected",
@@ -97,11 +97,19 @@ class Attempt:
     claimed_at: str
     finished_at: str | None
     outcome: str | None
+    supervisor_pid: int | None = None
+    control_port: int | None = None
+    control_token: str | None = None
+    control_path: str | None = None
+    control_stopped: int = 0
+    launch_protocol: int = 0
+    capture_dir: str | None = None
 
 
 _RUN_COLUMNS = (
     "task_id, attempt, mode, branch, worktree, slot, worker_pid, "
-    "codex_pid, claimed_at, finished_at, outcome"
+    "codex_pid, claimed_at, finished_at, outcome, supervisor_pid, control_port, control_token, "
+    "control_path, control_stopped, launch_protocol, capture_dir"
 )
 _RUN_SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
@@ -110,6 +118,9 @@ CREATE TABLE IF NOT EXISTS runs (
     branch TEXT NOT NULL, worktree TEXT NOT NULL, slot INTEGER NOT NULL,
     worker_pid INTEGER NOT NULL, codex_pid INTEGER,
     claimed_at TEXT NOT NULL, finished_at TEXT, outcome TEXT,
+    supervisor_pid INTEGER, control_port INTEGER, control_token TEXT, control_path TEXT,
+    control_stopped INTEGER NOT NULL DEFAULT 0, launch_protocol INTEGER NOT NULL DEFAULT 0,
+    capture_dir TEXT,
     PRIMARY KEY(task_id, attempt)
 )
 """
@@ -159,8 +170,26 @@ def connect(db_path: Path) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute(_SCHEMA)
     conn.execute(_RUN_SCHEMA)
-    if conn.execute("PRAGMA user_version").fetchone()[0] < 2:
-        conn.execute("PRAGMA user_version = 2")
+    with transaction(conn):
+        columns = {r[1] for r in conn.execute("PRAGMA table_info(runs)")}
+        for name, definition in (
+            ("supervisor_pid", "INTEGER"),
+            ("control_port", "INTEGER"),
+            ("control_token", "TEXT"),
+            ("control_path", "TEXT"),
+            ("control_stopped", "INTEGER NOT NULL DEFAULT 0"),
+            ("launch_protocol", "INTEGER NOT NULL DEFAULT 0"),
+            ("capture_dir", "TEXT"),
+        ):
+            if name not in columns:
+                conn.execute(f"ALTER TABLE runs ADD COLUMN {name} {definition}")
+        # Preserve legacy captures when migration predates the injective .aN naming scheme.
+        conn.execute(
+            "UPDATE runs SET capture_dir = CASE WHEN attempt = 1 THEN task_id "
+            "ELSE task_id || '-a' || attempt END WHERE capture_dir IS NULL"
+        )
+        if conn.execute("PRAGMA user_version").fetchone()[0] < 3:
+            conn.execute("PRAGMA user_version = 3")
     return conn
 
 
@@ -188,6 +217,10 @@ def next_task_id(conn: sqlite3.Connection, task_type: str) -> str:
 def submit(
     conn: sqlite3.Connection, task_id: str, req: TaskRequest, decision: Decision, now: str
 ) -> Task:
+    try:
+        validate_task_id(task_id)
+    except ValueError as exc:
+        raise QueueError(str(exc)) from exc
     params = {**req.params, "incremental_cost_usd": req.incremental_cost_usd}
     status = "admitted" if decision.admitted else "rejected"
     reason = None if decision.admitted else "; ".join(decision.reasons)
@@ -237,14 +270,25 @@ def claim(
         branch, dirname = attempt_names(task.task_id, task.attempts + 1)
         conn.execute(
             "INSERT INTO runs (task_id, attempt, mode, branch, worktree, slot, worker_pid, "
-            "claimed_at) VALUES (?, ?, 'fresh', ?, ?, ?, ?, ?)",
-            (task.task_id, task.attempts + 1, branch, dirname, slot, pid, now),
+            "claimed_at, launch_protocol, capture_dir) VALUES (?, ?, 'fresh', ?, ?, ?, ?, ?, 1, ?)",
+            (task.task_id, task.attempts + 1, branch, dirname, slot, pid, now, dirname),
         )
         return get(conn, task.task_id)
 
 
 def update_attempt(conn: sqlite3.Connection, task_id: str, attempt: int, **fields) -> None:
-    if not fields or not set(fields) <= {"mode", "branch", "worktree", "codex_pid"}:
+    if not fields or not set(fields) <= {
+        "mode",
+        "branch",
+        "worktree",
+        "codex_pid",
+        "supervisor_pid",
+        "control_port",
+        "control_token",
+        "control_path",
+        "control_stopped",
+        "capture_dir",
+    }:
         raise QueueError("invalid attempt update columns")
     assignments = ", ".join(f"{key} = ?" for key in fields)
     cur = conn.execute(

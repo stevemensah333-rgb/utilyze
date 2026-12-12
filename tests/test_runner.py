@@ -417,16 +417,16 @@ def test_attempt_2_fresh_uses_new_worktree_and_branch(settings, conn, interrupte
     first_bytes = interrupted_run.receipt_path.read_bytes()
     r = run_once(settings, conn)
     assert r.status == "completed", r.reason
-    assert r.worktree == settings.worktree_root / f"{TID}-a2"
+    assert r.worktree == settings.worktree_root / f"{TID}.a2"
     rec = receipt_of(r)
-    assert rec["attempt"] == 2 and rec["run_branch"] == f"run/{TID}-a2"
+    assert rec["attempt"] == 2 and rec["run_branch"] == f"run/{TID}.a2"
     assert interrupted_run.receipt_path.read_bytes() == first_bytes
 
 
 def test_private_dir_per_attempt(settings, conn, interrupted_run):
     first = (settings.state_dir / "runs" / TID / "events.jsonl").read_bytes()
     assert run_once(settings, conn).status == "completed"
-    assert (settings.state_dir / "runs" / f"{TID}-a2" / "events.jsonl").is_file()
+    assert (settings.state_dir / "runs" / f"{TID}.a2" / "events.jsonl").is_file()
     assert (settings.state_dir / "runs" / TID / "events.jsonl").read_bytes() == first
 
 
@@ -488,7 +488,7 @@ def test_resume_falls_back_to_fresh_when_worktree_missing(settings, conn, interr
     r = run_once(replace(settings, resume_enabled=True), conn)
     assert r.status == "completed", r.reason
     assert "resume unavailable" in get(conn, TID).reason
-    assert r.worktree.name == f"{TID}-a2"
+    assert r.worktree.name == f"{TID}.a2"
 
 
 def test_resume_rejects_malformed_session_id(
@@ -513,7 +513,7 @@ def test_resume_missing_inputs_commit_falls_back(settings, conn, interrupted_run
     monkeypatch.setattr("pilot.gitops.find_commit", lambda *a: None)
     r = run_once(replace(settings, resume_enabled=True), conn)
     assert r.status == "completed", r.reason
-    assert r.worktree.name == f"{TID}-a2" and "inputs commit" in r.reason
+    assert r.worktree.name == f"{TID}.a2" and "inputs commit" in r.reason
 
 
 def test_find_commit_matches_exact_subject(settings):
@@ -532,5 +532,61 @@ def test_resume_missing_private_evidence_retries_fresh(settings, conn, interrupt
     (settings.state_dir / "runs" / TID / "events.jsonl").unlink()
     r = run_once(replace(settings, resume_enabled=True), conn)
     assert r.status == "completed", r.reason
-    assert r.worktree.name == f"{TID}-a2"
+    assert r.worktree.name == f"{TID}.a2"
     assert "private evidence" in r.reason
+
+
+def test_supervisor_ownership_and_completion_are_persisted(settings, conn):
+    from pilot.queue import latest_attempt
+    from pilot.supervision import Control, read_completion
+
+    add_task(conn)
+    result = run_once(settings, conn)
+    assert result.status == "completed", result.reason
+    a = latest_attempt(conn, TID)
+    assert a.launch_protocol == 1 and a.control_stopped == 1
+    assert a.supervisor_pid != a.codex_pid
+    control = Control(a.control_port, a.control_token, Path(a.control_path), a.supervisor_pid)
+    assert read_completion(control).codex_pid == a.codex_pid
+
+
+def test_unconfirmed_supervision_retains_attempt_slot(settings, conn, monkeypatch):
+    from pilot.queue import latest_attempt
+    from pilot.supervision import CleanupPendingError, Control
+
+    add_task(conn)
+
+    def pending(*args, **kwargs):
+        kwargs["on_owned"](Control(12345, "1" * 64, settings.state_dir / "proof.json", 77))
+        raise CleanupPendingError("owner cannot confirm termination")
+
+    monkeypatch.setattr("pilot.runner.run_codex", pending)
+    result = run_once(settings, conn)
+    task = get(conn, TID)
+    assert result.status == task.status == "running"
+    assert task.slot == 1 and task.pid == os.getpid()
+    assert "slot retained" in task.reason
+    assert latest_attempt(conn, TID).outcome is None
+
+
+@pytest.mark.parametrize("resume", [False, True])
+def test_custom_task_id_does_not_alias_another_tasks_retry(settings, conn, monkeypatch, resume):
+    from dataclasses import replace
+
+    other = "sample-a2"
+    queue_req = TaskRequest("G1", "logistic_fit", {"seed": 4}, 0)
+    submit(conn, other, queue_req, Decision(True, ()), NOW)
+    assert run_once(settings, conn).status == "completed"
+    capture = settings.state_dir / "runs" / other / "events.jsonl"
+    saved = capture.read_bytes()
+    submit(
+        conn, "sample", TaskRequest("G1", "logistic_fit", {"seed": 3}, 0), Decision(True, ()), NOW
+    )
+    monkeypatch.setenv("FAKE_CODEX_MODE", "hang")
+    assert run_once(replace(settings, timeout_s=2), conn).status == "interrupted"
+    monkeypatch.setenv("FAKE_CODEX_MODE", "success")
+    retry = run_once(replace(settings, resume_enabled=resume), conn)
+    assert retry.status == "completed", retry.reason
+    assert retry.worktree.name == ("sample" if resume else "sample.a2")
+    assert capture.read_bytes() == saved
+    assert (settings.state_dir / "runs" / "sample.a2" / "events.jsonl").is_file()

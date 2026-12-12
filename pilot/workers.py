@@ -67,6 +67,17 @@ def run_workers(
         recovery_ok = recover_and_report(settings, conn)
     finally:
         conn.close()
-    children = [spawn([sys.executable, "-m", "pilot.cli", "run", "--worker"]) for _ in range(n)]
+    children = []
+    try:
+        for _ in range(n):
+            children.append(spawn([sys.executable, "-m", "pilot.cli", "run", "--worker"]))
+    except BaseException as exc:
+        # Do not abandon work already started when a later spawn fails.
+        for child in children:
+            try:
+                child.wait()
+            except BaseException as wait_error:
+                exc.add_note(f"while waiting for a started worker: {wait_error}")
+        raise
     statuses = [child.wait() for child in children]
     return 0 if recovery_ok and all(code == 0 for code in statuses) else 1

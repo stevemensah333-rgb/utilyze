@@ -1004,7 +1004,7 @@ def retry_run(settings, conn):
 
 def test_verify_attempt_2_checkout(settings, conn):
     wt = retry_run(settings, conn)
-    assert wt.name == f"{TID}-a2"
+    assert wt.name == f"{TID}.a2"
     v = verify_task(settings, conn, TID)
     assert v["verdict"] == "ACCEPTED", v["reasons"]
 
@@ -1016,7 +1016,7 @@ def test_verify_rejects_branch_mismatch(settings, conn):
     save_receipt(wt, rec)
     v = verify_task(settings, conn, TID, wt)
     assert status_of(v, "receipt_schema") == "fail"
-    assert has_reason(v, f"run_branch run/{TID} != expected run/{TID}-a2")
+    assert has_reason(v, f"run_branch run/{TID} != expected run/{TID}.a2")
 
 
 def test_verify_rejects_attempt_mismatch(settings, conn):
@@ -1060,7 +1060,7 @@ def test_resumed_session_keeps_forbidden_prior_evidence(settings, conn, monkeypa
     r = run_once(dataclasses.replace(settings, resume_enabled=True), conn)
     assert r.status == "completed", r.reason
     assert prior.read_bytes() == original
-    assert (settings.state_dir / "runs" / f"{TID}-a2" / "events.jsonl").is_file()
+    assert (settings.state_dir / "runs" / f"{TID}.a2" / "events.jsonl").is_file()
     combined = (r.worktree / RUN / "events.jsonl").read_text()
     assert event["item"]["command"] in combined
     verdict = verify_task(settings, conn, TID)

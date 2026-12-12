@@ -136,6 +136,7 @@ def cleanup_background(env, *parents):
     import signal
 
     from pilot.codex_client import kill_orphan
+    from pilot.supervision import Control
 
     # Only rows still running in this test's temporary queue need crash cleanup.
     with closing(queue.connect(Path(env["PILOT_STATE_DIR"]) / "pilot.sqlite3")) as c:
@@ -146,8 +147,15 @@ def cleanup_background(env, *parents):
                 except ProcessLookupError:
                     pass
             attempt = queue.latest_attempt(c, task.task_id)
-            if attempt and attempt.codex_pid:
-                kill_orphan(attempt.codex_pid)
+            if attempt and attempt.control_port and not attempt.control_stopped:
+                kill_orphan(
+                    Control(
+                        attempt.control_port,
+                        attempt.control_token,
+                        Path(attempt.control_path),
+                        attempt.supervisor_pid,
+                    )
+                )
     for parent in parents:
         if parent.poll() is None:
             parent.kill()
@@ -217,7 +225,7 @@ def test_q3_third_task_waits_and_killed_run_recovers(temp_repo, tmp_path):
         assert_distinct_overlapping_attempts(rows)
         rec_path = Path(env["PILOT_WORKTREE_ROOT"]) / aa[1].worktree / "runs" / a / "receipt.json"
         rec = json.loads(rec_path.read_text())
-        assert rec["attempt"] == 2 and rec["run_branch"] == f"run/{a}-a2"
+        assert rec["attempt"] == 2 and rec["run_branch"] == f"run/{a}.a2"
         peak = peak_concurrency(timeline_rows(timeline), {orphan_pid: killed_by})
         assert peak <= 2
         print(
@@ -301,14 +309,14 @@ def resume_scenario(env, tmp_path, enabled):
             assert last["cwd"] == original["cwd"] and latest.worktree == first.worktree
         else:
             assert last["sub"] == "exec" and last["session_arg"] is None
-            assert last["cwd"] != original["cwd"] and latest.worktree == f"{tid}-a2"
+            assert last["cwd"] != original["cwd"] and latest.worktree == f"{tid}.a2"
         verify_all(retry_env, [tid])
         rec_path = (
             Path(env["PILOT_WORKTREE_ROOT"]) / latest.worktree / "runs" / tid / "receipt.json"
         )
         rec = json.loads(rec_path.read_text())
         assert rec["attempt"] == 2
-        assert rec["run_branch"] == (f"run/{tid}" if enabled else f"run/{tid}-a2")
+        assert rec["run_branch"] == (f"run/{tid}" if enabled else f"run/{tid}.a2")
         if enabled:
             assert rec["session_id"] == sid and tasks(retry_env)[tid]["session_id"] == sid
         print(

@@ -5,13 +5,15 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 from pilot import queue
 from pilot.clock import utc_now
 from pilot.codex_client import kill_orphan, parse_events
-from pilot.config import MAX_ATTEMPTS, Settings
+from pilot.config import Settings
 from pilot.naming import attempt_names, private_dirname
 from pilot.procs import pid_alive
+from pilot.supervision import Completion, Control, OwnershipError
 
 
 @dataclass
@@ -28,7 +30,7 @@ def recover(
     conn: sqlite3.Connection,
     *,
     alive: Callable[[int], bool] = pid_alive,
-    kill: Callable[[int], None] = kill_orphan,
+    kill: Callable[[Control], object] = kill_orphan,
     now: Callable[[], str] = utc_now,
 ) -> list[Recovered]:
     recovered = []
@@ -48,28 +50,49 @@ def recover(
                 if current.status != "running" or current.pid != row.pid:
                     continue
                 attempt = queue.latest_attempt(conn, row.task_id)
-                if attempt:
-                    codex_pid = attempt.codex_pid
-                    if codex_pid is not None:
-                        kill(codex_pid)
+                if attempt is None:
+                    raise OwnershipError("legacy task has no authenticated launch ownership")
+                codex_pid = attempt.codex_pid
+                if attempt.control_stopped:
                     safe_to_release = True
-                    path = (
-                        settings.state_dir
-                        / "runs"
-                        / private_dirname(attempt_names(row.task_id, attempt.attempt)[1])
-                        / "events.jsonl"
+                elif attempt.control_port is not None:
+                    if not attempt.control_token or not attempt.control_path:
+                        raise OwnershipError("incomplete supervisor ownership metadata")
+                    control = Control(
+                        attempt.control_port,
+                        attempt.control_token,
+                        Path(attempt.control_path),
+                        attempt.supervisor_pid,
                     )
-                    summary = parse_events(path)
-                    if summary.session_id and not current.session_id:
-                        queue.set_session(conn, row.task_id, summary.session_id)
+                    completion = kill(control)
+                    if isinstance(completion, Completion) and completion.codex_pid is not None:
+                        codex_pid = completion.codex_pid
+                        queue.update_attempt(
+                            conn, row.task_id, attempt.attempt, codex_pid=codex_pid
+                        )
+                    queue.update_attempt(conn, row.task_id, attempt.attempt, control_stopped=1)
+                    safe_to_release = True
+                elif attempt.launch_protocol == 1 and codex_pid is None:
+                    # The new protocol cannot execute before control metadata commits.
+                    safe_to_release = True
                 else:
-                    safe_to_release = True  # legacy/pre-start attempt with no recorded Codex
+                    raise OwnershipError(
+                        "process ownership unconfirmed; numeric PID cleanup refused"
+                    )
+                dirname = attempt.capture_dir or private_dirname(
+                    attempt_names(row.task_id, attempt.attempt)[1]
+                )
+                summary = parse_events(settings.state_dir / "runs" / dirname / "events.jsonl")
+                if summary.session_id and not current.session_id:
+                    queue.set_session(conn, row.task_id, summary.session_id)
                 current = queue.interrupt_if(
                     conn, row.task_id, pid=row.pid, reason=f"runner died (pid {row.pid})", now=now()
                 )
                 if current is None:
                     continue
-                final = queue.fail_if_interrupted_final(conn, row.task_id, MAX_ATTEMPTS, now())
+                final = queue.fail_if_interrupted_final(
+                    conn, row.task_id, settings.max_attempts, now()
+                )
                 current = final or current
         except Exception as exc:  # one broken attempt must not prevent the rest recovering
             with queue.transaction(conn):

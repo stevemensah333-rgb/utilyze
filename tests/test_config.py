@@ -211,3 +211,14 @@ def test_resume_flag_values(v, exp):
 def test_resume_flag_bad_value():
     with pytest.raises(ConfigError, match="PILOT_RESUME_ENABLED"):
         load_settings({"PILOT_RESUME_ENABLED": "yes"}, cwd=REPO)
+
+
+def test_qualification_can_disable_retries():
+    assert load_settings({}, cwd=REPO).max_attempts == 2
+    assert load_settings({"PILOT_MAX_ATTEMPTS": "1"}, cwd=REPO).max_attempts == 1
+
+
+@pytest.mark.parametrize("value", ["0", "3", "yes", "-1"])
+def test_max_attempts_cannot_exceed_budget_ceiling(value):
+    with pytest.raises(ConfigError, match="PILOT_MAX_ATTEMPTS"):
+        load_settings({"PILOT_MAX_ATTEMPTS": value}, cwd=REPO)

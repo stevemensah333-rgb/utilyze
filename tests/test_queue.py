@@ -196,7 +196,7 @@ def test_list_tasks_order_and_schema(conn):
     add(conn, 2, "2026-12-12T10:00:02.000Z")
     add(conn, 1, "2026-12-12T10:00:01.000Z")
     assert [t.task_id for t in list_tasks(conn)] == ["logistic_fit-0001", "logistic_fit-0002"]
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
 
 
 def test_claim_failure_inside_transaction_rolls_back_cleanly(conn):
@@ -246,7 +246,7 @@ def test_safe_reason():
     safe_reason("\ud800").encode("utf-8")
 
 
-def test_v1_db_migrates_to_v2(tmp_path):
+def test_v1_db_migrates_to_v3(tmp_path):
     import sqlite3
 
     from pilot.queue import _SCHEMA
@@ -257,12 +257,12 @@ def test_v1_db_migrates_to_v2(tmp_path):
     old.execute("PRAGMA user_version=1")
     old.close()
     c = connect(path)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 3
     assert c.execute("SELECT * FROM runs").fetchall() == []
-    c.execute("PRAGMA user_version=3")
+    c.execute("PRAGMA user_version=4")
     c.close()
     c = connect(path)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == 3
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 4
     c.close()
 
 
@@ -389,3 +389,61 @@ def test_concurrent_claims_unique_slots(tmp_path):
             ):
                 assert a.slot != b.slot
     c.close()
+
+
+@pytest.mark.parametrize("task_id", ["sample.a2", "../sample", "sample/name", ""])
+def test_submit_rejects_task_ids_in_attempt_namespace(conn, task_id):
+    with pytest.raises(QueueError, match="task id"):
+        submit(conn, task_id, req(), OK, NOW)
+    assert list_tasks(conn) == []
+
+
+def test_claim_records_pre_activation_protocol(conn):
+    from pilot.queue import latest_attempt, update_attempt
+
+    tid = add(conn, 1)
+    claim(conn, pid=123, ceiling=2, now=NOW)
+    a = latest_attempt(conn, tid)
+    assert a.launch_protocol == 1 and a.capture_dir == tid
+    assert a.control_port is None and a.control_token is None
+    update_attempt(
+        conn,
+        tid,
+        1,
+        supervisor_pid=456,
+        control_port=12345,
+        control_token="1" * 64,
+        control_path="/tmp/owned-proof.json",
+    )
+    assert latest_attempt(conn, tid).control_port == 12345
+    update_attempt(conn, tid, 1, control_stopped=1)
+    assert latest_attempt(conn, tid).control_stopped == 1
+
+
+def test_v2_migration_preserves_legacy_attempt_and_capture(tmp_path):
+    import sqlite3
+
+    from pilot.queue import _SCHEMA, latest_attempt
+
+    path = tmp_path / "old.db"
+    c = sqlite3.connect(path)
+    c.execute("PRAGMA journal_mode=WAL")
+    c.execute(_SCHEMA)
+    c.execute("""CREATE TABLE runs(task_id TEXT, attempt INTEGER, mode TEXT, branch TEXT,
+                 worktree TEXT, slot INTEGER, worker_pid INTEGER, codex_pid INTEGER,
+                 claimed_at TEXT, finished_at TEXT, outcome TEXT,
+                 PRIMARY KEY(task_id, attempt))""")
+    c.execute(
+        "INSERT INTO runs VALUES (?,2,'resume',?,?,1,123,456,?,NULL,NULL)",
+        ("legacy", "run/legacy", "legacy", NOW),
+    )
+    c.execute("PRAGMA user_version=2")
+    c.commit()
+    c.close()
+    migrated = connect(path)
+    a = latest_attempt(migrated, "legacy")
+    assert a.attempt == 2 and a.mode == "resume" and a.codex_pid == 456
+    assert a.worktree == "legacy" and a.capture_dir == "legacy-a2"
+    assert a.launch_protocol == 0 and a.control_port is None
+    assert migrated.execute("PRAGMA user_version").fetchone()[0] == 3
+    migrated.close()

@@ -116,7 +116,11 @@ def cmd_status(args: argparse.Namespace, settings: Settings) -> int:
     finally:
         conn.close()
     if args.json:
-        print(json.dumps([dataclasses.asdict(t) for t in tasks], indent=2))
+        data = [dataclasses.asdict(t) for t in tasks]
+        if args.runs:
+            for row in data:
+                row.pop("control_token", None)
+        print(json.dumps(data, indent=2))
         return 0
     if args.runs:
         columns = (

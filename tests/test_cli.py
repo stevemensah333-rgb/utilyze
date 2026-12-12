@@ -237,7 +237,16 @@ def test_run_once_reports_retained_orphan_cleanup_failure(temp_repo, monkeypatch
     settings = load_settings()
     c = connect(settings.db_path)
     claim(c, pid=4242, ceiling=2, now=utc_now())
-    update_attempt(c, "logistic_fit-0001", 1, codex_pid=77)
+    update_attempt(
+        c,
+        "logistic_fit-0001",
+        1,
+        codex_pid=77,
+        supervisor_pid=77,
+        control_port=12345,
+        control_token="1" * 64,
+        control_path=str(settings.state_dir / "proof.json"),
+    )
 
     def cannot_kill(pid):
         raise OSError("cannot kill orphan")
@@ -253,3 +262,19 @@ def test_run_once_reports_retained_orphan_cleanup_failure(temp_repo, monkeypatch
     assert "cannot kill orphan" in out and "slot retained" in out
     assert get(c, "logistic_fit-0001").status == "running"
     c.close()
+
+
+def test_status_runs_does_not_disclose_supervision_secret(temp_repo, capsys):
+    assert main(submit_args("--seed", "51")) == 0
+    assert main(["run", "--once"]) == 0
+    capsys.readouterr()
+    c = connect(load_settings().db_path)
+    from pilot.queue import list_attempts
+
+    token = list_attempts(c)[0].control_token
+    c.close()
+    assert token
+    assert main(["status", "--runs", "--json"]) == 0
+    output = capsys.readouterr().out
+    assert token not in output
+    assert "control_token" not in json.loads(output)[0]

@@ -43,6 +43,7 @@ class Settings:
     verify_timeout_s: float
     tolerance: float
     resume_enabled: bool = False
+    max_attempts: int = MAX_ATTEMPTS
 
     @property
     def db_path(self) -> Path:
@@ -168,6 +169,9 @@ def load_settings(environ: Mapping[str, str] | None = None, cwd: Path | None = N
         raise ConfigError(f"PILOT_VERIFY_TIMEOUT_S must be > 0, got {verify_timeout_s}")
     if not 0 < tolerance < 1:
         raise ConfigError(f"PILOT_TOLERANCE must be > 0 and < 1, got {tolerance}")
+    attempts_raw = env.get("PILOT_MAX_ATTEMPTS", str(MAX_ATTEMPTS))
+    if attempts_raw not in ("1", "2"):
+        raise ConfigError("PILOT_MAX_ATTEMPTS must be 1 or 2")
     resume_raw = env.get("PILOT_RESUME_ENABLED", "0")
     if resume_raw not in ("0", "1", "true", "false"):
         raise ConfigError("PILOT_RESUME_ENABLED must be 1, true, 0 or false")
@@ -186,6 +190,7 @@ def load_settings(environ: Mapping[str, str] | None = None, cwd: Path | None = N
         verify_timeout_s=verify_timeout_s,
         tolerance=tolerance,
         resume_enabled=resume_raw in ("1", "true"),
+        max_attempts=int(attempts_raw),
     )
 
 

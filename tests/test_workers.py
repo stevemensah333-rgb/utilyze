@@ -149,7 +149,16 @@ def test_parent_reports_retained_orphan_cleanup_failure(temp_repo, monkeypatch, 
     c = queue.connect(settings.db_path)
     add(c, 1)
     queue.claim(c, pid=4242, ceiling=2, now=utc_now())
-    queue.update_attempt(c, "logistic_fit-0001", 1, codex_pid=77)
+    queue.update_attempt(
+        c,
+        "logistic_fit-0001",
+        1,
+        codex_pid=77,
+        supervisor_pid=77,
+        control_port=12345,
+        control_token="1" * 64,
+        control_path=str(settings.state_dir / "proof.json"),
+    )
 
     def cannot_kill(pid):
         raise OSError("cannot kill orphan")
@@ -166,4 +175,43 @@ def test_parent_reports_retained_orphan_cleanup_failure(temp_repo, monkeypatch, 
     out = capsys.readouterr().out
     assert "cannot kill orphan" in out and "slot retained" in out
     assert queue.get(c, "logistic_fit-0001").status == "running"
+    c.close()
+
+
+def test_partial_startup_waits_for_existing_child(temp_repo):
+    waited = []
+    calls = []
+
+    class Child:
+        def wait(self):
+            waited.append("first")
+            return 0
+
+    def spawn(argv):
+        calls.append(argv)
+        if len(calls) == 2:
+            raise OSError("second spawn failed")
+        return Child()
+
+    with pytest.raises(OSError, match="second spawn failed"):
+        workers.run_workers(load_settings(), 2, spawn=spawn)
+    assert waited == ["first"]
+
+
+def test_qualification_one_attempt_never_launches_retry(temp_repo, monkeypatch, tmp_path):
+
+    timeline = tmp_path / "timeline.jsonl"
+    monkeypatch.setenv("PILOT_MAX_ATTEMPTS", "1")
+    monkeypatch.setenv("PILOT_TIMEOUT_S", "2")
+    monkeypatch.setenv("FAKE_CODEX_MODE", "hang")
+    monkeypatch.setenv("FAKE_CODEX_TIMELINE", str(timeline))
+    settings = load_settings()
+    c = queue.connect(settings.db_path)
+    add(c, 1)
+    assert workers.run_workers(settings, 2) == 1
+    rows = queue.list_tasks(c)
+    assert rows[0].status == "failed" and rows[0].attempts == 1
+    assert rows[0].reason.startswith("attempt 1 of 1 interrupted:")
+    starts = [json.loads(line) for line in timeline.read_text().splitlines()]
+    assert len([r for r in starts if r["end"] is None]) == 1
     c.close()

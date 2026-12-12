@@ -235,3 +235,12 @@ whose PID was never recorded. This remains explicit for merge review alongside P
 untested Windows execution, live sandbox confirmation, and existing laptop isolation limits.
 
 Stop before merging to main. No live runs were made.
+
+## Subsequent safety review
+
+The later review reproduced unrelated-group signaling, permission-denied capacity release,
+the spawn-to-PID-recording crash window, custom-id retry collisions and partial parent startup.
+The user authorized all recommended fixes and merge. The current implementation and qualification
+preparation are documented in [M2 safety fixes](2026-12-12-pilot0-m2-safety.md). That document and
+the amended spec supersede the residual PID-cleanup/naming limitations above; the earlier review
+and evidence remain historical records. Q2 has not started: manual usage and review gates remain.
