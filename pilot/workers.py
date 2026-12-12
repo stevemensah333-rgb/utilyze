@@ -14,13 +14,19 @@ from pilot.recovery import recover
 from pilot.runner import run_once
 
 
-def recover_and_report(settings: Settings, conn: sqlite3.Connection) -> None:
+def recover_and_report(settings: Settings, conn: sqlite3.Connection) -> bool:
+    okay = True
     for row in recover(settings, conn):
+        pending = row.new_status == "running"
+        okay = okay and not pending
+        prefix = "recovery pending" if pending else "recovered"
+        reason = queue.get(conn, row.task_id).reason
         print(
-            f"recovered {row.task_id} {row.new_status} "
-            f"(worker {row.worker_pid}, codex {row.codex_pid})",
+            f"{prefix} {row.task_id} {row.new_status} "
+            f"(worker {row.worker_pid}, codex {row.codex_pid})" + (f": {reason}" if reason else ""),
             flush=True,
         )
+    return okay
 
 
 def worker_loop(settings: Settings) -> int:
@@ -58,9 +64,9 @@ def run_workers(
         raise ValueError("--workers must be between 1 and 2")
     conn = queue.connect(settings.db_path)
     try:
-        recover_and_report(settings, conn)
+        recovery_ok = recover_and_report(settings, conn)
     finally:
         conn.close()
     children = [spawn([sys.executable, "-m", "pilot.cli", "run", "--worker"]) for _ in range(n)]
     statuses = [child.wait() for child in children]
-    return 0 if all(code == 0 for code in statuses) else 1
+    return 0 if recovery_ok and all(code == 0 for code in statuses) else 1

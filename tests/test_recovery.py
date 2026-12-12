@@ -107,7 +107,8 @@ def test_recover_bad_row_does_not_stop_other_rows(settings, conn):
 
     rows = recover(settings, conn, alive=lambda p: False, kill=kill)
     assert len(rows) == 2
-    assert queue.get(conn, TID).status == "failed"
+    assert queue.get(conn, TID).status == "running"
+    assert "slot retained" in queue.get(conn, TID).reason
     assert "cannot kill" in queue.get(conn, TID).reason
     queue.get(conn, TID).reason.encode("utf-8")
     assert queue.get(conn, "logistic_fit-0002").status == "interrupted"
@@ -173,3 +174,68 @@ def test_recover_kills_real_orphan(settings, conn, tmp_path):
     finally:
         kill_orphan(p.pid)
         p.wait(timeout=5)
+
+
+def test_cleanup_failure_retains_slot_until_retry_succeeds(settings, conn):
+    claimed(conn, codex_pid=77)
+    queue.submit(
+        conn,
+        "logistic_fit-0002",
+        TaskRequest("G1", "logistic_fit", {"seed": 2}, 0),
+        Decision(True, ()),
+        NOW,
+    )
+    queue.submit(
+        conn,
+        "logistic_fit-0003",
+        TaskRequest("G1", "logistic_fit", {"seed": 3}, 0),
+        Decision(True, ()),
+        NOW,
+    )
+
+    def cannot_kill(pid):
+        raise RuntimeError("orphan termination failed")
+
+    rows = recover(settings, conn, alive=lambda pid: False, kill=cannot_kill)
+    assert rows[0].new_status == "running"
+    task = queue.get(conn, TID)
+    assert task.pid == 4242 and task.slot == 1 and task.attempts == 1
+    assert "slot retained" in task.reason and "orphan termination failed" in task.reason
+    assert queue.latest_attempt(conn, TID).outcome is None
+    assert queue.claim(conn, pid=9000, ceiling=2, now=NOW).slot == 2
+    assert queue.claim(conn, pid=9001, ceiling=2, now=NOW) is None
+    killed = []
+    retried = recover(settings, conn, alive=lambda pid: pid == 9000, kill=killed.append)
+    assert killed == [77] and retried[0].new_status == "interrupted"
+    assert queue.claim(conn, pid=9001, ceiling=2, now=NOW).task_id == TID
+
+
+def test_final_attempt_cleanup_failure_keeps_ownership(settings, conn):
+    claimed(conn)
+    queue.interrupt(conn, TID, "died", NOW)
+    queue.claim(conn, pid=4242, ceiling=2, now=NOW)
+    queue.update_attempt(conn, TID, 2, codex_pid=77)
+
+    def cannot_kill(pid):
+        raise OSError("taskkill failed")
+
+    rows = recover(settings, conn, alive=lambda pid: False, kill=cannot_kill)
+    assert rows[0].new_status == "running"
+    assert queue.get(conn, TID).slot == 1
+    assert queue.latest_attempt(conn, TID).finished_at is None
+    rows = recover(settings, conn, alive=lambda pid: False, kill=lambda pid: None)
+    assert rows[0].new_status == "failed"
+    assert queue.get(conn, TID).reason.startswith("attempt 2 of 2 interrupted:")
+
+
+def test_unconfirmed_runner_liveness_retains_slot(settings, conn):
+    claimed(conn, codex_pid=77)
+    killed = []
+
+    def unknown(pid):
+        raise OSError("liveness probe failed")
+
+    rows = recover(settings, conn, alive=unknown, kill=killed.append)
+    assert rows[0].new_status == "running" and killed == []
+    assert queue.get(conn, TID).slot == 1
+    assert "liveness probe failed" in queue.get(conn, TID).reason

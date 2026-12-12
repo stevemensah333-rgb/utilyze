@@ -10,7 +10,7 @@ from pilot import queue
 from pilot.clock import utc_now
 from pilot.codex_client import kill_orphan, parse_events
 from pilot.config import MAX_ATTEMPTS, Settings
-from pilot.naming import private_dirname
+from pilot.naming import attempt_names, private_dirname
 from pilot.procs import pid_alive
 
 
@@ -34,6 +34,7 @@ def recover(
     recovered = []
     for row in queue.running_rows(conn):
         codex_pid = None
+        safe_to_release = False
         try:
             if row.pid is None:
                 raise ValueError("running row has no runner pid")
@@ -51,15 +52,18 @@ def recover(
                     codex_pid = attempt.codex_pid
                     if codex_pid is not None:
                         kill(codex_pid)
+                    safe_to_release = True
                     path = (
                         settings.state_dir
                         / "runs"
-                        / private_dirname(attempt.worktree)
+                        / private_dirname(attempt_names(row.task_id, attempt.attempt)[1])
                         / "events.jsonl"
                     )
                     summary = parse_events(path)
                     if summary.session_id and not current.session_id:
                         queue.set_session(conn, row.task_id, summary.session_id)
+                else:
+                    safe_to_release = True  # legacy/pre-start attempt with no recorded Codex
                 current = queue.interrupt_if(
                     conn, row.task_id, pid=row.pid, reason=f"runner died (pid {row.pid})", now=now()
                 )
@@ -72,9 +76,18 @@ def recover(
                 current = queue.get(conn, row.task_id)
                 if current.status != "running" or current.pid != row.pid:
                     continue
-                current = queue.fail(
-                    conn, row.task_id, f"recovery error: {type(exc).__name__}: {exc}", now()
-                )
+                reason = f"recovery error: {type(exc).__name__}: {exc}"
+                if safe_to_release:
+                    current = queue.fail(conn, row.task_id, reason, now())
+                else:
+                    current = queue.note_running_if(
+                        conn,
+                        row.task_id,
+                        pid=row.pid,
+                        reason=f"{reason}; process cleanup unconfirmed; slot retained",
+                    )
+                    if current is None:
+                        continue
         recovered.append(
             Recovered(row.task_id, row.pid or 0, codex_pid, current.status, current.session_id)
         )

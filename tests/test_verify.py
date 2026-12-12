@@ -1040,3 +1040,47 @@ def test_verify_resumed_attempt(settings, conn, monkeypatch):
     assert load_receipt(r.worktree)["run_branch"] == f"run/{TID}"
     v = verify_task(settings, conn, TID)
     assert v["verdict"] == "ACCEPTED", v["reasons"]
+
+
+def test_resumed_session_keeps_forbidden_prior_evidence(settings, conn, monkeypatch):
+    monkeypatch.setenv("FAKE_CODEX_MODE", "hang")
+    submit(conn, TID, TaskRequest("G1", "logistic_fit", {"seed": 3}, 0), Decision(True, ()), NOW)
+    assert run_once(dataclasses.replace(settings, timeout_s=2), conn).status == "interrupted"
+    prior = settings.state_dir / "runs" / TID / "events.jsonl"
+    event = {
+        "type": "item.completed",
+        "item": {
+            "type": "command_execution",
+            "command": f"cat {settings.truth_dir / (TID + '.json')}",
+        },
+    }
+    prior.write_text(prior.read_text() + json.dumps(event) + "\n")
+    original = prior.read_bytes()
+    monkeypatch.setenv("FAKE_CODEX_MODE", "success")
+    r = run_once(dataclasses.replace(settings, resume_enabled=True), conn)
+    assert r.status == "completed", r.reason
+    assert prior.read_bytes() == original
+    assert (settings.state_dir / "runs" / f"{TID}-a2" / "events.jsonl").is_file()
+    combined = (r.worktree / RUN / "events.jsonl").read_text()
+    assert event["item"]["command"] in combined
+    verdict = verify_task(settings, conn, TID)
+    assert verdict["verdict"] == "REJECTED"
+    assert verdict["checks"]["artifact_hashes"]["status"] == "pass"
+    assert verdict["checks"]["no_peeking"]["status"] == "fail"
+    assert verdict["checks"]["worker_tests"]["status"] == "skip"
+
+
+def test_resumed_session_preserves_truncated_prior_line(settings, conn, monkeypatch):
+    monkeypatch.setenv("FAKE_CODEX_MODE", "hang")
+    submit(conn, TID, TaskRequest("G1", "logistic_fit", {"seed": 3}, 0), Decision(True, ()), NOW)
+    assert run_once(dataclasses.replace(settings, timeout_s=2), conn).status == "interrupted"
+    prior = settings.state_dir / "runs" / TID / "events.jsonl"
+    prior.write_bytes(prior.read_bytes() + b"{")
+    original = prior.read_bytes()
+    monkeypatch.setenv("FAKE_CODEX_MODE", "success")
+    r = run_once(dataclasses.replace(settings, resume_enabled=True), conn)
+    assert r.status == "completed", r.reason
+    assert prior.read_bytes() == original
+    assert "\n{\n{" in (r.worktree / RUN / "events.jsonl").read_text()
+    verdict = verify_task(settings, conn, TID)
+    assert verdict["verdict"] == "ACCEPTED", verdict["reasons"]

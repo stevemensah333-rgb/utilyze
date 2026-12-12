@@ -225,3 +225,31 @@ def test_run_once_recovers_dead_row(temp_repo, capsys):
     assert "recovered logistic_fit-0001 interrupted" in capsys.readouterr().out
     assert get(c, "logistic_fit-0001").attempts == 2
     c.close()
+
+
+def test_run_once_reports_retained_orphan_cleanup_failure(temp_repo, monkeypatch, capsys):
+    from pilot import workers
+    from pilot.clock import utc_now
+    from pilot.queue import claim, get, update_attempt
+    from pilot.recovery import recover
+
+    assert main(submit_args("--seed", "1")) == 0
+    settings = load_settings()
+    c = connect(settings.db_path)
+    claim(c, pid=4242, ceiling=2, now=utc_now())
+    update_attempt(c, "logistic_fit-0001", 1, codex_pid=77)
+
+    def cannot_kill(pid):
+        raise OSError("cannot kill orphan")
+
+    monkeypatch.setattr(
+        workers,
+        "recover",
+        lambda s, conn: recover(s, conn, alive=lambda p: False, kill=cannot_kill),
+    )
+    capsys.readouterr()
+    assert main(["run", "--once"]) == 1
+    out = capsys.readouterr().out
+    assert "cannot kill orphan" in out and "slot retained" in out
+    assert get(c, "logistic_fit-0001").status == "running"
+    c.close()

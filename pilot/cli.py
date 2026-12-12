@@ -94,15 +94,15 @@ def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
         return worker_loop(settings)
     conn = connect(settings.db_path)
     try:
-        recover_and_report(settings, conn)
+        recovery_ok = recover_and_report(settings, conn)
         result = run_once(settings, conn)
     finally:
         conn.close()
     if result is None:
         print("no admitted tasks")
-        return 0
+        return 0 if recovery_ok else 1
     print(f"{result.task_id} {result.status}" + (f" {result.reason}" if result.reason else ""))
-    return 0 if result.status == "completed" else 1
+    return 0 if recovery_ok and result.status == "completed" else 1
 
 
 def _slot(value: int | None) -> str:

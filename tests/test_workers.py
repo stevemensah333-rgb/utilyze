@@ -140,3 +140,30 @@ def test_two_parents_never_exceed_ceiling(temp_repo, tmp_path):
     assert len(queue.list_tasks(c)) == 4
     assert all(t.status == "completed" for t in queue.list_tasks(c))
     c.close()
+
+
+def test_parent_reports_retained_orphan_cleanup_failure(temp_repo, monkeypatch, capsys):
+    from pilot.recovery import recover
+
+    settings = load_settings()
+    c = queue.connect(settings.db_path)
+    add(c, 1)
+    queue.claim(c, pid=4242, ceiling=2, now=utc_now())
+    queue.update_attempt(c, "logistic_fit-0001", 1, codex_pid=77)
+
+    def cannot_kill(pid):
+        raise OSError("cannot kill orphan")
+
+    def recover_with_failure(s, conn):
+        return recover(s, conn, alive=lambda pid: False, kill=cannot_kill)
+
+    class Child:
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(workers, "recover", recover_with_failure)
+    assert workers.run_workers(settings, 1, spawn=lambda argv: Child()) == 1
+    out = capsys.readouterr().out
+    assert "cannot kill orphan" in out and "slot retained" in out
+    assert queue.get(c, "logistic_fit-0001").status == "running"
+    c.close()

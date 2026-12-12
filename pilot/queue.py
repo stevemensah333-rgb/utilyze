@@ -302,6 +302,18 @@ def interrupt_if(
         return interrupt(conn, task_id, reason, now)
 
 
+def note_running_if(
+    conn: sqlite3.Connection, task_id: str, *, pid: int | None, reason: str
+) -> Task | None:
+    """Record a recovery error without releasing uncertain process ownership or its slot."""
+    with transaction(conn):
+        cur = conn.execute(
+            "UPDATE tasks SET reason = ? WHERE task_id = ? AND status = 'running' AND pid IS ?",
+            (safe_reason(reason), task_id, pid),
+        )
+        return get(conn, task_id) if cur.rowcount else None
+
+
 def fail_if_interrupted_final(
     conn: sqlite3.Connection, task_id: str, max_attempts: int, now: str
 ) -> Task | None:

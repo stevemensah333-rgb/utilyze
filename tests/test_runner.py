@@ -524,3 +524,13 @@ def test_find_commit_matches_exact_subject(settings):
         find_commit(settings.repo_root, "init")
         == git(["rev-parse", "HEAD"], settings.repo_root).strip()
     )
+
+
+def test_resume_missing_private_evidence_retries_fresh(settings, conn, interrupted_run):
+    from dataclasses import replace
+
+    (settings.state_dir / "runs" / TID / "events.jsonl").unlink()
+    r = run_once(replace(settings, resume_enabled=True), conn)
+    assert r.status == "completed", r.reason
+    assert r.worktree.name == f"{TID}-a2"
+    assert "private evidence" in r.reason

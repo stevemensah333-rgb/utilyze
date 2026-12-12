@@ -264,6 +264,25 @@ def install_copy(src: Path, dest: Path) -> None:
         raise
 
 
+def _prior_session_evidence(settings: Settings, task_id: str, previous: Attempt) -> Path:
+    dirname = private_dirname(attempt_names(task_id, previous.attempt)[1])
+    name = "session.events.jsonl" if previous.mode == "resume" else "events.jsonl"
+    return settings.state_dir / "runs" / dirname / name
+
+
+def combine_session_events(prior: Path, current: Path, destination: Path) -> None:
+    """Bind all resumed-session evidence into the events artifact without truncating captures.
+
+    A crash can leave a partial last JSON line. Separate streams with a newline so that it
+    cannot swallow the first event of the next invocation. Parsing still tolerates that line.
+    """
+    with destination.open("wb") as out:
+        for source in (prior, current):
+            with source.open("rb") as src:
+                shutil.copyfileobj(src, out)
+            out.write(b"\n")
+
+
 def choose_mode(
     settings: Settings, task: Task, previous: Attempt | None, repo_root: Path
 ) -> tuple[str, str | None]:
@@ -280,6 +299,10 @@ def choose_mode(
             why = "previous worktree is missing or not a real directory"
         elif not gitops.branch_exists(repo_root, previous.branch):
             why = "previous branch is missing"
+        else:
+            evidence = _prior_session_evidence(settings, task.task_id, previous)
+            if evidence.is_symlink() or not evidence.is_file():
+                why = "previous private evidence is missing or not a regular file"
     if why:
         return "fresh", f"resume unavailable: {why}; fresh attempt"
     return "resume", None
@@ -322,7 +345,7 @@ def _execute(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
     version = codex_version(settings) or "unknown"
     # Codex output is captured outside the worktree, so the worker cannot rewrite it; the
     # copies in runs/<id>/ are installed after Codex exits and are what gets hashed.
-    private = private_run_dir(settings, private_dirname(wt.name))
+    private = private_run_dir(settings, private_dirname(attempt_names(tid, task.attempts)[1]))
     events_private = private / "events.jsonl"
     stderr_private = private / "stderr.log"
     outcome = run_codex(
@@ -335,7 +358,14 @@ def _execute(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
         on_start=lambda pid: update_attempt(conn, tid, task.attempts, codex_pid=pid),
     )
     _checked_run_dir(wt, tid)
-    install_copy(events_private, wt / inv.events_rel)
+    events_artifact = events_private
+    if mode == "resume":
+        assert previous is not None
+        events_artifact = private / "session.events.jsonl"
+        combine_session_events(
+            _prior_session_evidence(settings, tid, previous), events_private, events_artifact
+        )
+    install_copy(events_artifact, wt / inv.events_rel)
     install_copy(stderr_private, wt / inv.stderr_rel)
     summary = parse_events(events_private)
     set_session(conn, tid, summary.session_id)

@@ -34,7 +34,7 @@ out of argparse's type callback, the failing check passed, and the full focused 
 
 ```text
 $ uv run pytest -q
-452 passed in 232.24s (0:03:52)
+460 passed in 247.41s (0:04:07)
 ```
 
 ```text
@@ -54,9 +54,9 @@ rootdir: <home>/Desktop/utilyze
 configfile: pyproject.toml
 collecting ... collected 5 items
 
-tests/test_e2e_m2.py::test_q2_two_workers_in_parallel Q2: overlap_s=3.515, run_wall_s=4.205, accepted=2, peak_fakes=2
+tests/test_e2e_m2.py::test_q2_two_workers_in_parallel Q2: overlap_s=3.518, run_wall_s=4.305, accepted=2, peak_fakes=2
 PASSED
-tests/test_e2e_m2.py::test_q3_third_task_waits_and_killed_run_recovers Q3: third_waited=True, accepted=3, recovered_attempt=2, orphan_gone=True, peak_fakes=2, recovery_run_s=0.957
+tests/test_e2e_m2.py::test_q3_third_task_waits_and_killed_run_recovers Q3: third_waited=True, accepted=3, recovered_attempt=2, orphan_gone=True, peak_fakes=2, recovery_run_s=0.963
 PASSED
 tests/test_e2e_m2.py::test_q3_max_attempts_then_failed Q3 exhaustion: attempts=2, final_status=failed, third_claimed=False
 PASSED
@@ -65,7 +65,7 @@ PASSED
 tests/test_e2e_m2.py::test_resume_flag_off_retries_fresh resume: enabled=False, mode=fresh, attempt=2, accepted=True
 PASSED
 
-============================== 5 passed in 39.65s ==============================
+============================== 5 passed in 38.46s ==============================
 ```
 
 Q2 checks separate worktrees/worker pids, slots 1 and 2, overlapping run records, at least
@@ -189,4 +189,49 @@ successful qualifications; none were attempted here.
 
 ## Branch review
 
-Fresh branch review pending. Stop before merging to main.
+A fresh read-only reviewer checked `f3cd539..2fffa31`, confirmed the five named focus cases,
+and reported two Important findings and one Minor finding. No Critical findings were reported.
+The initial readiness suite before review was `452 passed in 232.24s (0:03:52)`.
+
+Both Important findings were reproduced and fixed in one TDD pass. The focused regression
+command selected `resumed_session or missing_private or cleanup_failure or unconfirmed_runner
+or bad_row_does` across the verifier, runner, recovery, workers and CLI test files:
+
+```text
+Before: 9 failed, 147 deselected in 12.46s
+After:  9 passed, 147 deselected in 11.93s
+```
+
+The fixes deliberately supersede two plan details in favor of the spec's stronger evidence and
+capacity requirements:
+
+- Every attempt now has its own private capture directory, including resumed attempts. For
+  attempt 2 it is `<state_dir>/runs/<id>-a2/`, even when the worktree is still `<id>`.
+  Attempt 1's raw capture is preserved. For resume, prior-session and current events are joined
+  with a newline into a private `session.events.jsonl`, then installed and hashed as the normal
+  `runs/<id>/events.jsonl` artifact. This binds all session evidence into independent verification.
+  Current invocation usage is still parsed from its own raw capture. A truncated prior line
+  cannot consume the new invocation's first event. Missing prior evidence forces a fresh retry.
+  A regression with a forbidden prior read now has valid artifact hashes and is REJECTED by
+  `no_peeking`; the honest truncated-line case remains ACCEPTED.
+- If runner liveness is uncertain or orphan termination raises, the task stays `running` with
+  its pid/slot/attempt intact, a safe error reason, and no terminal attempt outcome. Other rows
+  can recover, but replacements cannot use that retained slot. Both parent and `--once` report
+  the pending cleanup and exit 1. A later successful recovery can release the slot; an exhausted
+  attempt becomes failed only after cleanup succeeds. Post-cleanup evidence errors may still
+  fail a task because process ownership is then safe to release.
+
+The fix pass is validated by regression tests, the five E2E cases above, and the final full suite;
+there was no second fresh review after the fixes.
+
+Deferred Minor: if the second child spawn raises, the parent does not wait for/reap the first
+child. The child remains queue-owned and subject to capacity checks, but can continue draining
+work after that parent reports an error. This finding was not changed in the Important-only fix pass.
+
+Residual callback-design risk: a hard kill strictly between `Popen` and persisting its PID can
+leave an unrecorded orphan. This narrow window was not reproduced or qualified; the callback
+is immediate but is not atomic with spawning. Recovery cannot guarantee cleanup of a process
+whose PID was never recorded. This remains explicit for merge review alongside PID reuse,
+untested Windows execution, live sandbox confirmation, and existing laptop isolation limits.
+
+Stop before merging to main. No live runs were made.
