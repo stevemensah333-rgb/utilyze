@@ -8,13 +8,14 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import signal
 import stat
 import subprocess
 import sys
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,6 +24,9 @@ from pilot.config import Settings
 
 VERSION_TIMEOUT_S = 30.0
 MAX_EVENTS_BYTES = 64 * 1024 * 1024
+SESSION_ID_RE = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
 
 
 class CodexError(Exception):
@@ -80,6 +84,27 @@ def build_exec_args(
         schema_path,
         "-o",
         output_path,
+        prompt,
+    ]
+
+
+def build_resume_args(
+    settings: Settings, *, session_id: str, schema_path: str, output_path: str, prompt: str
+) -> list[str]:
+    if not SESSION_ID_RE.fullmatch(session_id):
+        raise ValueError("session id must be a UUID")
+    if not prompt or prompt.startswith("-"):
+        raise ValueError("prompt must be non-empty and must not start with a dash")
+    return [
+        *settings.codex_cmd,
+        "exec",
+        "resume",
+        *_common_options(settings),
+        "--output-schema",
+        schema_path,
+        "-o",
+        output_path,
+        session_id,
         prompt,
     ]
 
@@ -179,6 +204,28 @@ def _kill_leftovers(proc: subprocess.Popen) -> None:
         pass  # group already empty, or only zombies left (macOS reports EPERM)
 
 
+def kill_orphan(pid: int) -> None:
+    """Kill the detached Codex process group of a dead runner."""
+    if pid <= 0:
+        return
+    if os.name == "nt":
+        args = ["taskkill", "/T", "/F", "/PID", str(pid)]
+        _tripwire(args, has_prompt=False)
+        proc = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True)
+        if proc.returncode != 0:
+            from pilot.procs import pid_alive
+
+            if pid_alive(pid):
+                raise CodexError(
+                    f"could not kill orphan {pid}: {proc.stderr.decode(errors='replace').strip()}"
+                )
+        return
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass  # gone, or only zombies left on macOS
+
+
 def run_codex(
     args: list[str],
     *,
@@ -187,6 +234,7 @@ def run_codex(
     stderr_path: Path,
     timeout_s: float,
     env: Mapping[str, str],
+    on_start: Callable[[int], None] | None = None,
 ) -> RunOutcome:
     _tripwire(args, has_prompt=True)
     argv = _resolve(args)
@@ -211,6 +259,8 @@ def run_codex(
         except OSError as e:
             raise CodexError(f"codex failed to start: {e}") from e
         try:
+            if on_start is not None:
+                on_start(proc.pid)
             proc.wait(timeout=timeout_s)
             _kill_leftovers(proc)
         except subprocess.TimeoutExpired:

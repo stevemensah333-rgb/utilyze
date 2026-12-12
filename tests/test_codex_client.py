@@ -613,3 +613,156 @@ def test_parse_events_error_fallbacks(tmp_path):
     assert parse_events(p).error_message is None
     write({"type": "error", "message": "x" * 900})
     assert len(parse_events(p).error_message) == 500
+
+
+UUID = "00000000-0000-0000-0000-000000000001"
+
+
+def test_resume_args_exact():
+    from pilot.codex_client import build_resume_args
+
+    s = _settings(PILOT_CODEX_CMD='["codex"]')
+    a = build_resume_args(
+        s, session_id=UUID, schema_path="s.json", output_path="o.json", prompt="Continue"
+    )
+    assert a == [
+        "codex",
+        "exec",
+        "resume",
+        "--json",
+        "--ignore-user-config",
+        "-m",
+        "gpt-5.6-luna",
+        "-c",
+        'model_reasoning_effort="medium"',
+        "--output-schema",
+        "s.json",
+        "-o",
+        "o.json",
+        UUID,
+        "Continue",
+    ]
+    assert "--sandbox" not in a and "--last" not in a
+
+
+def test_resume_flags_in_captured_help():
+    from pilot.codex_client import build_resume_args
+
+    a = build_resume_args(
+        _settings(), session_id=UUID, schema_path="s", output_path="o", prompt="Go"
+    )
+    help_text = (CODE_ROOT / "docs/reference/codex-help.txt").read_text()
+    section = help_text.split("$ codex exec resume --help")[1].split("$ codex login --help")[0]
+    for flag in a[len(_settings().codex_cmd) + 2 :]:
+        if flag.startswith("-"):
+            assert flag in section
+
+
+@pytest.mark.parametrize("sid", ["--last", "abc", "", UUID + " x"])
+def test_resume_rejects_bad_session_id(sid):
+    from pilot.codex_client import build_resume_args
+
+    with pytest.raises(ValueError, match="session"):
+        build_resume_args(
+            _settings(), session_id=sid, schema_path="s", output_path="o", prompt="Go"
+        )
+
+
+@pytest.mark.parametrize("prompt", ["", "-bad"])
+def test_resume_rejects_bad_prompt(prompt):
+    from pilot.codex_client import build_resume_args
+
+    with pytest.raises(ValueError, match="prompt"):
+        build_resume_args(
+            _settings(), session_id=UUID, schema_path="s", output_path="o", prompt=prompt
+        )
+
+
+def test_run_codex_on_start_receives_pid(tmp_worktree):
+    from pilot.procs import pid_alive
+
+    seen = []
+
+    def started(pid):
+        seen.append(pid)
+        assert pid_alive(pid)
+
+    d = tmp_worktree / "runs" / TASK_ID
+    out = run_codex(
+        _fake_args(_settings()),
+        cwd=tmp_worktree,
+        stdout_path=d / "events.jsonl",
+        stderr_path=d / "stderr.log",
+        timeout_s=10,
+        env=child_env(os.environ),
+        on_start=started,
+    )
+    assert out.exit_code == 0 and len(seen) == 1
+
+
+def test_run_codex_callback_failure_kills_process(tmp_worktree):
+    from pilot.procs import pid_alive
+
+    seen = []
+
+    def started(pid):
+        seen.append(pid)
+        raise RuntimeError("cannot record pid")
+
+    d = tmp_worktree / "runs" / TASK_ID
+    with pytest.raises(RuntimeError, match="cannot record pid"):
+        run_codex(
+            _fake_args(_settings()),
+            cwd=tmp_worktree,
+            stdout_path=d / "events.jsonl",
+            stderr_path=d / "stderr.log",
+            timeout_s=10,
+            env=child_env(os.environ),
+            on_start=started,
+        )
+    assert len(seen) == 1 and not pid_alive(seen[0])
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX process groups")
+def test_kill_orphan_kills_group(tmp_worktree, tmp_path):
+    import concurrent.futures
+    import threading
+
+    from pilot.codex_client import kill_orphan
+
+    started = threading.Event()
+    seen = []
+    pid_file = tmp_path / "child.pid"
+    d = tmp_worktree / "runs" / TASK_ID
+
+    def on_start(pid):
+        seen.append(pid)
+        started.set()
+
+    env = dict(
+        child_env(os.environ), FAKE_CODEX_MODE="hang", FAKE_CODEX_CHILD_PID_FILE=str(pid_file)
+    )
+    with concurrent.futures.ThreadPoolExecutor() as pool:
+        f = pool.submit(
+            run_codex,
+            _fake_args(_settings()),
+            cwd=tmp_worktree,
+            stdout_path=d / "events.jsonl",
+            stderr_path=d / "stderr.log",
+            timeout_s=10,
+            env=env,
+            on_start=on_start,
+        )
+        assert started.wait(5)
+        deadline = time.monotonic() + 5
+        try:
+            while not pid_file.exists() and time.monotonic() < deadline:
+                time.sleep(0.02)
+            child = int(pid_file.read_text())
+        finally:
+            kill_orphan(seen[0])
+        assert f.result(timeout=5).exit_code != 0
+    deadline = time.monotonic() + 5
+    while _alive(child) and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert not _alive(child)
