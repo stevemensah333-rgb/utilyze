@@ -1,5 +1,187 @@
 from __future__ import annotations
 
+import argparse
+import dataclasses
+import json
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+from pilot.admit import TaskRequest, admit
+from pilot.clock import utc_now
+from pilot.config import CEILING, ConfigError, Settings, load_settings, task_dir
+from pilot.goals import GoalsError, load_goals
+from pilot.queue import QueueError, Task, connect, list_tasks, next_task_id, submit
+from pilot.runner import RunnerError, build_invocation, run_once
+from pilot.verify import VerifyError, verify_task
+
+EXPECTED_ERRORS = (GoalsError, QueueError, ConfigError, VerifyError, RunnerError)
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message: str):  # usage errors exit 2, like every other CLI error
+        self.print_usage(sys.stderr)
+        self.exit(2, f"pilot: error: {message}\n")
+
+
+def _seed(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"seed must be an integer >= 0, got {text!r}") from None
+    if value < 0:
+        raise argparse.ArgumentTypeError(f"seed must be an integer >= 0, got {text!r}")
+    return value
+
+
+def _cost(text: str) -> float:
+    try:
+        return float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"cost must be a number, got {text!r}") from None
+
+
+def cmd_submit(args: argparse.Namespace, settings: Settings) -> int:
+    goals = load_goals(settings.repo_root / "goals.yaml")
+    req = TaskRequest(args.goal, args.type, {"seed": args.seed}, args.incremental_cost_usd)
+    decision = admit(req, goals, CEILING)
+    conn = connect(settings.db_path)
+    try:
+        task_id = args.task_id or next_task_id(conn, args.type)
+        task = submit(conn, task_id, req, decision, utc_now())
+    finally:
+        conn.close()
+    if decision.admitted:
+        print(f"{task.task_id} admitted")
+        return 0
+    print(f"{task.task_id} rejected: {task.reason}")
+    return 1
+
+
+def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
+    conn = connect(settings.db_path)
+    try:
+        result = run_once(settings, conn)
+    finally:
+        conn.close()
+    if result is None:
+        print("no admitted tasks")
+        return 0
+    print(f"{result.task_id} {result.status}" + (f" {result.reason}" if result.reason else ""))
+    return 0 if result.status == "completed" else 1
+
+
+def _slot(value: int | None) -> str:
+    return "-" if value is None else str(value)
+
+
+def cmd_status(args: argparse.Namespace, settings: Settings) -> int:
+    conn = connect(settings.db_path)
+    try:
+        tasks = list_tasks(conn)
+    finally:
+        conn.close()
+    if args.json:
+        print(json.dumps([dataclasses.asdict(t) for t in tasks], indent=2))
+        return 0
+    print("task_id  status  attempts  slot  reason")
+    for t in tasks:
+        print(f"{t.task_id}  {t.status}  {t.attempts}  {_slot(t.slot)}  {t.reason or ''}".rstrip())
+    return 0
+
+
+def cmd_verify(args: argparse.Namespace, settings: Settings) -> int:
+    checkout = Path(args.checkout) if args.checkout else None
+    conn = connect(settings.db_path)
+    try:
+        verdict = verify_task(settings, conn, args.task_id, checkout)
+    finally:
+        conn.close()
+    print(f"{args.task_id} {verdict['verdict']}")
+    for reason in verdict["reasons"]:
+        print(f"  {reason}")
+    return 0 if verdict["verdict"] == "ACCEPTED" else 1
+
+
+def cmd_dry_run(args: argparse.Namespace, settings: Settings) -> int:
+    """Show what a run would execute. Touches no database, state dir or worktree."""
+    task = Task(
+        task_id="logistic_fit-DRYRUN",
+        goal_id="G1",
+        task_type="logistic_fit",
+        params={"seed": args.seed},
+        status="running",
+        reason=None,
+        attempts=1,
+        slot=None,
+        pid=None,
+        session_id=None,
+        created_at=utc_now(),
+        claimed_at=None,
+        finished_at=None,
+    )
+    template = (task_dir("logistic_fit") / "task.md").read_text(encoding="utf-8")
+    inv = build_invocation(settings, task, template)
+    print(
+        json.dumps(
+            {
+                "cwd": str(settings.worktree_root / task.task_id),
+                "argv": inv.args,
+                "stdin": "DEVNULL",
+                "timeout_s": settings.timeout_s,
+                "env_removed": ["PILOT_*"],
+            },
+            indent=2,
+        )
+    )
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """One subparser per command; add new commands here (e.g. setup-worker-env)."""
+    parser = _Parser(prog="pilot", description="Pilot 0 orchestrator")
+    sub = parser.add_subparsers(dest="command", required=True, parser_class=_Parser)
+
+    p = sub.add_parser("submit", help="submit a task for admission")
+    p.add_argument("--goal", required=True)
+    p.add_argument("--type", required=True)
+    p.add_argument("--seed", type=_seed, required=True)
+    p.add_argument("--incremental-cost-usd", type=_cost, default=0.0)
+    p.add_argument("--task-id")
+    p.set_defaults(func=cmd_submit)
+
+    p = sub.add_parser("run", help="run the next admitted task")
+    p.add_argument("--once", action="store_true", required=True)
+    p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser("status", help="list tasks")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_status)
+
+    p = sub.add_parser("verify", help="verify a completed run")
+    p.add_argument("task_id")
+    p.add_argument("--checkout")
+    p.set_defaults(func=cmd_verify)
+
+    p = sub.add_parser("dry-run", help="print the codex invocation without running it")
+    p.add_argument("--seed", type=_seed, default=0)
+    p.set_defaults(func=cmd_dry_run)
+
+    return parser
+
 
 def main(argv: list[str] | None = None) -> int:
-    return 0
+    try:
+        args = build_parser().parse_args(argv)
+    except SystemExit as exc:  # --help exits 0, usage errors exit 2
+        return exc.code if isinstance(exc.code, int) else 2
+    func: Callable[[argparse.Namespace, Settings], int] = args.func
+    try:
+        return func(args, load_settings())
+    except EXPECTED_ERRORS as exc:
+        print(f"pilot: error: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
