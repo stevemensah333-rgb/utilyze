@@ -989,3 +989,54 @@ def test_commands_count_survives_bad_event_lines(settings, conn, monkeypatch, ju
     assert v["checks"]["result_status"]["detail"] == "status is blocked; commands run: 1"
     assert "result_status: status is blocked" in v["reasons"]
     assert not any("internal error" in r for r in v["reasons"])
+
+
+def retry_run(settings, conn):
+    from pilot.queue import claim, interrupt
+
+    submit(conn, TID, TaskRequest("G1", "logistic_fit", {"seed": 3}, 0), Decision(True, ()), NOW)
+    claim(conn, pid=1, ceiling=2, now=NOW)
+    interrupt(conn, TID, "died before Codex start", NOW)
+    r = run_once(settings, conn)
+    assert r.status == "completed", r.reason
+    return r.worktree
+
+
+def test_verify_attempt_2_checkout(settings, conn):
+    wt = retry_run(settings, conn)
+    assert wt.name == f"{TID}-a2"
+    v = verify_task(settings, conn, TID)
+    assert v["verdict"] == "ACCEPTED", v["reasons"]
+
+
+def test_verify_rejects_branch_mismatch(settings, conn):
+    wt = retry_run(settings, conn)
+    rec = load_receipt(wt)
+    rec["run_branch"] = f"run/{TID}"
+    save_receipt(wt, rec)
+    v = verify_task(settings, conn, TID, wt)
+    assert status_of(v, "receipt_schema") == "fail"
+    assert has_reason(v, f"run_branch run/{TID} != expected run/{TID}-a2")
+
+
+def test_verify_rejects_attempt_mismatch(settings, conn):
+    wt = retry_run(settings, conn)
+    rec = load_receipt(wt)
+    rec["attempt"] = 1
+    save_receipt(wt, rec)
+    v = verify_task(settings, conn, TID, wt)
+    assert status_of(v, "receipt_schema") == "fail"
+    assert has_reason(v, "attempt 1 != expected 2")
+
+
+def test_verify_resumed_attempt(settings, conn, monkeypatch):
+    monkeypatch.setenv("FAKE_CODEX_MODE", "hang")
+    submit(conn, TID, TaskRequest("G1", "logistic_fit", {"seed": 3}, 0), Decision(True, ()), NOW)
+    assert run_once(dataclasses.replace(settings, timeout_s=2), conn).status == "interrupted"
+    monkeypatch.setenv("FAKE_CODEX_MODE", "success")
+    r = run_once(dataclasses.replace(settings, resume_enabled=True), conn)
+    assert r.status == "completed", r.reason
+    assert load_receipt(r.worktree)["attempt"] == 2
+    assert load_receipt(r.worktree)["run_branch"] == f"run/{TID}"
+    v = verify_task(settings, conn, TID)
+    assert v["verdict"] == "ACCEPTED", v["reasons"]

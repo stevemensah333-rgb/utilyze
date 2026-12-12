@@ -35,7 +35,8 @@ from jsonschema.exceptions import best_match
 import pilot
 from pilot.clock import utc_now
 from pilot.config import Settings, schema_path, task_dir
-from pilot.queue import QueueError, get, record_verdict, safe_reason
+from pilot.naming import attempt_names
+from pilot.queue import QueueError, get, latest_attempt, record_verdict, safe_reason
 
 CHECKS = (
     "receipt_schema",
@@ -353,6 +354,8 @@ class _Run:
     task_id: str
     task_type: str
     root: Path  # resolved checkout
+    expected_branch: str
+    expected_attempt: int
     receipt: dict | None = None  # set once receipt.json is schema-valid
     result: dict | None = None  # set once result.json passes result_schema
     truth: dict | None = None  # read into memory before any worker code runs
@@ -379,10 +382,15 @@ def check_receipt_schema(run: _Run, done: Mapping[str, Check]) -> Check:
     expected = {
         "task_id": run.task_id,
         "task_type": run.task_type,
-        "run_branch": f"run/{run.task_id}",
+        "run_branch": run.expected_branch,
+        "attempt": run.expected_attempt,
     }
     reasons = [
-        f"{key} is {rec[key]!r}, expected {want!r}"
+        (
+            f"{key} {rec[key]} != expected {want}"
+            if key in ("run_branch", "attempt")
+            else f"{key} is {rec[key]!r}, expected {want!r}"
+        )
         for key, want in expected.items()
         if rec[key] != want
     ]
@@ -843,10 +851,14 @@ def verify_task(
         raise VerifyError(
             f"task {task_id} is {task.status}; only {', '.join(VERIFIABLE)} can be verified"
         )
-    where = Path(checkout) if checkout is not None else settings.worktree_root / task_id
+    attempt = latest_attempt(conn, task_id)
+    branch, dirname = attempt_names(task_id, 1)
+    if attempt is not None:
+        branch, dirname = attempt.branch, attempt.worktree
+    where = Path(checkout) if checkout is not None else settings.worktree_root / dirname
     if not where.is_dir():
         raise VerifyError(f"checkout {where} is not a directory")
-    run = _Run(settings, task_id, task.task_type, where.resolve())
+    run = _Run(settings, task_id, task.task_type, where.resolve(), branch, task.attempts)
     # Read everything trusted that the verdict depends on before any worker code runs.
     verdict_schema = json.loads(schema_path("verdict.schema.json").read_text(encoding="utf-8"))
     try:
