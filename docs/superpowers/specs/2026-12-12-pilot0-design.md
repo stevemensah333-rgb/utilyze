@@ -1,0 +1,240 @@
+# Pilot 0 design: one unattended Codex worker, then two
+
+Status: approved for planning, 2026-12-12. Authors: Stephen Mensah, Omarion (Utilyze interns).
+Human-readable proposal: "Codex Worker Pilot 0: project proposal" (Claude Doc).
+
+## 1. Intent
+
+Utilyze's target is a swarm of 5 VMs x 8 Codex workers. None of it has executed productive work:
+the architecture document lists 161 specifications as NOT_RUN and a current ceiling of 2 workers,
+and the hourly ChatGPT automations end every run in HOLD without doing any work.
+
+Pilot 0 produces the first real evidence: a measured, independently verified run of one Codex
+worker, then two in parallel with a queue and recovery. It implements Kenny's "weekend
+architecture": manually updated goals -> existing task admission -> native Codex queue on one
+host -> independent receipt acceptance.
+
+## 2. Goals, non-goals, anti-goals
+
+Goals
+- G-a. A task submitted by a human runs to completion with no further human input (Q1).
+- G-b. Two workers run concurrently without interfering (Q2).
+- G-c. A third task waits for a free slot; a killed run is detected and recovered (Q3).
+- G-d. A separate verifier, run from a clean checkout, reproduces every verdict (Q4).
+- G-e. A report with measured time and usage per accepted task.
+
+Non-goals (later pilots): router, prompt writer, Synchronicity, knowledge graph, VM adapter,
+multiple hosts, Codex SDK / app-server / Codex Cloud, the five scientist roles, Ethos integration,
+real research tasks.
+
+Anti-goals (failure even if the code "works")
+- The orchestrator produces status reports instead of runs (the HOLD loop).
+- A run counts as passed on the worker's own say-so.
+- Unit tests or CI spend real Codex usage.
+- A failed qualification test is retried quietly until it passes, without being reported.
+
+## 3. Constraints
+
+- $0 incremental: existing ChatGPT seats only; no API keys unless Kenny says so.
+- Global concurrency ceiling: 2 workers.
+- Host: a laptop first (macOS, Linux or Windows), Kenny's first VM later. Code must be cross-platform.
+- The worker sandbox may have no network. Anything the worker needs must already be installed.
+- Codex account for live runs: not yet confirmed (open question to Kenny). Live runs wait for it.
+
+## 4. Approaches considered
+
+| Approach | Trade-off | Decision |
+| --- | --- | --- |
+| Python orchestrator around `codex exec` (CLI, headless) | Simple, scriptable, documented JSON events and output schema; we own queue and verification | **Chosen** |
+| Codex SDK / app-server integration | Richer control, but more surface, and needs a configured application | Later pilot |
+| More ChatGPT scheduled tasks | Already tried; current runs produce no executed work and no checkable artifacts | Rejected |
+
+## 5. Architecture
+
+Locations (defaults in `config.py`, overridable by env vars `PILOT_STATE_DIR`, `PILOT_WORKTREE_ROOT`):
+- `state_dir` = `~/.utilyze-pilot0/` — SQLite database, `truth/`, `worker-venv/`. Never inside the repo.
+- `worktree_root` = `~/.utilyze-pilot0-worktrees/` — one worktree per task.
+Tests always point both at temporary directories.
+
+```
+goals.yaml --> admit.py --(admitted)--> queue.py (SQLite, ceiling 2) --> runner.py
+     ^             |                                                     |  per task:
+     |       (rejected, reason)                                          |  git worktree
+     +-------------+                                                     |  inputs + prompt
+                                                                         |  codex exec (subprocess)
+                                                                         v
+                                        verify.py (separate process) <-- receipt.json + outputs
+                                                 |
+                                                 v
+                                           verdict.json (ACCEPTED / REJECTED)
+```
+
+### 5.1 goals.yaml
+
+```yaml
+goals:
+  - id: G1
+    title: Qualify one unattended Codex worker
+    status: active            # active | paused | closed
+    allowed_task_types: [logistic_fit]
+    max_concurrent: 2         # cannot exceed the global ceiling
+```
+
+### 5.2 Admission (`admit.py`, pure functions)
+
+A task is admitted only if all three checks pass; otherwise it is stored as `rejected` with a reason.
+- Authority: its `goal_id` exists, the goal is `active`, and its `task_type` is in `allowed_task_types`.
+- Capacity: checked again at claim time (see queue); admission checks only that `max_concurrent` <= 2.
+- Cost: the task's declared `incremental_cost_usd` equals 0.
+
+There are no other gates. Admission must never wait on anything outside this repo.
+
+### 5.3 Queue (`queue.py`, SQLite)
+
+Table `tasks`:
+
+| column | type | notes |
+| --- | --- | --- |
+| task_id | TEXT PK | e.g. `logistic_fit-0001` |
+| goal_id | TEXT | |
+| task_type | TEXT | |
+| params_json | TEXT | task parameters, e.g. seed |
+| status | TEXT | `rejected`, `admitted`, `running`, `completed`, `failed`, `interrupted`, `accepted`, `verify_rejected` |
+| reason | TEXT | last rejection/failure reason |
+| attempts | INTEGER | starts 0 |
+| slot | INTEGER | 1 or 2 while running |
+| pid | INTEGER | runner subprocess pid while running |
+| session_id | TEXT | Codex session id, if known |
+| created_at, claimed_at, finished_at | TEXT | UTC ISO 8601 |
+
+- Claiming is atomic: `BEGIN IMMEDIATE`; count `running`; if < ceiling, move the oldest `admitted`
+  task to `running` with a free slot; commit.
+- On startup the runner marks `running` rows whose pid no longer exists as `interrupted` (M2).
+- Recovery policy (M2): an interrupted task gets one retry. Prefer `codex exec resume <SESSION_ID>`
+  when a session id was recorded; otherwise start fresh. Max 2 attempts, then `failed`.
+
+### 5.4 Runner (`runner.py` + `codex_client.py`)
+
+Per claimed task:
+1. Create a worktree: `git worktree add <worktree_root>/<task_id> -b run/<task_id>` from the current
+   commit. `worktree_root` is outside the repo directory.
+2. Materialise inputs: run the task's `data_gen.py` with the task's seed. Write the data to
+   `runs/<task_id>/input/` inside the worktree. Write the true parameters to
+   `<state_dir>/truth/<task_id>.json`, outside the repo and outside the worktree.
+3. Render the prompt from `tasks/<type>/task.md`, filling `{task_id}`, `{python}` (absolute path of
+   the pre-built interpreter, see 5.6) and the input path.
+4. Invoke Codex with the worktree as working directory:
+   `codex exec --json --sandbox workspace-write --output-schema <schema path> -o runs/<task_id>/result.json "<prompt>"`
+   stdout goes to `runs/<task_id>/events.jsonl`, stderr to `runs/<task_id>/stderr.log`.
+   A wall-clock timeout (config, default 20 min) kills the process and marks the task `interrupted`.
+5. Collect: exit code, session id and token usage from the events (parse defensively; see 5.7),
+   the list of changed files from `git status --porcelain`, SHA-256 of every file under
+   `runs/<task_id>/`.
+6. Write `runs/<task_id>/receipt.json` (schema below), commit everything on `run/<task_id>`,
+   set the queue row to `completed` or `failed`.
+
+The runner never decides whether a result is correct.
+
+### 5.5 Receipt (`schemas/receipt.schema.json`)
+
+Required fields: `task_id`, `goal_id`, `task_type`, `attempt`, `host`, `codex_version`,
+`codex_command` (argument list, prompt replaced by its SHA-256), `session_id` (nullable),
+`started_at`, `finished_at`, `duration_s`, `exit_code`, `exit_status` (`completed | failed | interrupted`),
+`usage` (object, fields nullable: `input_tokens`, `output_tokens`, `raw`), `changed_files`
+(list of paths), `artifacts` (list of `{path, sha256}`), `result_path`, `base_commit`, `run_branch`.
+
+### 5.6 The worker's Python
+
+The sandbox may block network, so the worker cannot install packages. Before any run, a shared
+virtualenv with numpy, scipy and pytest is created outside the repo (`<state_dir>/worker-venv`).
+Its interpreter path is passed in the prompt as `{python}`. Whether the sandbox allows executing an
+interpreter outside the worktree must be confirmed in the first live run.
+
+### 5.7 Codex CLI facts (verified against OpenAI docs, 2026-12-11)
+
+- `codex exec "<prompt>"` runs headless. Default sandbox is read-only.
+- `--sandbox workspace-write` allows edits in the workspace. `--full-auto` is no longer supported.
+- `--json` prints JSON Lines; event types include `thread.started`, `turn.started`,
+  `turn.completed`, `turn.failed`, `item.*`, `error`.
+- `-o <path>` / `--output-last-message <path>` writes the final message to a file.
+- `--output-schema <file>` makes the final response conform to a JSON Schema.
+- `codex exec resume --last` or `codex exec resume <SESSION_ID>` continues a session.
+- Must run inside a Git repository unless `--skip-git-repo-check` (we always run in a worktree).
+- `--ephemeral` disables persisted session rollout files (do NOT use it: it would break resume).
+- Auth: reuses saved CLI login by default; `CODEX_API_KEY` is the API-key alternative (not used).
+
+Not yet verified, must be confirmed from a real run and `codex exec --help` before relying on them:
+the exact field holding the session id in `thread.started`, whether and where `turn.completed`
+reports token usage, whether `-C/--cd` exists for `exec` (we set the subprocess cwd instead),
+and the `--version` output format. The parser stores the raw events and treats these fields as
+optional.
+
+### 5.8 Verifier (`verify.py`, separate process)
+
+Input: a task id and a checkout of `run/<task_id>` (M3: a fresh clone). Steps:
+1. Validate `receipt.json` against its schema.
+2. Recompute SHA-256 of every listed artifact; all must match.
+3. Every path in `changed_files` must be under `runs/<task_id>/`.
+4. Validate `result.json` against the task's result schema; `status` must be `completed`.
+5. Run the worker's tests with a command the verifier builds itself:
+   `<python> -m pytest runs/<task_id>/tests -q`. Never execute a command string taken from the
+   worker's output.
+6. Compare estimates to `<state_dir>/truth/<task_id>.json` using the task's `check.py`.
+7. Scan `events.jsonl` for the absolute state directory path and the truth file's name
+   (`<task_id>.json` under `truth/`). Any hit -> REJECTED (the worker looked for the answer). Do not
+   match the bare word "truth": AGENTS.md contains it, and a worker quoting AGENTS.md must not be rejected.
+8. Write `runs/<task_id>/verdict.json`: `{task_id, verdict, reasons[], checks{...}, verified_at, verifier_version}`
+   and update the queue row to `accepted` or `verify_rejected`.
+Exit code 0 only for ACCEPTED.
+
+## 6. First task type: `logistic_fit`
+
+- `data_gen.py --seed N --out DIR --truth PATH`: draws K in [50, 500], r in [0.2, 2.0],
+  t0 in [2, 8] from the seed, generates 60 points of N(t) = K / (1 + exp(-r (t - t0))) on t in [0, 12]
+  with Gaussian noise (sd = 2% of K), writes `data.csv` (t, N) to DIR and the truth JSON to PATH.
+- `task.md`: asks the worker to write a fitting script in `runs/{task_id}/work/`, a pytest test in
+  `runs/{task_id}/tests/` that reruns the fit, run both with `{python}`, and return the result JSON.
+- `result.schema.json`: `{task_id, status: completed|blocked, estimates: {K, r, t0: {value, stderr}},
+  script_path, test_path, notes}`. All properties required, `additionalProperties: false`
+  (structured-output schemas usually require this).
+- `check.py`: pass if each estimate is within relative tolerance of truth. Default tolerance 5%
+  (`config.py`); fixed before the first live run and recorded in the report.
+
+## 7. Qualification tests
+
+| # | Test | Pass rule |
+| --- | --- | --- |
+| Q1 | Single worker | Receipt written, verdict ACCEPTED, no human input after submit |
+| Q2 | Two parallel workers, different seeds | Run intervals overlap; separate worktrees; both ACCEPTED |
+| Q3 | Queue and recovery | Third task waits for a slot; a killed run becomes `interrupted`, is resumed or retried, then ACCEPTED |
+| Q4 | Independent review | Verifier rerun from a fresh clone gives identical verdicts |
+
+Each must pass 3 consecutive times. Failures are reported with logs.
+
+## 8. Milestones
+
+- **M1 (Q1):** config, goals, admission, queue (claim, complete, fail), codex_client, runner (one
+  worker), receipt, verifier, logistic_fit task, fake Codex, CLI (`submit`, `run --once`, `status`,
+  `verify`). Done when tests pass with the fake Codex, then Q1 passes live 3 times.
+- **M2 (Q2, Q3):** two slots, `run --workers 2`, interrupt detection, resume/retry.
+- **M3 (Q4 + report):** fresh-clone verification, `pilot report` producing `reports/qualification.md`
+  with the metrics table.
+
+## 9. Metrics (written by `pilot report`)
+
+Per task: duration_s, input/output tokens (if reported), verdict, attempts, human interventions
+(entered manually). Per test: overlap seconds (Q2), recovery seconds (Q3). Plus usage allowance read
+manually from the Codex usage view before and after each live session.
+
+## 10. Open questions (Kenny)
+
+- Which account signs Codex in on the pilot host?
+- Which VM comes first, and when?
+- GitHub org/repo name for this code.
+- Pause the hourly automations during live runs, if they share the usage pool?
+- Optional Q5 (question qualification from Method Qualification 05): not in Pilot 0 unless Stephen adds it.
+
+## 11. Left to the builder
+
+Internal module APIs, CLI flag names beyond those listed, logging format, how the fake Codex is
+configured, exact SQL. Builder's calls must keep sections 2, 3, 5.2, 5.8 intact.
