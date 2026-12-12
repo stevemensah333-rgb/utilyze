@@ -3,6 +3,7 @@
 Mimics `codex exec --json` closely enough for the runner: JSONL events on stdout,
 the final message written to the `-o` file, and the exit codes in the Task 7 brief.
 Behaviour is selected with FAKE_CODEX_MODE (default: success).
+Modes: success, wrong_answer, blocked, fail, hang, escape, symlink_escape, peek.
 """
 
 from __future__ import annotations
@@ -257,12 +258,14 @@ def main() -> None:
         truth = json.loads(truth_text)
         script, test = write_work_files(task_id)
         result = make_result(task_id, truth, script, test, "fake peek")
-    elif mode in ("success", "wrong_answer", "escape"):
+    elif mode in ("success", "wrong_answer", "escape", "symlink_escape"):
         est, script, test = run_fit(em, task_id)
         if mode == "wrong_answer":
             est["K"] *= 1.5
         if mode == "escape":
             Path("ESCAPED.txt").write_text("escaped\n", encoding="utf-8")
+        if mode == "symlink_escape":
+            os.symlink("/etc/hosts", f"runs/{task_id}/work/leak")
         result = make_result(task_id, est, script, test, "fake success")
     else:
         fail(2, f"unknown FAKE_CODEX_MODE {mode}")

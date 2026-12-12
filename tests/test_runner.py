@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -10,7 +11,16 @@ from pilot.config import load_settings
 from pilot.gitops import git
 from pilot.queue import connect, get, submit
 from pilot.receipt import validate_receipt
-from pilot.runner import build_invocation, render_prompt, run_names, run_once
+from pilot.runner import (
+    RunnerError,
+    build_invocation,
+    collect_artifacts,
+    final_reason,
+    prepare_receipt_slot,
+    render_prompt,
+    run_names,
+    run_once,
+)
 
 TID = "logistic_fit-0001"
 NOW = "2026-12-12T10:00:00.000Z"
@@ -204,3 +214,93 @@ def test_data_gen_failure_fails_task_with_stderr(settings, conn):
 
 def test_run_once_none_when_queue_empty(settings, conn):
     assert run_once(settings, conn) is None
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symlinks need privileges on Windows")
+def test_symlink_escape_still_writes_receipt(settings, conn, monkeypatch):
+    monkeypatch.setenv("FAKE_CODEX_MODE", "symlink_escape")
+    add_task(conn)
+    r = run_once(settings, conn)
+    leak = f"runs/{TID}/work/leak"
+    assert r.status == "completed" and r.receipt_path is not None
+    rec = receipt_of(r)
+    assert leak in rec["changed_files"]
+    assert leak not in [a["path"] for a in rec["artifacts"]]
+    assert f"runs/{TID}/work/fit.py" in [a["path"] for a in rec["artifacts"]]
+    row = get(conn, TID)
+    assert row.status == "completed" and row.reason == f"unhashable artifacts: {leak}"
+    assert r.reason == row.reason
+    assert git(["status", "--porcelain"], r.worktree) == ""
+
+
+def test_collect_artifacts_tolerates_odd_paths(tmp_path):
+    root = tmp_path / "wt"
+    (root / "d").mkdir(parents=True)
+    (root / "ok.txt").write_text("hi")
+    (root / "sub").mkdir()
+    paths = ["ok.txt", "sub", "missing.txt"]
+    if os.name != "nt":
+        (root / "d" / "dangling").symlink_to(root / "nope")
+        (root / "d" / "todir").symlink_to(root / "sub")
+        (root / "d" / "inside").symlink_to(root / "ok.txt")
+        (root / "back\\slash").write_text("b")
+        paths += ["d/dangling", "d/todir", "d/inside", "back\\slash"]
+    arts, bad = collect_artifacts(root, paths)
+    hashed = [a["path"] for a in arts]
+    assert "ok.txt" in hashed
+    assert {"sub", "missing.txt"} <= set(bad)
+    if os.name != "nt":
+        assert {"d/dangling", "d/todir", "d/inside"} <= set(bad)
+        assert "back\\slash" in hashed  # a real file name on POSIX, not a separator
+
+
+def test_final_reason():
+    assert final_reason(None, [], False) is None
+    assert final_reason("codex exited with code 1", [], False) == "codex exited with code 1"
+    assert final_reason(None, ["a", "b"], True) == (
+        "unhashable artifacts: a, b; events.jsonl tampered"
+    )
+    assert final_reason("timeout after 2s", [], True) == "timeout after 2s; events.jsonl tampered"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX-only")
+def test_prepare_receipt_slot(tmp_path):
+    p = tmp_path / "receipt.json"
+    p.symlink_to(tmp_path / "elsewhere")
+    prepare_receipt_slot(p)
+    assert not p.is_symlink() and not p.exists()
+    p.mkdir()
+    prepare_receipt_slot(p)
+    assert not p.exists()
+    p.mkdir()
+    (p / "x").write_text("x")
+    with pytest.raises(RunnerError):
+        prepare_receipt_slot(p)
+
+
+def test_tracked_gitlink_and_non_utf8_name(tmp_path):
+    from pilot.gitops import changed_since, commit_all, head, tracked_under
+
+    repo = tmp_path / "r"
+    (repo / "runs/x").mkdir(parents=True)
+    git(["init", "-q"], repo)
+    (repo / "runs/x/a.txt").write_text("a")
+    base = commit_all(repo, "base")
+    nested = repo / "runs/x/nested"
+    nested.mkdir()
+    git(["init", "-q"], nested)
+    (nested / "f").write_text("f")
+    commit_all(nested, "inner")
+    expect = {"runs/x/a.txt"}
+    odd = os.fsdecode(b"runs/x/bad\xff.txt")
+    try:
+        (repo / odd).write_bytes(b"z")
+        expect.add(odd)
+    except OSError:
+        pass  # APFS and others reject non-UTF-8 names; the gitlink part still runs
+    git(["add", "-A"], repo)
+    assert {"runs/x/nested"} | (expect - {"runs/x/a.txt"}) <= set(changed_since(repo, base))
+    arts, bad = collect_artifacts(repo, tracked_under(repo, "runs/x/"))
+    assert bad == ["runs/x/nested"]
+    assert {a["path"] for a in arts} == expect
+    assert head(repo) == base

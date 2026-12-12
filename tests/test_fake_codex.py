@@ -341,3 +341,12 @@ def test_argv_log(wt, tmp_path):
     assert Path(data["cwd"]).resolve() == wt.resolve()
     assert "PILOT_LEAK" in data["env_keys"]
     assert data["env_keys"] == sorted(data["env_keys"])
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
+def test_symlink_escape_mode(wt):
+    r = run_fake(wt, "symlink_escape")
+    assert r.returncode == 0, r.stderr
+    leak = wt / "runs" / TASK_ID / "work" / "leak"
+    assert leak.is_symlink() and str(leak.readlink()) == "/etc/hosts"
+    assert json.loads(out_file(wt).read_text())["status"] == "completed"

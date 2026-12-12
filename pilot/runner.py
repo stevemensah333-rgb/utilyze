@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import socket
 import sqlite3
+import stat
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -26,7 +27,7 @@ from pilot.codex_client import (
 )
 from pilot.config import CEILING, Settings, ensure_secret
 from pilot.queue import Task, claim, complete, fail, interrupt, set_session
-from pilot.receipt import list_artifacts, write_receipt
+from pilot.receipt import sha256_file, write_receipt
 
 DATA_GEN_TIMEOUT_S = 120.0
 
@@ -150,6 +151,57 @@ def _exit_status(
     return "failed", f"codex exited with code {exit_code}"
 
 
+def collect_artifacts(root: Path, rel_paths: list[str]) -> tuple[list[dict], list[str]]:
+    """Hash tracked paths that are regular files inside root; list the rest as unhashable.
+
+    The worker controls these paths, so never follow a symlink and never raise on odd entries
+    (symlinks, directories/gitlinks, missing or unreadable files). Paths are used as git gives
+    them; a backslash is a legal file name character on POSIX, not a separator.
+    """
+    real_root = root.resolve()
+    artifacts: list[dict] = []
+    unhashable: list[str] = []
+    for rel in sorted(set(rel_paths)):
+        full = root / rel
+        try:
+            st = os.lstat(full)
+            ok = stat.S_ISREG(st.st_mode) and full.resolve().is_relative_to(real_root)
+            if ok:
+                artifacts.append({"path": rel, "sha256": sha256_file(full)})
+        except OSError:
+            ok = False
+        if not ok:
+            unhashable.append(rel)
+    return artifacts, unhashable
+
+
+def final_reason(base: str | None, unhashable: list[str], tampered: bool) -> str | None:
+    """The queue reason: the exit reason plus notes about worker-tampered outputs."""
+    parts = [base] if base else []
+    if unhashable:
+        parts.append(f"unhashable artifacts: {', '.join(unhashable)}")
+    if tampered:
+        parts.append("events.jsonl tampered")
+    return "; ".join(parts) or None
+
+
+def prepare_receipt_slot(path: Path) -> None:
+    """Clear a non-file the worker left at the receipt path, or raise RunnerError."""
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        return
+    if stat.S_ISREG(st.st_mode):
+        return  # overwritten atomically by write_receipt
+    try:
+        if stat.S_ISDIR(st.st_mode):
+            path.rmdir()
+        else:  # symlink, FIFO, socket, device
+            path.unlink()
+    except OSError as exc:
+        raise RunnerError(f"receipt path {path} is occupied and cannot be cleared: {exc}") from exc
+
+
 def _execute(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunResult:
     tid = task.task_id
     wt, branch, base = _prepare_worktree(settings, task)
@@ -175,6 +227,7 @@ def _execute(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
     changed = gitops.changed_since(wt, inputs_commit)
     receipt_rel = f"{_run_dir(tid)}/receipt.json"
     tracked = [p for p in gitops.tracked_under(wt, f"{_run_dir(tid)}/") if p != receipt_rel]
+    artifacts, unhashable = collect_artifacts(wt, tracked)
     receipt = {
         "task_id": tid,
         "goal_id": task.goal_id,
@@ -197,20 +250,27 @@ def _execute(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
             "raw": summary.usage_raw,
         },
         "changed_files": changed,
-        "artifacts": list_artifacts(wt, tracked),
+        "artifacts": artifacts,
         "result_path": inv.output_rel if (wt / inv.output_rel).is_file() else None,
         "base_commit": base,
         "run_branch": branch,
     }
     receipt_path = wt / receipt_rel
+    run_dir = wt / _run_dir(tid)
+    if run_dir.is_symlink() or not run_dir.resolve().is_relative_to(wt.resolve()):
+        raise RunnerError(f"{_run_dir(tid)} is not a directory inside the worktree")
+    prepare_receipt_slot(receipt_path)
     write_receipt(receipt_path, receipt)
     gitops.commit_all(wt, f"run: {tid} {status}")
+    reason = final_reason(reason, unhashable, summary.tampered)
     return RunResult(tid, status, reason, wt, receipt_path)
 
 
 def run_task(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunResult:
     """Run a claimed (running) task and move its queue row to its final status."""
     _, dirname = run_names(task.task_id, task.attempts)
+    # TODO(M2): a BaseException (e.g. KeyboardInterrupt) is not caught here, so the row stays
+    # `running`; crash recovery in M2 reclaims it.
     try:
         result = _execute(settings, conn, task)
     except Exception as e:  # noqa: BLE001 - every failure becomes the row's reason
@@ -219,7 +279,7 @@ def run_task(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
         return RunResult(task.task_id, "failed", reason, settings.worktree_root / dirname, None)
     now = utc_now()
     if result.status == "completed":
-        complete(conn, task.task_id, now)
+        complete(conn, task.task_id, now, reason=result.reason)
     elif result.status == "interrupted":
         interrupt(conn, task.task_id, result.reason or "interrupted", now)
     else:

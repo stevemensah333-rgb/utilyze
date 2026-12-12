@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import signal
+import stat
 import subprocess
 import time
 from collections.abc import Mapping
@@ -20,6 +21,7 @@ from pilot.clock import utc_now
 from pilot.config import Settings
 
 VERSION_TIMEOUT_S = 30.0
+MAX_EVENTS_BYTES = 64 * 1024 * 1024
 
 
 class CodexError(Exception):
@@ -43,6 +45,7 @@ class EventSummary:
     usage_raw: dict | None
     events: int
     bad_lines: int
+    tampered: bool = False
 
 
 # --- arguments -----------------------------------------------------------------------
@@ -223,12 +226,62 @@ def _int(value: object) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-def parse_events(path: Path) -> EventSummary:
-    """Summarise a `codex exec --json` events file. Tolerant: unknown shapes are skipped."""
+_OPEN_FLAGS = (
+    os.O_RDONLY
+    | getattr(os, "O_NOFOLLOW", 0)
+    | getattr(os, "O_NONBLOCK", 0)
+    | getattr(os, "O_BINARY", 0)
+)
+
+
+def _read_capped(path: Path) -> tuple[bytes | None, bool]:
+    """(data, tampered). The worker can write this path, so never follow a symlink, never
+    block on a FIFO or device, and never read more than MAX_EVENTS_BYTES (+1 to detect excess).
+    data is None when the file is missing or not a regular file."""
     try:
-        text = path.read_bytes().decode("utf-8", errors="replace")
+        st = os.lstat(path)
     except FileNotFoundError:
-        return EventSummary(None, None, None, None, 0, 0)
+        return None, False
+    if not stat.S_ISREG(st.st_mode):  # symlink, FIFO, device, directory, socket
+        return None, True
+    try:
+        fd = os.open(path, _OPEN_FLAGS)
+    except FileNotFoundError:
+        return None, False
+    except OSError:  # ELOOP: swapped for a symlink after lstat
+        return None, True
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None, True
+        chunks: list[bytes] = []
+        remaining = MAX_EVENTS_BYTES + 1
+        while remaining > 0:
+            chunk = os.read(fd, min(remaining, 1024 * 1024))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+    finally:
+        os.close(fd)
+    return b"".join(chunks), False
+
+
+def parse_events(path: Path) -> EventSummary:
+    """Summarise a `codex exec --json` events file. Tolerant: unknown shapes are skipped.
+
+    A non-regular file or symlink gives an empty summary with tampered=True. Bytes past
+    MAX_EVENTS_BYTES count as one bad line and also set tampered=True.
+    """
+    data, tampered = _read_capped(path)
+    if data is None:
+        return EventSummary(None, None, None, None, 0, 0, tampered=tampered)
+    over_cap = len(data) > MAX_EVENTS_BYTES
+    if over_cap:
+        tampered = True
+        data = data[:MAX_EVENTS_BYTES]
+        cut = data.rfind(b"\n")
+        data = data[: cut + 1] if cut >= 0 else b""  # drop the partial line at the cap
+    text = data.decode("utf-8", errors="replace")
     session_id: str | None = None
     seen_thread = False
     usage: dict | None = None
@@ -254,6 +307,8 @@ def parse_events(path: Path) -> EventSummary:
                     break
         elif kind == "turn.completed":
             usage = ev["usage"] if isinstance(ev.get("usage"), dict) else None
+    if over_cap:
+        bad += 1
     return EventSummary(
         session_id=session_id,
         input_tokens=_int(usage.get("input_tokens")) if usage else None,
@@ -261,4 +316,5 @@ def parse_events(path: Path) -> EventSummary:
         usage_raw=usage,
         events=events,
         bad_lines=bad,
+        tampered=tampered,
     )

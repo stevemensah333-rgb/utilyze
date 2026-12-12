@@ -208,3 +208,13 @@ def test_claim_failure_inside_transaction_rolls_back_cleanly(conn):
         claim(conn, pid=1, ceiling=2, now=NOW, claimable=(object(),))
     assert not conn.in_transaction
     assert claim(conn, pid=1, ceiling=2, now=NOW).task_id == "logistic_fit-0001"
+
+
+def test_complete_with_reason_note(conn):
+    tid = add(conn, 1)
+    claim(conn, pid=1, ceiling=2, now=NOW)
+    t = complete(conn, tid, NOW, reason="unhashable artifacts: x")
+    assert (t.status, t.reason) == ("completed", "unhashable artifacts: x")
+    tid2 = add(conn, 2)
+    claim(conn, pid=1, ceiling=2, now=NOW)
+    assert complete(conn, tid2, NOW).reason is None

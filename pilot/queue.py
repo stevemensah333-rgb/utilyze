@@ -209,8 +209,9 @@ def _finish(conn: sqlite3.Connection, task_id: str, status: str, reason: str | N
     )
 
 
-def complete(conn: sqlite3.Connection, task_id: str, now: str) -> Task:
-    return _finish(conn, task_id, "completed", None, now)
+def complete(conn: sqlite3.Connection, task_id: str, now: str, reason: str | None = None) -> Task:
+    """Mark completed. reason is an optional note (e.g. unhashable artifacts), not a judgement."""
+    return _finish(conn, task_id, "completed", reason, now)
 
 
 def fail(conn: sqlite3.Connection, task_id: str, reason: str, now: str) -> Task:

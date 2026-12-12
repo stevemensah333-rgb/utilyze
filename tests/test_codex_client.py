@@ -488,3 +488,51 @@ def test_interrupt_keeps_original_exception_if_kill_fails(tmp_path, monkeypatch)
             env=child_env(os.environ),
         )
     assert any("access denied" in n for n in getattr(info.value, "__notes__", []))
+
+
+posix_only = pytest.mark.skipif(os.name == "nt", reason="POSIX-only file types")
+
+
+@posix_only
+def test_parse_events_fifo_returns_fast_and_tampered(tmp_path):
+    p = tmp_path / "events.jsonl"
+    os.mkfifo(p)
+    t0 = time.monotonic()
+    s = parse_events(p)
+    assert time.monotonic() - t0 < 2.0
+    assert s == EventSummary(None, None, None, None, 0, 0, tampered=True)
+
+
+@posix_only
+def test_parse_events_symlink_is_tampered(tmp_path):
+    real = tmp_path / "real.jsonl"
+    real.write_text(json.dumps({"type": "thread.started", "thread_id": "abc"}) + "\n")
+    link = tmp_path / "events.jsonl"
+    link.symlink_to(real)
+    s = parse_events(link)
+    assert s == EventSummary(None, None, None, None, 0, 0, tampered=True)
+
+
+def test_parse_events_directory_is_tampered(tmp_path):
+    p = tmp_path / "events.jsonl"
+    p.mkdir()
+    assert parse_events(p).tampered is True
+
+
+def test_parse_events_normal_file_not_tampered(tmp_path):
+    p = tmp_path / "events.jsonl"
+    p.write_text(json.dumps({"type": "thread.started", "thread_id": "abc"}) + "\n")
+    s = parse_events(p)
+    assert (s.session_id, s.events, s.bad_lines, s.tampered) == ("abc", 1, 0, False)
+
+
+def test_parse_events_over_cap_is_tampered(tmp_path, monkeypatch):
+    import pilot.codex_client as cc
+
+    line = json.dumps({"type": "turn.started"}) + "\n"
+    p = tmp_path / "events.jsonl"
+    p.write_text(json.dumps({"type": "thread.started", "thread_id": "abc"}) + "\n" + line * 100)
+    monkeypatch.setattr(cc, "MAX_EVENTS_BYTES", len(line) * 10)
+    s = parse_events(p)
+    assert s.tampered is True and s.session_id == "abc"
+    assert s.events <= 10 and s.bad_lines == 1
