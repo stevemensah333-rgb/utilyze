@@ -1,5 +1,19 @@
 # Pilot 0 M2 readiness (2026-12-12)
 
+## Verifier run-directory sign-off (2026-12-12)
+
+Stephen relayed Omarion's approval of the `pilot/verify.py` change at commit `8fe8b14`
+on 2026-12-12. The implementation commit is `bfdb1fb`; verifier version is
+`0.1.0+62fc3a8b88f8f039`. The verifier builds `python -m pytest tests -q -p no:cacheprovider`
+and runs it from the copied `runs/<task_id>/`, matching the worker's test cwd. The approval
+covers that reviewed change; it is not inferred from the internal code review.
+
+The user authorized merging this change into main, testing and pushing the merged tree,
+then Q2 attempt 4 (at most six live invocations, stop at the first failed pair), followed
+by Q3 only if Q2 passes (at most fifteen live invocations, three scripted recovery passes,
+stop at the first failed pass). Resume stays off. Live campaigns must start from clean main.
+Older readiness evidence below is retained as historical evidence.
+
 Implemented on `feat/pilot0-m2`, based on `main` at `f3cd539`. M2 is not merged.
 No real Codex process was started. Q2/Q3 results here are fake E2E results, not live qualification.
 The preceding AGENTS.md restructuring was committed and pushed on main as `f3cd539` after
