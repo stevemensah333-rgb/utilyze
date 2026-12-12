@@ -11,11 +11,14 @@ PARAMS = ("K", "r", "t0")
 
 
 def _number(value: object) -> float | None:
+    """A finite float, or None for bool, non-numbers, NaN, inf and ints too big for a float."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    if math.isnan(value):
+    try:
+        number = float(value)
+    except OverflowError:
         return None
-    return float(value)
+    return number if math.isfinite(number) else None
 
 
 def check(estimates: dict, truth: dict, tolerance: float) -> list[str]:

@@ -155,6 +155,14 @@ def test_check_missing_value(bad):
     assert check(est, TRUTH, 0.05) == ["K missing or not a number"]
 
 
+@pytest.mark.parametrize("huge", [10**400, -(10**400), float("inf"), 1e308])
+def test_check_never_raises_on_huge_numbers(huge):
+    est = _est(100, 1.0, 4.0)
+    est["K"]["value"] = huge
+    reasons = check(est, TRUTH, 0.05)
+    assert len(reasons) == 1 and reasons[0].startswith("K ")
+
+
 def test_check_missing_key():
     est = _est(100, 1.0, 4.0)
     del est["r"]
