@@ -4,6 +4,7 @@ import argparse
 import dataclasses
 import json
 import math
+import re
 import sqlite3
 import sys
 from collections.abc import Callable
@@ -37,6 +38,16 @@ def _seed(text: str) -> int:
     return value
 
 
+_TASK_ID = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def _task_id(text: str) -> str:
+    """A task id names a directory and a branch: letters, digits, '_' and '-' only."""
+    if not _TASK_ID.fullmatch(text):
+        raise argparse.ArgumentTypeError(f"task id must match ^[A-Za-z0-9_-]+$, got {text!r}")
+    return text
+
+
 def _cost(text: str) -> float:
     try:
         value = float(text)
@@ -53,6 +64,16 @@ def cmd_submit(args: argparse.Namespace, settings: Settings) -> int:
     decision = admit(req, goals, CEILING)
     conn = connect(settings.db_path)
     try:
+        # Not an admission rule (spec 5.2): two runs of one seed would share their data through
+        # the repo's git object store, so a later run could read an earlier run's inputs.
+        for prior in list_tasks(conn):
+            if prior.task_type == args.type and prior.params.get("seed") == args.seed:
+                print(
+                    f"pilot: error: seed {args.seed} already used for {args.type} "
+                    f"(task {prior.task_id})",
+                    file=sys.stderr,
+                )
+                return 2
         task_id = args.task_id or next_task_id(conn, args.type)
         task = submit(conn, task_id, req, decision, utc_now())
     finally:
@@ -157,7 +178,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--type", required=True)
     p.add_argument("--seed", type=_seed, required=True)
     p.add_argument("--incremental-cost-usd", type=_cost, default=0.0)
-    p.add_argument("--task-id")
+    p.add_argument("--task-id", type=_task_id)
     p.set_defaults(func=cmd_submit)
 
     p = sub.add_parser("run", help="run the next admitted task")

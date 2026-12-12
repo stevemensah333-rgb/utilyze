@@ -127,3 +127,36 @@ def test_non_finite_cost_is_usage_error(temp_repo, capsys):
     for bad in ("nan", "inf", "-inf"):
         assert main(submit_args("--seed", "1", "--incremental-cost-usd", bad)) == 2
         assert "pilot: error:" in capsys.readouterr().err
+
+
+def test_submit_refuses_reused_seed(temp_repo, capsys):
+    """I3: two runs with one seed share data via the git object store; refuse the second."""
+    assert main(submit_args("--seed", "7")) == 0
+    capsys.readouterr()
+    assert main(submit_args("--seed", "7")) == 2
+    captured = capsys.readouterr()
+    assert captured.err.strip() == (
+        "pilot: error: seed 7 already used for logistic_fit (task logistic_fit-0001)"
+    )
+    with connect(load_settings().db_path) as c:
+        assert [t.task_id for t in list_tasks(c)] == ["logistic_fit-0001"]
+    assert main(submit_args("--seed", "8")) == 0
+
+
+def test_submit_refuses_seed_of_any_status(temp_repo, capsys):
+    assert main(["submit", "--goal", "G9", "--type", "logistic_fit", "--seed", "4"]) == 1
+    capsys.readouterr()
+    assert main(submit_args("--seed", "4")) == 2
+    assert "seed 4 already used for logistic_fit (task logistic_fit-0001)" in (
+        capsys.readouterr().err
+    )
+
+
+def test_submit_task_id_must_be_safe(temp_repo, capsys):
+    """M4: a task id becomes a path and a branch name."""
+    for bad in ("../x", "a/b", "a b", "", "x.y"):
+        assert main(submit_args("--seed", "1", "--task-id", bad)) == 2, bad
+        assert "pilot: error:" in capsys.readouterr().err
+    with connect(load_settings().db_path) as c:
+        assert list_tasks(c) == []
+    assert main(submit_args("--seed", "1", "--task-id", "Ok_id-9")) == 0
