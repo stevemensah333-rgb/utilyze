@@ -197,6 +197,24 @@ def test_child_env_drops_pilot_vars():
     assert child_env({"PILOT_STATE_DIR": "x", "HOME": "h"}) == {"HOME": "h"}
 
 
+def test_child_env_drops_orchestrator_venv():
+    """M8: the worker must not inherit the orchestrator's virtualenv."""
+    venv = Path(os.sep, "o", "venv")
+    vbin = str(venv / ("Scripts" if os.name == "nt" else "bin"))
+    other = str(Path(os.sep, "usr", "bin"))
+    env = {
+        "VIRTUAL_ENV": str(venv),
+        "PYTHONHOME": "x",
+        "PATH": os.pathsep.join([vbin, other, vbin + os.sep]),
+        "HOME": "h",
+    }
+    out = child_env(env, prefix=str(venv), base_prefix=str(Path(os.sep, "base")))
+    assert out == {"PATH": other, "HOME": "h"}
+    # Not in a venv: PATH is kept as is; VIRTUAL_ENV and PYTHONHOME still go.
+    same = child_env(env, prefix=str(venv), base_prefix=str(venv))
+    assert same == {"PATH": env["PATH"], "HOME": "h"}
+
+
 # --- running -------------------------------------------------------------------------
 
 
@@ -254,6 +272,16 @@ def test_timeout_kills_process_tree(tmp_worktree, tmp_path):
     while _alive(child) and time.monotonic() < deadline:
         time.sleep(0.1)
     assert not _alive(child)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="process groups are POSIX")
+def test_normal_exit_kills_leftover_children(tmp_worktree, tmp_path):
+    """M1: nothing Codex forked may keep writing into the worktree after it exits."""
+    marker = tmp_path / "late.txt"
+    out = _run(tmp_worktree, "success", 60, {"FAKE_CODEX_LINGER_MARKER": str(marker)})
+    assert out.exit_code == 0 and not out.timed_out
+    time.sleep(3)
+    assert not marker.exists()
 
 
 def test_run_codex_missing_binary(tmp_path):

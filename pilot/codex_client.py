@@ -12,6 +12,7 @@ import shutil
 import signal
 import stat
 import subprocess
+import sys
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -87,9 +88,28 @@ def redact_prompt(args: list[str], prompt: str) -> list[str]:
     return [digest if a == prompt else a for a in args]
 
 
-def child_env(environ: Mapping[str, str]) -> dict[str, str]:
-    """Copy of environ without PILOT_* keys, so the worker cannot locate the state dir."""
-    return {k: v for k, v in environ.items() if not k.startswith("PILOT_")}
+_DROPPED = frozenset({"VIRTUAL_ENV", "PYTHONHOME"})
+
+
+def _norm(path: str) -> str:
+    return os.path.normcase(os.path.normpath(path))
+
+
+def child_env(
+    environ: Mapping[str, str],
+    *,
+    prefix: str = sys.prefix,
+    base_prefix: str = sys.base_prefix,
+) -> dict[str, str]:
+    """Copy of environ for Codex: no PILOT_* keys (so the worker cannot locate the state dir)
+    and nothing of the orchestrator's virtualenv (VIRTUAL_ENV, PYTHONHOME, its bin dir on
+    PATH), so the worker only uses the interpreter it is told to use."""
+    env = {k: v for k, v in environ.items() if not k.startswith("PILOT_") and k not in _DROPPED}
+    if prefix != base_prefix and "PATH" in env:
+        vbin = _norm(str(Path(prefix) / ("Scripts" if os.name == "nt" else "bin")))
+        kept = [p for p in env["PATH"].split(os.pathsep) if not p or _norm(p) != vbin]
+        env["PATH"] = os.pathsep.join(kept)
+    return env
 
 
 # --- running -------------------------------------------------------------------------
@@ -146,6 +166,18 @@ def _kill_tree(proc: subprocess.Popen) -> None:
     proc.wait()
 
 
+def _kill_leftovers(proc: subprocess.Popen) -> None:
+    """After Codex exits normally, kill whatever it left in its process group, so nothing it
+    forked can write into the worktree after the runner collects and commits it."""
+    if os.name == "nt":
+        # TODO(M2/live): orphans on Windows need a Job object (as in verify.py).
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass  # group already empty, or only zombies left (macOS reports EPERM)
+
+
 def run_codex(
     args: list[str],
     *,
@@ -179,6 +211,7 @@ def run_codex(
             raise CodexError(f"codex failed to start: {e}") from e
         try:
             proc.wait(timeout=timeout_s)
+            _kill_leftovers(proc)
         except subprocess.TimeoutExpired:
             timed_out = True
             _kill_tree(proc)

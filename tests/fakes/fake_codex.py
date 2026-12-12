@@ -6,6 +6,7 @@ Behaviour is selected with FAKE_CODEX_MODE (default: success).
 Modes: success, wrong_answer, blocked, fail, hang, escape, symlink_escape, peek, scrub_events.
 scrub_events: success, then overwrite runs/<id>/events.jsonl with `{}` (or, if
 FAKE_CODEX_SCRUB_SYMLINK is set, replace it with a symlink to that path).
+FAKE_CODEX_LINGER_MARKER (any mode): leave a child behind that writes that file 1.5 s later.
 """
 
 from __future__ import annotations
@@ -222,6 +223,10 @@ def main() -> None:
         )
 
     mode = os.environ.get("FAKE_CODEX_MODE", "success")
+    marker = os.environ.get("FAKE_CODEX_LINGER_MARKER")
+    if marker:
+        code = "import sys, time; time.sleep(1.5); open(sys.argv[1], 'w').write('late')"
+        subprocess.Popen([sys.executable, "-c", code, marker], stdin=subprocess.DEVNULL)
     if not ns.output:
         fail(2, "missing -o/--output-last-message")
     out_path = Path(ns.output)
