@@ -15,7 +15,10 @@ SEED = "3"
 
 
 def _cli(env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
-    assert "fake_codex.py" in env["PILOT_CODEX_CMD"], "e2e must use the fake Codex"
+    argv = json.loads(env["PILOT_CODEX_CMD"])
+    assert argv[0] == sys.executable and Path(argv[1]).name == "fake_codex.py", (
+        "e2e must use the fake Codex"
+    )
     return subprocess.run(
         [sys.executable, "-m", "pilot.cli", *args],
         env=env,
@@ -29,6 +32,9 @@ def _cli(env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
 def _msg(what: str, p: subprocess.CompletedProcess[str]) -> str:
     return f"{what}: rc={p.returncode}\nstdout:\n{p.stdout}\nstderr:\n{p.stderr}"
 
+
+# A blocked worker writes null estimates and no tests, so those checks fail too, by design.
+BY_DESIGN_EXTRA = {"blocked": {"estimates", "worker_tests"}}
 
 CASES = [
     ("success", 0, "completed", 0, "ACCEPTED", None),
@@ -54,7 +60,13 @@ CASES = [
 def test_end_to_end(
     temp_repo, pilot_env, mode, run_rc, queue_after_run, verify_rc, verdict, failed_check
 ):
-    env = {**os.environ, "FAKE_CODEX_MODE": mode}
+    base = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("CODEX_API_KEY", "OPENAI_API_KEY", "PILOT_TIMEOUT_S")
+        and not k.startswith("FAKE_CODEX_")
+    }
+    env = {**base, "FAKE_CODEX_MODE": mode}
     if mode == "hang":
         env["PILOT_TIMEOUT_S"] = "3"
     if mode == "peek":
@@ -96,12 +108,20 @@ def test_end_to_end(
     if verdict is None:
         assert ver.returncode == 2, _msg("verify", ver)
         assert not verdict_path.exists(), _msg("verify", ver)
+        assert "pilot: error:" in ver.stderr, _msg("verify", ver)
+        assert status() == queue_after_run, _msg("verify", ver)
         return
 
     assert ver.returncode == verify_rc, _msg("verify", ver)
     data = json.loads(verdict_path.read_text())
     assert data["verdict"] == verdict, _msg("verify", ver) + f"\n{data}"
+    checks = data["checks"]
+    failing = {k for k, v in checks.items() if v["status"] == "fail"}
+    expected = {failed_check, *BY_DESIGN_EXTRA.get(mode, set())} if failed_check else set()
+    assert failing == expected, str(data)
     if failed_check:
-        assert data["checks"][failed_check]["status"] == "fail", str(data)
-        assert any(r.startswith(failed_check) for r in data["reasons"]), str(data["reasons"])
+        assert any(r.startswith(f"{failed_check}:") for r in data["reasons"]), str(data["reasons"])
+    else:
+        assert data["reasons"] == [], str(data)
+        assert all(v["status"] == "pass" for v in checks.values()), str(data)
     assert status() == ("accepted" if verdict == "ACCEPTED" else "verify_rejected")
