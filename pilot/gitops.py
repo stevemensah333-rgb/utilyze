@@ -95,3 +95,12 @@ def changed_since(cwd: Path, base: str) -> list[str]:
 
 def tracked_under(cwd: Path, prefix: str) -> list[str]:
     return sorted(_split_z(_run_bytes(["ls-files", "-z", "--", prefix], cwd)))
+
+
+def find_commit(cwd: Path, subject: str) -> str | None:
+    """Newest commit reachable from HEAD with exactly this subject."""
+    for line in git(["log", "--format=%H%x00%s"], cwd).splitlines():
+        sha, _, title = line.partition("\0")
+        if title == subject:
+            return sha
+    return None

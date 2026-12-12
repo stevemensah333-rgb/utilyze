@@ -20,20 +20,38 @@ from pathlib import Path
 from pilot import gitops
 from pilot.clock import utc_now
 from pilot.codex_client import (
+    SESSION_ID_RE,
     build_exec_args,
+    build_resume_args,
     child_env,
     codex_version,
     parse_events,
     redact_prompt,
     run_codex,
 )
-from pilot.config import CEILING, Settings, ensure_secret
-from pilot.naming import attempt_names
-from pilot.queue import Task, claim, complete, fail, interrupt, safe_reason, set_session
+from pilot.config import CEILING, MAX_ATTEMPTS, Settings, ensure_secret
+from pilot.goals import load_goals
+from pilot.naming import attempt_names, private_dirname
+from pilot.queue import (
+    Attempt,
+    Task,
+    claim,
+    complete,
+    fail,
+    interrupt,
+    list_attempts,
+    safe_reason,
+    set_session,
+    update_attempt,
+)
 from pilot.receipt import sha256_file, write_receipt
 
 DATA_GEN_TIMEOUT_S = 120.0
 MAX_REASON_NAMES = 10
+RESUME_PROMPT = (
+    "Continue the task you started in this repository and finish it. Follow AGENTS.md. "
+    "Your final message must be only the JSON object required by the output schema."
+)
 
 
 class RunnerError(Exception):
@@ -246,18 +264,65 @@ def install_copy(src: Path, dest: Path) -> None:
         raise
 
 
+def choose_mode(
+    settings: Settings, task: Task, previous: Attempt | None, repo_root: Path
+) -> tuple[str, str | None]:
+    if not settings.resume_enabled or task.attempts < 2:
+        return "fresh", None
+    why = None
+    if not task.session_id or not SESSION_ID_RE.fullmatch(task.session_id):
+        why = "missing or malformed session id"
+    elif previous is None:
+        why = "no previous attempt"
+    else:
+        wt = settings.worktree_root / previous.worktree
+        if wt.is_symlink() or not wt.is_dir():
+            why = "previous worktree is missing or not a real directory"
+        elif not gitops.branch_exists(repo_root, previous.branch):
+            why = "previous branch is missing"
+    if why:
+        return "fresh", f"resume unavailable: {why}; fresh attempt"
+    return "resume", None
+
+
 def _execute(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunResult:
     tid = task.task_id
-    wt, branch, base = _prepare_worktree(settings, task)
-    _generate_inputs(settings, task, wt)
-    inputs_commit = gitops.commit_all(wt, f"inputs: {tid}")
+    previous_rows = [a for a in list_attempts(conn, tid) if a.attempt < task.attempts]
+    previous = previous_rows[-1] if previous_rows else None
+    mode, note = choose_mode(settings, task, previous, settings.repo_root)
+    if mode == "resume":
+        assert previous is not None
+        wt = settings.worktree_root / previous.worktree
+        inputs_commit = gitops.find_commit(wt, f"inputs: {tid}")
+        if inputs_commit is None:
+            mode, note = "fresh", "resume unavailable: inputs commit missing; fresh attempt"
+    if mode == "fresh":
+        wt, branch, base = _prepare_worktree(settings, task)
+        _generate_inputs(settings, task, wt)
+        inputs_commit = gitops.commit_all(wt, f"inputs: {tid}")
+    else:
+        assert previous is not None and inputs_commit is not None
+        branch = previous.branch
+        base = gitops.git(["rev-parse", f"{inputs_commit}^"], wt).strip()
+        update_attempt(
+            conn, tid, task.attempts, mode="resume", branch=branch, worktree=previous.worktree
+        )
 
     template = (wt / "tasks" / task.task_type / "task.md").read_text(encoding="utf-8")
     inv = build_invocation(settings, task, template)
+    if mode == "resume":
+        inv.prompt = RESUME_PROMPT
+        inv.args = build_resume_args(
+            settings,
+            session_id=task.session_id,
+            schema_path=inv.schema_rel,
+            output_path=inv.output_rel,
+            prompt=inv.prompt,
+        )
     version = codex_version(settings) or "unknown"
     # Codex output is captured outside the worktree, so the worker cannot rewrite it; the
     # copies in runs/<id>/ are installed after Codex exits and are what gets hashed.
-    private = private_run_dir(settings, tid)
+    private = private_run_dir(settings, private_dirname(wt.name))
     events_private = private / "events.jsonl"
     stderr_private = private / "stderr.log"
     outcome = run_codex(
@@ -267,6 +332,7 @@ def _execute(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
         stderr_path=stderr_private,
         timeout_s=settings.timeout_s,
         env=child_env(os.environ),
+        on_start=lambda pid: update_attempt(conn, tid, task.attempts, codex_pid=pid),
     )
     _checked_run_dir(wt, tid)
     install_copy(events_private, wt / inv.events_rel)
@@ -315,14 +381,14 @@ def _execute(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
     write_receipt(receipt_path, receipt)
     gitops.commit_all(wt, f"run: {tid} {status}")
     reason = final_reason(reason, unhashable, summary.tampered)
+    reason = "; ".join(p for p in (note, reason) if p) or None
     return RunResult(tid, status, reason, wt, receipt_path)
 
 
 def run_task(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunResult:
     """Run a claimed (running) task and move its queue row to its final status."""
     _, dirname = run_names(task.task_id, task.attempts)
-    # TODO(M2): a BaseException (e.g. KeyboardInterrupt) is not caught here, so the row stays
-    # `running`; crash recovery in M2 reclaims it.
+    # A BaseException leaves the row running for startup recovery.
     try:
         result = _execute(settings, conn, task)
     except Exception as e:  # noqa: BLE001 - every failure becomes the row's reason
@@ -335,7 +401,15 @@ def run_task(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
     if result.status == "completed":
         complete(conn, task.task_id, now, reason=result.reason)
     elif result.status == "interrupted":
-        interrupt(conn, task.task_id, result.reason or "interrupted", now)
+        if task.attempts >= MAX_ATTEMPTS:
+            result.status = "failed"
+            result.reason = (
+                f"attempt {task.attempts} of {MAX_ATTEMPTS} interrupted: "
+                f"{result.reason or 'interrupted'}"
+            )
+            fail(conn, task.task_id, result.reason, now)
+        else:
+            interrupt(conn, task.task_id, result.reason or "interrupted", now)
     else:
         fail(conn, task.task_id, result.reason or "failed", now)
     return result
@@ -343,7 +417,14 @@ def run_task(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
 
 def run_once(settings: Settings, conn: sqlite3.Connection) -> RunResult | None:
     """Claim the oldest admitted task and run it. None if nothing is claimable."""
-    task = claim(conn, pid=os.getpid(), ceiling=CEILING, now=utc_now())
+    goals = load_goals(settings.repo_root / "goals.yaml")
+    task = claim(
+        conn,
+        pid=os.getpid(),
+        ceiling=CEILING,
+        now=utc_now(),
+        goal_limits={g.id: g.max_concurrent for g in goals.values()},
+    )
     if task is None:
         return None
     return run_task(settings, conn, task)

@@ -399,3 +399,128 @@ def test_hang_events_copied_into_worktree(temp_repo, monkeypatch):
         assert '"thread.started"' in wt_events.read_text("utf-8")
     finally:
         conn.close()
+
+
+@pytest.fixture
+def interrupted_run(settings, conn, monkeypatch):
+    from dataclasses import replace
+
+    monkeypatch.setenv("FAKE_CODEX_MODE", "hang")
+    add_task(conn)
+    first = run_once(replace(settings, timeout_s=2), conn)
+    assert first.status == "interrupted"
+    monkeypatch.setenv("FAKE_CODEX_MODE", "success")
+    return first
+
+
+def test_attempt_2_fresh_uses_new_worktree_and_branch(settings, conn, interrupted_run):
+    first_bytes = interrupted_run.receipt_path.read_bytes()
+    r = run_once(settings, conn)
+    assert r.status == "completed", r.reason
+    assert r.worktree == settings.worktree_root / f"{TID}-a2"
+    rec = receipt_of(r)
+    assert rec["attempt"] == 2 and rec["run_branch"] == f"run/{TID}-a2"
+    assert interrupted_run.receipt_path.read_bytes() == first_bytes
+
+
+def test_private_dir_per_attempt(settings, conn, interrupted_run):
+    first = (settings.state_dir / "runs" / TID / "events.jsonl").read_bytes()
+    assert run_once(settings, conn).status == "completed"
+    assert (settings.state_dir / "runs" / f"{TID}-a2" / "events.jsonl").is_file()
+    assert (settings.state_dir / "runs" / TID / "events.jsonl").read_bytes() == first
+
+
+def test_codex_pid_recorded(settings, conn):
+    from pilot.queue import latest_attempt
+
+    add_task(conn)
+    assert run_once(settings, conn).status == "completed"
+    assert isinstance(latest_attempt(conn, TID).codex_pid, int)
+
+
+def test_interrupted_final_attempt_fails(settings, conn, interrupted_run, monkeypatch):
+    from dataclasses import replace
+
+    monkeypatch.setenv("FAKE_CODEX_MODE", "hang")
+    r = run_once(replace(settings, timeout_s=2), conn)
+    assert r.status == "failed"
+    assert get(conn, TID).status == "failed"
+    assert r.reason.startswith("attempt 2 of 2 interrupted: timeout")
+    assert run_once(settings, conn) is None
+
+
+def test_resume_used_when_enabled(settings, conn, interrupted_run, monkeypatch, tmp_path):
+    from dataclasses import replace
+
+    from pilot.queue import latest_attempt
+    from pilot.runner import RESUME_PROMPT
+
+    sid = get(conn, TID).session_id
+    log = tmp_path / "argv.json"
+    monkeypatch.setenv("FAKE_CODEX_ARGV_LOG", str(log))
+    r = run_once(replace(settings, resume_enabled=True), conn)
+    assert r.status == "completed", r.reason
+    assert r.worktree == interrupted_run.worktree
+    a = latest_attempt(conn, TID)
+    assert a.mode == "resume" and a.attempt == 2
+    rec = receipt_of(r)
+    assert rec["attempt"] == 2 and rec["run_branch"] == f"run/{TID}"
+    seen = json.loads(log.read_text())
+    assert seen["argv"][:2] == ["exec", "resume"]
+    assert seen["argv"][-2:] == [sid, RESUME_PROMPT]
+    assert Path(seen["cwd"]) == r.worktree and "--sandbox" not in seen["argv"]
+    assert rec["session_id"] == sid
+
+
+def test_resume_disabled_by_default_goes_fresh(settings, conn, interrupted_run):
+    from pilot.queue import latest_attempt
+
+    assert settings.resume_enabled is False
+    r = run_once(settings, conn)
+    assert r.status == "completed" and latest_attempt(conn, TID).mode == "fresh"
+    assert r.worktree != interrupted_run.worktree
+
+
+def test_resume_falls_back_to_fresh_when_worktree_missing(settings, conn, interrupted_run):
+    from dataclasses import replace
+
+    interrupted_run.worktree.rename(interrupted_run.worktree.with_name("saved"))
+    r = run_once(replace(settings, resume_enabled=True), conn)
+    assert r.status == "completed", r.reason
+    assert "resume unavailable" in get(conn, TID).reason
+    assert r.worktree.name == f"{TID}-a2"
+
+
+def test_resume_rejects_malformed_session_id(
+    settings, conn, interrupted_run, monkeypatch, tmp_path
+):
+    from dataclasses import replace
+
+    from pilot.queue import set_session
+
+    set_session(conn, TID, "--last")
+    log = tmp_path / "argv.json"
+    monkeypatch.setenv("FAKE_CODEX_ARGV_LOG", str(log))
+    r = run_once(replace(settings, resume_enabled=True), conn)
+    assert r.status == "completed" and "resume unavailable" in r.reason
+    assert json.loads(log.read_text())["argv"][0:2] != ["exec", "resume"]
+    assert "--last" not in json.loads(log.read_text())["argv"]
+
+
+def test_resume_missing_inputs_commit_falls_back(settings, conn, interrupted_run, monkeypatch):
+    from dataclasses import replace
+
+    monkeypatch.setattr("pilot.gitops.find_commit", lambda *a: None)
+    r = run_once(replace(settings, resume_enabled=True), conn)
+    assert r.status == "completed", r.reason
+    assert r.worktree.name == f"{TID}-a2" and "inputs commit" in r.reason
+
+
+def test_find_commit_matches_exact_subject(settings):
+    from pilot.gitops import find_commit
+
+    assert find_commit(settings.repo_root, "absent") is None
+    assert (
+        find_commit(settings.repo_root, "init")
+        == git(["rev-parse", "HEAD"], settings.repo_root).strip()
+    )
