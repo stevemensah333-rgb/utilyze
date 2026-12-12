@@ -110,7 +110,7 @@ def test_exec_args_contain_each_setting_exactly_once():
     )
     assert a[:2] == ["codex", "exec"] and a[-1] == "Do it"
     for flag, value in [
-        ("-m", "gpt-6.1-sol"),
+        ("-m", "gpt-5.6-luna"),
         ("-c", 'model_reasoning_effort="medium"'),
         ("--sandbox", "workspace-write"),
         ("--output-schema", "tasks/logistic_fit/result.schema.json"),
@@ -140,7 +140,7 @@ def test_exec_args_exact_order():
         "--json",
         "--ignore-user-config",
         "-m",
-        "gpt-6.1-sol",
+        "gpt-5.6-luna",
         "-c",
         'model_reasoning_effort="medium"',
         "--sandbox",
@@ -162,7 +162,7 @@ def test_model_unset_omits_m():
 
 def test_effort_unset_omits_c():
     s = _settings(PILOT_REASONING_EFFORT="")
-    assert _common_options(s) == ["--json", "--ignore-user-config", "-m", "gpt-6.1-sol"]
+    assert _common_options(s) == ["--json", "--ignore-user-config", "-m", "gpt-5.6-luna"]
 
 
 def test_flags_exist_in_captured_help():
@@ -564,3 +564,52 @@ def test_parse_events_over_cap_is_tampered(tmp_path, monkeypatch):
     s = parse_events(p)
     assert s.tampered is True and s.session_id == "abc"
     assert s.events <= 10 and s.bad_lines == 1
+
+
+# --- error message -------------------------------------------------------------------
+
+PROBE1 = Path(__file__).parent / "fixtures" / "real_events" / "probe1_model_not_found.jsonl"
+PROBE1_MESSAGE = (
+    "The 'gpt-6.1-sol' model is not supported when using Codex with a ChatGPT account."
+    " (code model_not_found)"
+)
+
+
+def test_parse_events_real_probe1_fixture():
+    s = parse_events(PROBE1)
+    assert s.session_id == "00000000-0000-7000-8000-000000000001"
+    assert (s.input_tokens, s.output_tokens, s.usage_raw) == (None, None, None)
+    assert s.error_message == PROBE1_MESSAGE
+    assert (s.events, s.bad_lines) == (5, 0)
+
+
+def test_parse_events_error_fallbacks(tmp_path):
+    p = tmp_path / "e.jsonl"
+
+    def write(*events: dict) -> None:
+        p.write_text("".join(json.dumps(e) + "\n" for e in events))
+
+    write({"type": "turn.started"})
+    assert parse_events(p).error_message is None
+    # only a top-level error; a JSON message without a code gets no suffix
+    inner = json.dumps({"error": {"message": "bad thing"}})
+    write({"type": "error", "message": inner})
+    assert parse_events(p).error_message == "bad thing"
+    # only an item error
+    write({"type": "item.completed", "item": {"type": "error", "message": "item boom"}})
+    assert parse_events(p).error_message == "item boom"
+    # non-JSON message passes through
+    write({"type": "error", "message": "plain text, not json"})
+    assert parse_events(p).error_message == "plain text, not json"
+    # turn.failed wins over error, which wins over item errors
+    write(
+        {"type": "item.completed", "item": {"type": "error", "message": "item"}},
+        {"type": "error", "message": "top"},
+        {"type": "turn.failed", "error": {"message": "failed"}},
+    )
+    assert parse_events(p).error_message == "failed"
+    # odd shapes never raise; long messages are capped
+    write({"type": "turn.failed", "error": "str"}, {"type": "error", "message": 5})
+    assert parse_events(p).error_message is None
+    write({"type": "error", "message": "x" * 900})
+    assert len(parse_events(p).error_message) == 500

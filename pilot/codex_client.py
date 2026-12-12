@@ -47,6 +47,7 @@ class EventSummary:
     events: int
     bad_lines: int
     tampered: bool = False
+    error_message: str | None = None
 
 
 # --- arguments -----------------------------------------------------------------------
@@ -299,6 +300,27 @@ def _read_capped(path: Path) -> tuple[bytes | None, bool]:
     return b"".join(chunks), False
 
 
+MAX_ERROR_CHARS = 500
+
+
+def _error_text(raw: object) -> str | None:
+    """A readable message from an error event's `message`. Codex often nests a JSON string
+    like {"error": {"message": ..., "code": ...}}; use the inner message plus its code."""
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    text = raw.strip()
+    try:
+        inner = json.loads(text)
+    except json.JSONDecodeError:
+        inner = None
+    err = inner.get("error") if isinstance(inner, dict) else None
+    if isinstance(err, dict) and isinstance(err.get("message"), str) and err["message"].strip():
+        text = err["message"].strip()
+        if isinstance(err.get("code"), str) and err["code"]:
+            text += f" (code {err['code']})"
+    return text[:MAX_ERROR_CHARS]
+
+
 def parse_events(path: Path) -> EventSummary:
     """Summarise a `codex exec --json` events file. Tolerant: unknown shapes are skipped.
 
@@ -318,6 +340,7 @@ def parse_events(path: Path) -> EventSummary:
     session_id: str | None = None
     seen_thread = False
     usage: dict | None = None
+    failed_msg = top_msg = item_msg = None
     events = bad = 0
     for line in text.splitlines():
         if not line.strip():
@@ -340,6 +363,15 @@ def parse_events(path: Path) -> EventSummary:
                     break
         elif kind == "turn.completed":
             usage = ev["usage"] if isinstance(ev.get("usage"), dict) else None
+        elif kind == "turn.failed":
+            err = ev.get("error")
+            failed_msg = _error_text(err.get("message") if isinstance(err, dict) else None)
+        elif kind == "error":
+            top_msg = _error_text(ev.get("message"))
+        elif kind == "item.completed":
+            item = ev.get("item")
+            if isinstance(item, dict) and item.get("type") == "error":
+                item_msg = _error_text(item.get("message"))
     if over_cap:
         bad += 1
     return EventSummary(
@@ -350,4 +382,5 @@ def parse_events(path: Path) -> EventSummary:
         events=events,
         bad_lines=bad,
         tampered=tampered,
+        error_message=failed_msg or top_msg or item_msg,
     )

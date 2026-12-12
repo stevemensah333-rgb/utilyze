@@ -63,11 +63,11 @@ Locations (defaults in `config.py`, overridable by env vars `PILOT_STATE_DIR`, `
 Tests always point both at temporary directories.
 
 Codex settings (also in `config.py`):
-- `model` = `gpt-6.1-sol` — passed with `-m` on every `exec` and `resume`. Default taken from
-  `model` in `~/.codex/config.toml` on Stephen's host (read 2026-12-12); live runs ignore that file
-  (see 5.4), so this setting is the only source of the model.
+- `model` = `gpt-5.6-luna` — passed with `-m` on every `exec` and `resume`; live runs ignore the user
+  config (see 5.4). gpt-6.1-sol is not in this ChatGPT account's Codex catalog (probe 1,
+  model_not_found); gpt-5.6-luna is the only visible model (pinned 2026-12-12).
 - `reasoning_effort` = `medium` — passed as `-c model_reasoning_effort="medium"` on every `exec` and
-  `resume`. Default taken from `model_reasoning_effort` in the same file, for the same reason.
+  `resume`. Default `medium`, supported by gpt-5.6-luna.
 
 ```
 goals.yaml --> admit.py --(admitted)--> queue.py (SQLite, ceiling 2) --> runner.py

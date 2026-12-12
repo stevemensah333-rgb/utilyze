@@ -145,13 +145,17 @@ def _generate_inputs(settings: Settings, task: Task, wt: Path) -> None:
 
 
 def _exit_status(
-    settings: Settings, timed_out: bool, exit_code: int | None
+    settings: Settings,
+    timed_out: bool,
+    exit_code: int | None,
+    error_message: str | None = None,
 ) -> tuple[str, str | None]:
+    detail = f": {safe_reason(error_message)}" if error_message else ""
     if timed_out:
-        return "interrupted", f"timeout after {settings.timeout_s:g}s"
+        return "interrupted", f"timeout after {settings.timeout_s:g}s{detail}"
     if exit_code == 0:
         return "completed", None
-    return "failed", f"codex exited with code {exit_code}"
+    return "failed", f"codex exited with code {exit_code}{detail}"
 
 
 def collect_artifacts(root: Path, rel_paths: list[str]) -> tuple[list[dict], list[str]]:
@@ -270,7 +274,9 @@ def _execute(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
     install_copy(stderr_private, wt / inv.stderr_rel)
     summary = parse_events(events_private)
     set_session(conn, tid, summary.session_id)
-    status, reason = _exit_status(settings, outcome.timed_out, outcome.exit_code)
+    status, reason = _exit_status(
+        settings, outcome.timed_out, outcome.exit_code, summary.error_message
+    )
 
     gitops.git(["add", "-A"], wt)
     changed = gitops.changed_since(wt, inputs_commit)

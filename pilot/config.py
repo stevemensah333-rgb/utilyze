@@ -173,7 +173,8 @@ def load_settings(environ: Mapping[str, str] | None = None, cwd: Path | None = N
         worker_venv=worker_venv,
         worker_python=worker_python,
         codex_cmd=_codex_cmd(env),
-        model=_optional_str(env, "PILOT_MODEL", "gpt-6.1-sol"),
+        # gpt-6.1-sol is not in this account's Codex catalog (probe 1); luna is the only one
+        model=_optional_str(env, "PILOT_MODEL", "gpt-5.6-luna"),
         reasoning_effort=reasoning_effort,
         sandbox=sandbox,
         timeout_s=timeout_s,

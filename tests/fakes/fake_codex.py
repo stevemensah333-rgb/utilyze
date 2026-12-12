@@ -4,7 +4,8 @@ Mimics `codex exec --json` closely enough for the runner: JSONL events on stdout
 the final message written to the `-o` file, and the exit codes in the Task 7 brief.
 Behaviour is selected with FAKE_CODEX_MODE (default: success).
 Modes: success, wrong_answer, blocked, fail, hang, escape, symlink_escape, peek, scrub_events,
-hostile_test.
+hostile_test, model_error.
+model_error: emit the event shapes of a real model-rejection run (probe 1), no -o file, exit 1.
 scrub_events: success, then overwrite runs/<id>/events.jsonl with `{}` (or, if
 FAKE_CODEX_SCRUB_SYMLINK is set, replace it with a symlink to that path).
 hostile_test: success, but tests/test_fit.py also attacks the checkout and queue when the verifier
@@ -276,6 +277,29 @@ def main() -> None:
 
     em = Emitter(ns.json)
     em.emit({"type": "thread.started", "thread_id": str(uuid.uuid4())})
+    if mode == "model_error":
+        model = ns.model or "unknown"
+        text = f"The '{model}' model is not supported when using Codex with a ChatGPT account."
+        body = json.dumps(
+            {
+                "type": "error",
+                "status": 400,
+                "error": {
+                    "type": "invalid_request_error",
+                    "message": text,
+                    "code": "model_not_found",
+                    "subreason": "model_not_in_accessible_catalog",
+                },
+            }
+        )
+        note = f"Model metadata for `{model}` not found. Defaulting to fallback metadata."
+        em.emit(
+            {"type": "item.completed", "item": {"id": "item_0", "type": "error", "message": note}}
+        )
+        em.emit({"type": "turn.started"})
+        em.emit({"type": "error", "message": body})
+        em.emit({"type": "turn.failed", "error": {"message": body}})
+        sys.exit(1)
     em.emit({"type": "turn.started"})
 
     result: dict | None

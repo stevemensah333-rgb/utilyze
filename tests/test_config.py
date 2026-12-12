@@ -15,7 +15,7 @@ REPO = CODE_ROOT
 
 def test_defaults():
     s = load_settings({}, cwd=REPO)
-    assert s.model == "gpt-6.1-sol" and s.reasoning_effort == "medium"
+    assert s.model == "gpt-5.6-luna" and s.reasoning_effort == "medium"
     assert s.sandbox == "workspace-write" and s.timeout_s == 1200 and s.tolerance == 0.05
     assert s.verify_timeout_s == 300
     assert s.codex_cmd == ("codex",)

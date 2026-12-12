@@ -90,7 +90,7 @@ def test_success_run_writes_valid_receipt(settings, conn):
     assert wt == settings.worktree_root / TID
     assert r.receipt_path == wt / "runs" / TID / "receipt.json"
     rec = receipt_of(r)
-    assert rec["model"] == "gpt-6.1-sol" and rec["reasoning_effort"] == "medium"
+    assert rec["model"] == "gpt-5.6-luna" and rec["reasoning_effort"] == "medium"
     assert rec["session_id"] == get(conn, TID).session_id
     assert rec["usage"]["input_tokens"] == 1234 and rec["usage"]["output_tokens"] == 567
     assert rec["usage"]["raw"]["cached_input_tokens"] == 0
@@ -142,13 +142,28 @@ def test_fail_mode_marks_failed_with_receipt(settings, conn, monkeypatch):
     monkeypatch.setenv("FAKE_CODEX_MODE", "fail")
     add_task(conn)
     r = run_once(settings, conn)
-    assert r.status == "failed" and r.reason == "codex exited with code 1"
+    assert r.status == "failed" and r.reason == "codex exited with code 1: fake failure"
     row = get(conn, TID)
-    assert row.status == "failed" and row.reason == "codex exited with code 1"
+    assert row.status == "failed" and row.reason == "codex exited with code 1: fake failure"
     rec = receipt_of(r)
     assert rec["exit_status"] == "failed" and rec["exit_code"] == 1
     assert rec["result_path"] is None
     assert git(["status", "--porcelain"], r.worktree) == ""
+
+
+def test_model_error_marks_failed_with_reason(settings, conn, monkeypatch):
+    monkeypatch.setenv("FAKE_CODEX_MODE", "model_error")
+    add_task(conn)
+    r = run_once(settings, conn)
+    assert r.status == "failed"
+    row = get(conn, TID)
+    assert row.status == "failed" and row.session_id
+    assert row.reason.startswith("codex exited with code 1: ")
+    assert "not supported" in row.reason and "model_not_found" in row.reason
+    rec = receipt_of(r)
+    assert rec["exit_status"] == "failed" and rec["exit_code"] == 1
+    assert rec["session_id"] == row.session_id
+    assert rec["result_path"] is None
 
 
 def test_hang_mode_marks_interrupted(temp_repo, monkeypatch):

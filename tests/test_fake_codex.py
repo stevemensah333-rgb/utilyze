@@ -376,3 +376,15 @@ def test_hostile_test_mode_requires_targets(wt):
     r = run_fake(wt, "hostile_test")
     assert r.returncode == 4
     assert r.stderr
+
+
+def test_model_error_mode_matches_real_fixture_shapes(wt):
+    r = run_fake(wt, "model_error", args=["exec", "--json", "-m", "gpt-x", "-o", "o.json", "go"])
+    assert r.returncode == 1
+    ev = events(r)
+    fixture = Path(__file__).parent / "fixtures" / "real_events" / "probe1_model_not_found.jsonl"
+    real = [json.loads(line) for line in fixture.read_text().splitlines()]
+    assert [e["type"] for e in ev] == [e["type"] for e in real]
+    assert ev[1]["item"]["type"] == "error" and "gpt-x" in ev[1]["item"]["message"]
+    assert "gpt-x" in ev[-1]["error"]["message"] and "model_not_found" in ev[-1]["error"]["message"]
+    assert not (wt / "o.json").exists()
