@@ -56,6 +56,11 @@ Locations (defaults in `config.py`, overridable by env vars `PILOT_STATE_DIR`, `
 - `worktree_root` = `~/.utilyze-pilot0-worktrees/` — one worktree per task.
 Tests always point both at temporary directories.
 
+Codex settings (also in `config.py`):
+- `model` = `gpt-6.1-sol` — passed with `-m` on every `exec` and `resume`. Default taken from
+  `model` in `~/.codex/config.toml` on Stephen's host (read 2026-12-12); live runs ignore that file
+  (see 5.4), so this setting is the only source of the model.
+
 ```
 goals.yaml --> admit.py --(admitted)--> queue.py (SQLite, ceiling 2) --> runner.py
      ^             |                                                     |  per task:
@@ -111,7 +116,10 @@ Table `tasks`:
   task to `running` with a free slot; commit.
 - On startup the runner marks `running` rows whose pid no longer exists as `interrupted` (M2).
 - Recovery policy (M2): an interrupted task gets one retry. Prefer `codex exec resume <SESSION_ID>`
-  when a session id was recorded; otherwise start fresh. Max 2 attempts, then `failed`.
+  when a session id was recorded, run with the task's worktree as cwd and the id passed explicitly;
+  never `--last`, because with two workers "most recent" is ambiguous. Because `exec resume` accepts
+  no `--sandbox` flag, resume is used only after a live run confirms that a resumed session keeps
+  `workspace-write`; until then the retry starts fresh. Max 2 attempts, then `failed`.
 
 ### 5.4 Runner (`runner.py` + `codex_client.py`)
 
@@ -124,8 +132,12 @@ Per claimed task:
 3. Render the prompt from `tasks/<type>/task.md`, filling `{task_id}`, `{python}` (absolute path of
    the pre-built interpreter, see 5.6) and the input path.
 4. Invoke Codex with the worktree as working directory:
-   `codex exec --json --sandbox workspace-write --output-schema <schema path> -o runs/<task_id>/result.json "<prompt>"`
+   `codex exec --json --ignore-user-config -m <model> --sandbox workspace-write --output-schema <schema path> -o runs/<task_id>/result.json "<prompt>"`
    stdout goes to `runs/<task_id>/events.jsonl`, stderr to `runs/<task_id>/stderr.log`.
+   stdin is `subprocess.DEVNULL`; the cwd is the worktree.
+   Live runs (and resumes) pass `--ignore-user-config` but not `--ignore-rules`. Any setting a run
+   needs is passed explicitly with a flag or `-c`; the full argument list is recorded in the
+   receipt's `codex_command`.
    A wall-clock timeout (config, default 20 min) kills the process and marks the task `interrupted`.
 5. Collect: exit code, session id and token usage from the events (parse defensively; see 5.7),
    the list of changed files from `git status --porcelain`, SHA-256 of every file under
@@ -137,7 +149,8 @@ The runner never decides whether a result is correct.
 
 ### 5.5 Receipt (`schemas/receipt.schema.json`)
 
-Required fields: `task_id`, `goal_id`, `task_type`, `attempt`, `host`, `codex_version`,
+Required fields: `task_id`, `goal_id`, `task_type`, `attempt`, `host`, `codex_version`
+(output of `codex --version`), `model` (the value passed with `-m`; nullable only while no model is pinned),
 `codex_command` (argument list, prompt replaced by its SHA-256), `session_id` (nullable),
 `started_at`, `finished_at`, `duration_s`, `exit_code`, `exit_status` (`completed | failed | interrupted`),
 `usage` (object, fields nullable: `input_tokens`, `output_tokens`, `raw`), `changed_files`
@@ -150,9 +163,9 @@ virtualenv with numpy, scipy and pytest is created outside the repo (`<state_dir
 Its interpreter path is passed in the prompt as `{python}`. Whether the sandbox allows executing an
 interpreter outside the worktree must be confirmed in the first live run.
 
-### 5.7 Codex CLI facts (verified against OpenAI docs, 2026-12-11)
+### 5.7 Codex CLI facts (verified against OpenAI docs, 2026-12-11, and `codex … --help` for codex-cli 0.146.1, 2026-12-12; see `docs/reference/codex-help.txt`)
 
-- `codex exec "<prompt>"` runs headless. Default sandbox is read-only.
+- `codex exec "<prompt>"` runs headless.
 - `--sandbox workspace-write` allows edits in the workspace. `--full-auto` is no longer supported.
 - `--json` prints JSON Lines; event types include `thread.started`, `turn.started`,
   `turn.completed`, `turn.failed`, `item.*`, `error`.
@@ -162,12 +175,27 @@ interpreter outside the worktree must be confirmed in the first live run.
 - Must run inside a Git repository unless `--skip-git-repo-check` (we always run in a worktree).
 - `--ephemeral` disables persisted session rollout files (do NOT use it: it would break resume).
 - Auth: reuses saved CLI login by default; `CODEX_API_KEY` is the API-key alternative (not used).
+- `codex --version` prints `codex-cli <semver>` (e.g. `codex-cli 0.146.1`).
+- `-C/--cd <DIR>` exists for `exec` but not for `exec resume`. The runner sets the subprocess cwd to
+  the worktree for both and does not pass `-C`.
+- `codex exec resume` accepts `--json`, `--output-schema`, `-o`, `-m`, `-c`, `--skip-git-repo-check`
+  and `--ephemeral`, but not `-s/--sandbox`, `-C/--cd` or `--add-dir`. Without `--all` it only sees
+  sessions recorded for the current directory.
+- If no prompt argument is given (or `-` is used), `exec` reads the prompt from stdin. If stdin is
+  piped and a prompt argument is also given, stdin is appended as a `<stdin>` block. The runner
+  always passes `stdin=subprocess.DEVNULL`.
+- `codex login status` is the read-only auth check (prints e.g. `Logged in using ChatGPT`). The help
+  does not mention `CODEX_API_KEY`; its login help names `OPENAI_API_KEY` (`--with-api-key`) and
+  `CODEX_ACCESS_TOKEN`. Neither is used.
 
-Not yet verified, must be confirmed from a real run and `codex exec --help` before relying on them:
-the exact field holding the session id in `thread.started`, whether and where `turn.completed`
-reports token usage, whether `-C/--cd` exists for `exec` (we set the subprocess cwd instead),
-and the `--version` output format. The parser stores the raw events and treats these fields as
-optional.
+Not yet verified, must be confirmed from a real run before relying on them: the exact field holding
+the session id in `thread.started`; whether and where `turn.completed` reports token usage; the full
+set of event types (the help says only "Print events to stdout as JSONL"); that the default sandbox
+is read-only (the help lists the modes but not the default); which sandbox a resumed session runs
+under, since `exec resume` takes no `--sandbox`; whether `codex exec resume -c sandbox_mode=...` (or
+another `-c` key) sets the sandbox for a resumed session (test in a live run before relying on it);
+and whether a sandboxed worker can execute an interpreter outside the worktree (5.6). The parser
+stores the raw events and treats these fields as optional.
 
 ### 5.8 Verifier (`verify.py`, separate process)
 
