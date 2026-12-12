@@ -839,10 +839,17 @@ def _write_verdict(run: _Run, verdict: dict) -> None:
 
 
 def verify_task(
-    settings: Settings, conn: sqlite3.Connection, task_id: str, checkout: Path | None = None
+    settings: Settings,
+    conn: sqlite3.Connection,
+    task_id: str,
+    checkout: Path | None = None,
+    *,
+    record: bool = True,
 ) -> dict:
     """Run every check on a checkout of run/<task_id>, write runs/<id>/verdict.json in it,
-    record the verdict in the queue and return it. Raises VerifyError if not verifiable."""
+    record the verdict in the queue and return it. With record=False, only the checkout
+    verdict is written (fresh-clone comparison must preserve the original task state).
+    Raises VerifyError if not verifiable."""
     try:
         task = get(conn, task_id)
     except QueueError as exc:
@@ -895,8 +902,9 @@ def verify_task(
         verdict["verdict"] = "REJECTED"
         verdict["reasons"].append("verdict: cannot write verdict.json")
         reasons = verdict["reasons"]
-    try:
-        record_verdict(conn, task_id, accepted, "; ".join(reasons) or None)
-    except QueueError as exc:
-        raise VerifyError(f"verdict written but not recorded: {exc}") from exc
+    if record:
+        try:
+            record_verdict(conn, task_id, accepted, "; ".join(reasons) or None)
+        except QueueError as exc:
+            raise VerifyError(f"verdict written but not recorded: {exc}") from exc
     return verdict

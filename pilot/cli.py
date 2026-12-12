@@ -14,6 +14,7 @@ from pilot.admit import TaskRequest, admit
 from pilot.clock import utc_now
 from pilot.codex_client import SESSION_ID_RE, build_resume_args
 from pilot.config import CEILING, ConfigError, Settings, load_settings, task_dir
+from pilot.fresh_verify import verify_fresh
 from pilot.goals import GoalsError, load_goals
 from pilot.queue import QueueError, Task, connect, list_attempts, list_tasks, next_task_id, submit
 from pilot.runner import RESUME_PROMPT, RunnerError, build_invocation, run_once
@@ -152,7 +153,15 @@ def cmd_verify(args: argparse.Namespace, settings: Settings) -> int:
     checkout = Path(args.checkout) if args.checkout else None
     conn = connect(settings.db_path)
     try:
-        verdict = verify_task(settings, conn, args.task_id, checkout)
+        if args.fresh_clone:
+            result = verify_fresh(settings, conn, args.task_id)
+            verdict = result["fresh"]
+            print(f"{args.task_id} fresh-clone {'MATCH' if result['matches'] else 'MISMATCH'}")
+            if not result["matches"]:
+                print("  fresh verdict differs from the saved original")
+                return 1
+        else:
+            verdict = verify_task(settings, conn, args.task_id, checkout)
     finally:
         conn.close()
     print(f"{args.task_id} {verdict['verdict']}")
@@ -243,7 +252,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("verify", help="verify a completed run")
     p.add_argument("task_id")
-    p.add_argument("--checkout")
+    checkout = p.add_mutually_exclusive_group()
+    checkout.add_argument("--checkout")
+    checkout.add_argument("--fresh-clone", action="store_true")
     p.set_defaults(func=cmd_verify)
 
     p = sub.add_parser("dry-run", help="print the codex invocation without running it")
