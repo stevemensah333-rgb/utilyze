@@ -12,12 +12,14 @@ from pathlib import Path
 
 from pilot.admit import TaskRequest, admit
 from pilot.clock import utc_now
+from pilot.codex_client import SESSION_ID_RE, build_resume_args
 from pilot.config import CEILING, ConfigError, Settings, load_settings, task_dir
 from pilot.goals import GoalsError, load_goals
-from pilot.queue import QueueError, Task, connect, list_tasks, next_task_id, submit
-from pilot.runner import RunnerError, build_invocation, run_once
+from pilot.queue import QueueError, Task, connect, list_attempts, list_tasks, next_task_id, submit
+from pilot.runner import RESUME_PROMPT, RunnerError, build_invocation, run_once
 from pilot.verify import VerifyError, verify_task
 from pilot.worker_env import setup_worker_env
+from pilot.workers import recover_and_report, run_workers, worker_loop
 
 EXPECTED_ERRORS = (GoalsError, QueueError, ConfigError, VerifyError, RunnerError)
 
@@ -86,8 +88,13 @@ def cmd_submit(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
+    if args.workers is not None:
+        return run_workers(settings, args.workers)
+    if args.worker:
+        return worker_loop(settings)
     conn = connect(settings.db_path)
     try:
+        recover_and_report(settings, conn)
         result = run_once(settings, conn)
     finally:
         conn.close()
@@ -105,11 +112,31 @@ def _slot(value: int | None) -> str:
 def cmd_status(args: argparse.Namespace, settings: Settings) -> int:
     conn = connect(settings.db_path)
     try:
-        tasks = list_tasks(conn)
+        tasks = list_attempts(conn) if args.runs else list_tasks(conn)
     finally:
         conn.close()
     if args.json:
         print(json.dumps([dataclasses.asdict(t) for t in tasks], indent=2))
+        return 0
+    if args.runs:
+        columns = (
+            "task_id",
+            "attempt",
+            "mode",
+            "slot",
+            "worker_pid",
+            "codex_pid",
+            "claimed_at",
+            "finished_at",
+            "outcome",
+        )
+        print("  ".join(columns))
+        for row in tasks:
+            print(
+                "  ".join(
+                    "-" if (value := getattr(row, c)) is None else str(value) for c in columns
+                )
+            )
         return 0
     print("task_id  status  attempts  slot  reason")
     for t in tasks:
@@ -149,6 +176,16 @@ def cmd_dry_run(args: argparse.Namespace, settings: Settings) -> int:
     )
     template = (task_dir("logistic_fit") / "task.md").read_text(encoding="utf-8")
     inv = build_invocation(settings, task, template)
+    extra = {}
+    if args.resume is not None:
+        inv.args = build_resume_args(
+            settings,
+            session_id=args.resume,
+            schema_path=inv.schema_rel,
+            output_path=inv.output_rel,
+            prompt=RESUME_PROMPT,
+        )
+        extra["mode"] = "resume"
     print(
         json.dumps(
             {
@@ -157,6 +194,7 @@ def cmd_dry_run(args: argparse.Namespace, settings: Settings) -> int:
                 "stdin": "DEVNULL",
                 "timeout_s": settings.timeout_s,
                 "env_removed": ["PILOT_*"],
+                **extra,
             },
             indent=2,
         )
@@ -166,6 +204,12 @@ def cmd_dry_run(args: argparse.Namespace, settings: Settings) -> int:
 
 def cmd_setup_worker_env(args: argparse.Namespace, settings: Settings) -> int:
     return setup_worker_env(settings)
+
+
+def _session_id(text: str) -> str:
+    if not SESSION_ID_RE.fullmatch(text):
+        raise argparse.ArgumentTypeError("session id must be a UUID")
+    return text
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -182,11 +226,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_submit)
 
     p = sub.add_parser("run", help="run the next admitted task")
-    p.add_argument("--once", action="store_true", required=True)
+    modes = p.add_mutually_exclusive_group(required=True)
+    modes.add_argument("--once", action="store_true")
+    modes.add_argument("--workers", type=int)
+    modes.add_argument("--worker", action="store_true", help="internal: one worker loop")
     p.set_defaults(func=cmd_run)
 
     p = sub.add_parser("status", help="list tasks")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--runs", action="store_true", help="list every attempt")
     p.set_defaults(func=cmd_status)
 
     p = sub.add_parser("verify", help="verify a completed run")
@@ -196,6 +244,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("dry-run", help="print the codex invocation without running it")
     p.add_argument("--seed", type=_seed, default=0)
+    p.add_argument("--resume", type=_session_id)
     p.set_defaults(func=cmd_dry_run)
 
     p = sub.add_parser("setup-worker-env", help="create the worker virtualenv")
@@ -206,7 +255,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     try:
-        args = build_parser().parse_args(argv)
+        parser = build_parser()
+        args = parser.parse_args(argv)
+        if args.command == "run" and args.workers is not None and not 1 <= args.workers <= CEILING:
+            parser.error("--workers must be between 1 and 2")
     except SystemExit as exc:  # --help exits 0, usage errors exit 2
         return exc.code if isinstance(exc.code, int) else 2
     func: Callable[[argparse.Namespace, Settings], int] = args.func

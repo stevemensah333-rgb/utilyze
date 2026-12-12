@@ -1,0 +1,142 @@
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from pilot import queue, workers
+from pilot.admit import Decision, TaskRequest
+from pilot.clock import utc_now
+from pilot.config import load_settings
+
+
+def add(conn, n):
+    queue.submit(
+        conn,
+        f"logistic_fit-{n:04d}",
+        TaskRequest("G1", "logistic_fit", {"seed": n}, 0),
+        Decision(True, ()),
+        utc_now(),
+    )
+
+
+def test_workers_bounds(temp_repo):
+    for n in (0, 3):
+        with pytest.raises(ValueError, match="--workers must be between 1 and 2"):
+            workers.run_workers(load_settings(), n)
+
+
+def test_run_workers_spawns_n_children(temp_repo, monkeypatch):
+    calls = []
+
+    def recovered(settings, conn):
+        calls.append("recovery")
+        return []
+
+    class Child:
+        def wait(self):
+            calls.append("wait")
+            return 0
+
+    def spawn(argv):
+        calls.append(argv)
+        return Child()
+
+    monkeypatch.setattr(workers, "recover", recovered)
+    assert workers.run_workers(load_settings(), 2, spawn=spawn) == 0
+    argv = [sys.executable, "-m", "pilot.cli", "run", "--worker"]
+    assert calls == ["recovery", argv, argv, "wait", "wait"]
+
+
+def test_parent_waits_for_all_children_after_failure(temp_repo):
+    waited = []
+
+    class Child:
+        def __init__(self, n):
+            self.n = n
+
+        def wait(self):
+            waited.append(self.n)
+            return self.n
+
+    children = iter([Child(1), Child(0)])
+    assert workers.run_workers(load_settings(), 2, spawn=lambda argv: next(children)) == 1
+    assert waited == [1, 0]
+
+
+def test_worker_loop_drains_queue(temp_repo, capsys):
+    settings = load_settings()
+    c = queue.connect(settings.db_path)
+    for n in (1, 2, 3):
+        add(c, n)
+    assert workers.worker_loop(settings) == 0
+    assert {t.status for t in queue.list_tasks(c)} == {"completed"}
+    assert "no claimable tasks; exiting" in capsys.readouterr().out
+    c.close()
+
+
+def test_worker_loop_reports_ceiling(temp_repo, capsys):
+    settings = load_settings()
+    c = queue.connect(settings.db_path)
+    for n in (1, 2, 3):
+        add(c, n)
+    for _ in range(2):
+        queue.claim(c, pid=os.getpid(), ceiling=2, now=utc_now())
+    assert workers.worker_loop(settings) == 0
+    assert f"[worker {os.getpid()}] ceiling reached: 2 running; exiting" in capsys.readouterr().out
+    assert queue.get(c, "logistic_fit-0003").status == "admitted"
+    c.close()
+
+
+def test_worker_loop_failure_exit_1(temp_repo, monkeypatch):
+    settings = load_settings()
+    c = queue.connect(settings.db_path)
+    add(c, 1)
+    c.close()
+    monkeypatch.setenv("FAKE_CODEX_MODE", "fail")
+    assert workers.worker_loop(settings) == 1
+
+
+def test_two_parents_never_exceed_ceiling(temp_repo, tmp_path):
+    settings = load_settings()
+    c = queue.connect(settings.db_path)
+    for n in range(1, 5):
+        add(c, n)
+    timeline = tmp_path / "timeline.jsonl"
+    env = dict(os.environ, FAKE_CODEX_SLEEP_S="1", FAKE_CODEX_TIMELINE=str(timeline))
+    fake = json.loads(env["PILOT_CODEX_CMD"])
+    assert fake[0] == sys.executable and Path(fake[1]).name == "fake_codex.py"
+    parents = [
+        subprocess.Popen(
+            [sys.executable, "-m", "pilot.cli", "run", "--workers", "2"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=env,
+        )
+        for _ in range(2)
+    ]
+    try:
+        for p in parents:
+            stdout, stderr = p.communicate(timeout=30)
+            assert p.returncode == 0, stdout + stderr
+            assert "exiting" in stdout
+    finally:
+        for p in parents:
+            if p.poll() is None:
+                p.kill()
+                p.communicate(timeout=5)
+    rows = [json.loads(line) for line in timeline.read_text().splitlines()]
+    assert len(rows) == 8
+    edges = [(r["start"], 1) if r["end"] is None else (r["end"], -1) for r in rows]
+    active = peak = 0
+    for _, change in sorted(edges):
+        active += change
+        peak = max(peak, active)
+    assert active == 0 and peak <= 2
+    assert len(queue.list_tasks(c)) == 4
+    assert all(t.status == "completed" for t in queue.list_tasks(c))
+    c.close()

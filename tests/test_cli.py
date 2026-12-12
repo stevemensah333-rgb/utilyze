@@ -160,3 +160,68 @@ def test_submit_task_id_must_be_safe(temp_repo, capsys):
     with connect(load_settings().db_path) as c:
         assert list_tasks(c) == []
     assert main(submit_args("--seed", "1", "--task-id", "Ok_id-9")) == 0
+
+
+def test_workers_bounds(temp_repo, capsys):
+    for n in ("0", "3"):
+        assert main(["run", "--workers", n]) == 2
+        assert "pilot: error: --workers must be between 1 and 2" in capsys.readouterr().err
+
+
+def test_run_modes_mutually_exclusive(temp_repo, capsys):
+    for args in (["run"], ["run", "--once", "--worker"], ["run", "--workers", "2", "--once"]):
+        assert main(args) == 2
+        assert "pilot: error:" in capsys.readouterr().err
+
+
+def test_dry_run_resume_prints_resume_argv(monkeypatch, capsys):
+    from pilot.runner import RESUME_PROMPT
+
+    monkeypatch.delenv("PILOT_CODEX_CMD")
+    sid = "00000000-0000-0000-0000-000000000001"
+    assert main(["dry-run", "--resume", sid]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["mode"] == "resume"
+    assert data["argv"][:3] == ["codex", "exec", "resume"]
+    assert data["argv"][-2:] == [sid, RESUME_PROMPT]
+    assert "--sandbox" not in data["argv"]
+    settings = load_settings()
+    assert not settings.state_dir.exists() and not settings.worktree_root.exists()
+
+
+def test_dry_run_resume_rejects_bad_session(temp_repo, capsys):
+    assert main(["dry-run", "--resume", "abc"]) == 2
+    assert "session" in capsys.readouterr().err
+
+
+def test_status_runs_lists_attempts(temp_repo, capsys):
+    assert main(submit_args("--seed", "1")) == 0
+    assert main(["run", "--once"]) == 0
+    capsys.readouterr()
+    assert main(["status", "--runs"]) == 0
+    text = capsys.readouterr().out
+    assert "worker_pid" in text and "codex_pid" in text and "outcome" in text
+    assert "logistic_fit-0001" in text and "fresh" in text and "completed" in text
+    assert main(["status", "--runs", "--json"]) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert rows[0]["attempt"] == 1 and rows[0]["outcome"] == "completed"
+
+
+def test_run_once_recovers_dead_row(temp_repo, capsys):
+    import subprocess
+    import sys
+
+    from pilot.clock import utc_now
+    from pilot.queue import claim, get
+
+    assert main(submit_args("--seed", "1")) == 0
+    settings = load_settings()
+    c = connect(settings.db_path)
+    child = subprocess.Popen([sys.executable, "-c", "pass"], stdin=subprocess.DEVNULL)
+    child.wait(timeout=5)
+    claim(c, pid=child.pid, ceiling=2, now=utc_now())
+    capsys.readouterr()
+    assert main(["run", "--once"]) == 0
+    assert "recovered logistic_fit-0001 interrupted" in capsys.readouterr().out
+    assert get(c, "logistic_fit-0001").attempts == 2
+    c.close()
