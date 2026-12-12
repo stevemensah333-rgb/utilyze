@@ -242,7 +242,7 @@ Threat notes (what stops a worker from reporting the answer without doing the wo
 
 - `data_gen.py --seed N --out DIR --truth PATH --secret-file PATH`: derives K in [50, 500],
   r in [0.8, 2.0], t0 in [3, 6] from `HMAC-SHA256(secret, f"{task_type}:{seed}")`, generates 60 points
-  of N(t) = K / (1 + exp(-r (t - t0))) on t in [0, 12] with Gaussian noise (sd = 2% of K), writes
+  of N(t) = K / (1 + exp(-r (t - t0))) on t in [0, 12] with Gaussian noise (sd = 1% of K), writes
   `data.csv` (t, N) to DIR and the truth JSON to PATH. The ranges keep the curve identifiable: it
   reaches ~98% of K by t0 + 4/r <= 11 < 12.
 - The secret is 32 random bytes in `<state_dir>/secret.key`, created on first use (file mode 0600
@@ -251,6 +251,11 @@ Threat notes (what stops a worker from reporting the answer without doing the wo
   generator is seeded from the same HMAC (not from the seed alone): with seed-only noise, a worker that
   guessed the seed could subtract the exact noise and recover the parameters from a noiseless curve.
   The same seed with a different secret gives different parameters.
+- Noise level: 1% of K, 60 points, one 5% tolerance for K, r and t0. At 2% noise an honest fit missed
+  5% on r in 90/2000 seeds; at 1% noise, 0/2000. Pilot 0 tests the pipeline, not estimation under
+  heavy noise.
+- Expected false-rejection rate (an honest least-squares fit rejected by `check.py`): 0/2000 seeds
+  measured on 2026-12-12 (scipy `curve_fit`, p0 = (max N, 1.0, 4.5)). The Q1 report cites this figure.
 - Calibration: before the first live run, an honest least-squares fit must pass `check.py` at 5% for
   seeds 1-200. If any seed fails, the failing seeds and their parameters are reported; the tolerance
   is not changed to make them pass.
