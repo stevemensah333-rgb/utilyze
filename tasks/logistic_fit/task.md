@@ -1,0 +1,21 @@
+# Fit a logistic growth curve
+
+Follow the rules in AGENTS.md at the repository root. Your task id is `{task_id}`.
+
+The data is a CSV file with columns `t` and `N`, at `{input_path}`. It follows
+N(t) = K / (1 + exp(-r * (t - t0))) plus Gaussian noise. Estimate K, r and t0
+by least squares, with a standard error for each.
+
+1. Write a fitting script in `runs/{task_id}/work/`. It reads the CSV and prints the estimates.
+2. Write a pytest test in `runs/{task_id}/tests/` that reruns the fit on the same CSV
+   and checks that the estimates are finite and that the fitted curve describes the data.
+3. Run the script with `{python}`.
+4. Run the test with `{python} -m pytest runs/{task_id}/tests -q -p no:cacheprovider`.
+
+Write only inside `runs/{task_id}/`. Report only numbers your script produced.
+
+Your final message must be only the JSON object required by the output schema:
+`task_id`, `status` (`completed` or `blocked`), `estimates` (`K`, `r`, `t0`, each with
+`value` and `stderr`), `script_path`, `test_path` (paths relative to the repository root)
+and `notes`. If you cannot finish, use status `blocked`, set unknown values to null and
+explain in `notes`.

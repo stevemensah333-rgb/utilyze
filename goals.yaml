@@ -1,0 +1,6 @@
+goals:
+  - id: G1
+    title: Qualify one unattended Codex worker
+    status: active            # active | paused | closed
+    allowed_task_types: [logistic_fit]
+    max_concurrent: 2         # cannot exceed the global ceiling
