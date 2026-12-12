@@ -20,7 +20,7 @@ from pilot.goals import GoalsError, load_goals
 from pilot.q4_runtime import prepare_runtime
 from pilot.queue import QueueError, Task, connect, list_attempts, list_tasks, next_task_id, submit
 from pilot.reporting import write_report
-from pilot.runner import RESUME_PROMPT, RunnerError, build_invocation, run_once
+from pilot.runner import RunnerError, build_invocation, resume_prompt, run_once
 from pilot.verify import VerifyError, verify_task
 from pilot.worker_env import setup_worker_env
 from pilot.workers import recover_and_report, run_workers, worker_loop
@@ -160,6 +160,8 @@ def cmd_verify(args: argparse.Namespace, settings: Settings) -> int:
             result = verify_fresh(settings, conn, args.task_id, attempt=args.attempt)
             verdict = result["fresh"]
             print(f"{args.task_id} fresh-clone {'MATCH' if result['matches'] else 'MISMATCH'}")
+            print(f"  prepared verifier_version: {verdict['verifier_version']}")
+            print("  Snapshot comparison; re-verify original after verifier/checker updates.")
             if not result["matches"]:
                 print("  fresh verdict or committed receipt differs from the saved original")
                 return 1
@@ -203,7 +205,7 @@ def cmd_dry_run(args: argparse.Namespace, settings: Settings) -> int:
             session_id=args.resume,
             schema_path=str(inv.cwd.parents[1] / inv.schema_rel),
             output_path=str(inv.cwd.parents[1] / inv.output_rel),
-            prompt=RESUME_PROMPT,
+            prompt=resume_prompt(inv.cwd, task.task_id),
         )
         extra["mode"] = "resume"
     print(

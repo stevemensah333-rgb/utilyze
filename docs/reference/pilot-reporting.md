@@ -82,6 +82,15 @@ phase reads saved original metadata but executes no worker. A fresh phase never 
 A dirty original cannot replace an archived baseline. `--fresh-clone --attempt N` selects history;
 `--attempt` without `--fresh-clone` is rejected. Explicit `--checkout` does not archive another path.
 
+Verifier versions include a SHA-256 source identity for `pilot/verify.py` and the task's `check.py`.
+Original baselines are immutable within each version; earlier versions remain archived. After a
+source update, re-run ordinary verification on every completed original before starting Q4.
+Fresh commands intentionally use the prepared state snapshot without reading the operator's
+source checkout. They print its version and a snapshot warning: a MATCH alone does not establish
+that the preparation is up to date. Reporting excludes audit versions different from the current
+verifier source, so historical snapshot replays cannot qualify a new code version. A missing
+baseline for the prepared version fails before cloning; different versions are never compared.
+
 The native-isolated verifier runs from a fingerprinted trusted snapshot inside each clone. It uses
 explicit task/attempt identity and supplied truth; it does not query the original queue or load
 schemas/checkers from the worker branch. Original checkout/run/state contents are denied by the

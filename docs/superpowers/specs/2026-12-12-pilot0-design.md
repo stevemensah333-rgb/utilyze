@@ -148,8 +148,10 @@ Per claimed task:
 4. Invoke Codex with `runs/<task_id>/` inside the worktree as working directory (Q2 attempt-1 scope fix):
    `codex exec --json --ignore-user-config -m <model> --sandbox workspace-write --output-schema <schema path> -o <absolute run directory>/result.json "<prompt>"`
    stdout goes to `runs/<task_id>/events.jsonl`, stderr to `runs/<task_id>/stderr.log`.
-   stdin is `subprocess.DEVNULL`; the cwd is the task directory. Schema/output arguments and
-   instruction paths are absolute. Receipt/result paths remain relative to the repository root.
+   stdin is `subprocess.DEVNULL`; the cwd is the task directory. The absolute run directory
+   appears once in the prompt. Task instruction paths (`work/`,
+   `tests/`, `input/data.csv`, `result.json`) are relative to cwd. Schema/output arguments are
+   absolute; receipt/result metadata paths remain relative to the repository root.
    Relative `work/` and `tests/` writes therefore land inside the permitted task directory, and
    the default workspace-write sandbox root is narrowed to that directory. The verifier still
    rejects every changed path outside `runs/<task_id>/`; no files are silently removed or moved.

@@ -22,7 +22,7 @@ from pilot.isolation import sandbox_command
 from pilot.naming import attempt_names
 from pilot.q4_runtime import runtime_digest
 from pilot.queue import get, transaction
-from pilot.verify import VerifyError, _read_capped
+from pilot.verify import VerifyError, _read_capped, verifier_version
 
 AUDIT_SCHEMA = """
 CREATE TABLE IF NOT EXISTS fresh_verifications (
@@ -69,10 +69,31 @@ BASELINE_SCHEMA = """
 CREATE TABLE IF NOT EXISTS original_verdicts (
  task_id TEXT, attempt INTEGER, task_type TEXT NOT NULL, branch TEXT NOT NULL,
  run_commit TEXT NOT NULL, receipt_json TEXT NOT NULL, verdict_json TEXT NOT NULL,
- evidence_sha256 TEXT NOT NULL, captured_at TEXT NOT NULL,
- PRIMARY KEY(task_id,attempt)
+ evidence_sha256 TEXT NOT NULL, captured_at TEXT NOT NULL, verifier_version TEXT NOT NULL,
+ PRIMARY KEY(task_id,attempt,verifier_version)
 )
 """
+
+
+def _ensure_baselines(conn: sqlite3.Connection) -> None:
+    """Retain old originals while introducing a separate immutable version epoch."""
+    with transaction(conn):
+        columns = {r[1] for r in conn.execute("PRAGMA table_info(original_verdicts)")}
+        if columns and "verifier_version" not in columns:
+            rows = conn.execute(
+                "SELECT task_id,attempt,task_type,branch,run_commit,receipt_json,"
+                "verdict_json,evidence_sha256,captured_at FROM original_verdicts"
+            ).fetchall()
+            conn.execute("ALTER TABLE original_verdicts RENAME TO original_verdicts_legacy")
+            conn.execute(BASELINE_SCHEMA)
+            for row in rows:
+                version = json.loads(row[6])["verifier_version"]
+                conn.execute(
+                    "INSERT INTO original_verdicts VALUES (?,?,?,?,?,?,?,?,?,?)", (*row, version)
+                )
+            conn.execute("DROP TABLE original_verdicts_legacy")
+        else:
+            conn.execute(BASELINE_SCHEMA)
 
 
 def capture_original(
@@ -106,15 +127,17 @@ def capture_original(
         raise VerifyError("original receipt identity does not match selected attempt")
     commit = _git(["rev-parse", "--verify", f"refs/heads/{branch}^{{commit}}"], settings.repo_root)
     digest = evidence_fingerprint(receipt, verdict)
-    conn.execute(BASELINE_SCHEMA)
+    _ensure_baselines(conn)
+    version = verdict["verifier_version"]
     prior = conn.execute(
-        "SELECT evidence_sha256,run_commit FROM original_verdicts WHERE task_id=? AND attempt=?",
-        (task_id, number),
+        "SELECT evidence_sha256,run_commit FROM original_verdicts "
+        "WHERE task_id=? AND attempt=? AND verifier_version=?",
+        (task_id, number, version),
     ).fetchone()
     if prior and prior != (digest, commit):
         raise VerifyError("original baseline is immutable; refusing replacement")
     conn.execute(
-        "INSERT OR IGNORE INTO original_verdicts VALUES (?,?,?,?,?,?,?,?,?)",
+        "INSERT OR IGNORE INTO original_verdicts VALUES (?,?,?,?,?,?,?,?,?,?)",
         (
             task_id,
             number,
@@ -125,6 +148,7 @@ def capture_original(
             json.dumps(verdict),
             digest,
             utc_now(),
+            version,
         ),
     )
     return {
@@ -142,26 +166,30 @@ def verify_fresh(
     """Use captured state + clone only. Original run directories are never opened here."""
     task = get(conn, task_id)
     number = attempt or task.attempts
+    _ensure_baselines(conn)
     try:
-        row = conn.execute(
-            "SELECT task_type,branch,run_commit,receipt_json,verdict_json,"
-            "evidence_sha256 FROM original_verdicts WHERE task_id=? AND attempt=?",
-            (task_id, number),
-        ).fetchone()
         runtime = conn.execute("SELECT path,digest FROM verifier_runtime WHERE id=1").fetchone()
     except sqlite3.OperationalError as exc:
         raise VerifyError(
-            "capture original verdict and prepare trusted runtime before fresh verification"
+            "prepare trusted runtime and original verdict before fresh verification"
         ) from exc
-    if not row or not runtime:
-        raise VerifyError(
-            "capture original verdict and prepare trusted runtime before fresh verification"
-        )
-    task_type, branch, commit, receipt_json, original_json, fingerprint = row
-    original = json.loads(original_json)
+    if not runtime:
+        raise VerifyError("prepare trusted runtime and original verdict before fresh verification")
     trusted = Path(runtime[0])
     if runtime_digest(trusted) != runtime[1]:
         raise VerifyError("trusted verifier runtime fingerprint mismatch")
+    expected_version = verifier_version(task.task_type, root=trusted)
+    row = conn.execute(
+        "SELECT task_type,branch,run_commit,receipt_json,verdict_json,evidence_sha256 "
+        "FROM original_verdicts WHERE task_id=? AND attempt=? AND verifier_version=?",
+        (task_id, number, expected_version),
+    ).fetchone()
+    if not row:
+        raise VerifyError(
+            "no original verdict for current verifier_version; re-verify original checkout"
+        )
+    task_type, branch, commit, receipt_json, original_json, fingerprint = row
+    original = json.loads(original_json)
     start = time.monotonic()
     fresh = None
     clone_fingerprint = None
@@ -244,8 +272,11 @@ def verify_fresh(
                 clone_fingerprint = evidence_fingerprint(json.loads(data), fresh)
     except (VerifyError, OSError, ValueError, subprocess.TimeoutExpired) as exc:
         failure = str(exc)
+    same_version = fresh is not None and fresh.get("verifier_version") == expected_version
+    if fresh is not None and not same_version:
+        failure = "different verifier_version; verdicts not compared"
     matches = (
-        fresh is not None
+        same_version
         and semantic_verdict(original) == semantic_verdict(fresh)
         and fingerprint == clone_fingerprint
     )

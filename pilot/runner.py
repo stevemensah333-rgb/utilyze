@@ -57,6 +57,14 @@ RESUME_PROMPT = (
 )
 
 
+def resume_prompt(cwd: Path, task_id: str) -> str:
+    return (
+        f"Absolute run directory (cwd): {cwd.as_posix()}\n"
+        f"Task scope relative to the repository root: runs/{task_id}/\n"
+        "Use work/ for code and tests/ for tests, relative to this cwd.\n" + RESUME_PROMPT
+    )
+
+
 class RunnerError(Exception):
     """The runner could not set up or record a run. The message is the reason."""
 
@@ -107,15 +115,12 @@ def build_invocation(
         template,
         task_id=task.task_id,
         python=str(settings.worker_python),
-        input_path=f"{run_dir}/input/data.csv",
+        input_path="input/data.csv",
     )
-    # Task instructions use repo-relative paths, but the worker's writable root is
-    # now the task directory. Resolve instruction paths explicitly; result paths
-    # remain repository-relative as required by the result schema/verifier.
-    prompt = prompt.replace(f"{run_dir}/", f"{cwd.as_posix()}/")
     prompt = (
-        f"Repository root: {wt.as_posix()}\nWorking directory: {cwd.as_posix()}\n"
-        "Report script_path and test_path relative to the repository root.\n\n" + prompt
+        f"Absolute run directory (cwd): {cwd.as_posix()}\n"
+        f"Task scope relative to the repository root: {run_dir}/\n"
+        "Working paths in the task instructions are relative to this cwd.\n\n" + prompt
     )
     schema_rel = f"tasks/{task.task_type}/result.schema.json"
     output_rel = f"{run_dir}/result.json"
@@ -354,7 +359,7 @@ def _execute(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
     _checked_run_dir(wt, tid)
     inv = build_invocation(settings, task, template, worktree=wt)
     if mode == "resume":
-        inv.prompt = RESUME_PROMPT
+        inv.prompt = resume_prompt(inv.cwd, tid)
         inv.args = build_resume_args(
             settings,
             session_id=task.session_id,

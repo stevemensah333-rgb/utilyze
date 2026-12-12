@@ -7,8 +7,10 @@ These rules apply to every task.
 
 ### Where you may write
 
-- Write only inside `runs/<task_id>/`. Put code in `runs/<task_id>/work/` and tests in
-  `runs/<task_id>/tests/`.
+- Your cwd is the task run directory; its absolute path is given once in your prompt.
+- Write code in `work/` and tests in `tests/`, relative to this cwd. Use the input and output
+  locations given in the prompt. Keep all writes within this cwd.
+- Report script/test paths in the final JSON relative to the repository root, as task.md specifies.
 - Do not edit, move or delete any other file in this repository.
 - Do not run git commands that change anything (no commit, checkout, reset, branch, worktree).
   The orchestrator commits your work.

@@ -843,6 +843,18 @@ def _write_verdict(run: _Run, verdict: dict) -> None:
         raise
 
 
+def verifier_version(task_type: str, *, root: Path | None = None) -> str:
+    """Content identity, independent of checkout location, captured before worker tests."""
+    code_root = root or schema_path("verdict.schema.json").parents[1]
+    digest = hashlib.sha256()
+    for relative in ("pilot/verify.py", f"tasks/{task_type}/check.py"):
+        data = (code_root / relative).read_bytes()
+        digest.update(relative.encode("utf-8") + b"\0")
+        digest.update(len(data).to_bytes(8, "big"))
+        digest.update(data)
+    return f"{pilot.__version__}+{digest.hexdigest()[:16]}"
+
+
 def verify_task(
     settings: Settings,
     conn: sqlite3.Connection,
@@ -914,6 +926,7 @@ def verify_checkout(
 
 def _evaluate(run: _Run) -> dict:
     task_id = run.task_id
+    version = verifier_version(run.task_type)
     # Read everything trusted that the verdict depends on before any worker code runs.
     verdict_schema = json.loads(schema_path("verdict.schema.json").read_text(encoding="utf-8"))
 
@@ -932,7 +945,7 @@ def _evaluate(run: _Run) -> dict:
             for name in CHECKS
         },
         "verified_at": utc_now(),
-        "verifier_version": pilot.__version__,
+        "verifier_version": version,
     }
     err = best_match(Draft202012Validator(verdict_schema).iter_errors(verdict))
     if err is not None:

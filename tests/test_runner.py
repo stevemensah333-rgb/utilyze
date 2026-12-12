@@ -76,9 +76,7 @@ def test_build_invocation_relative_paths(settings, conn):
     assert inv.stderr_rel == f"runs/{TID}/stderr.log"
     wt = settings.worktree_root / TID
     assert inv.cwd == wt / "runs" / TID
-    assert inv.prompt.endswith(
-        f"do {TID} with {settings.worker_python} on {wt}/runs/{TID}/input/data.csv"
-    )
+    assert inv.prompt.endswith(f"do {TID} with {settings.worker_python} on input/data.csv")
     assert inv.args[-1] == inv.prompt
     assert inv.args[inv.args.index("--output-schema") + 1] == str(wt / inv.schema_rel)
 
@@ -143,7 +141,7 @@ def test_codex_called_with_cwd_task_directory_and_no_pilot_env(
         r.worktree / "tasks/logistic_fit/result.schema.json"
     )
     assert str(settings.worker_python) in argv[-1]
-    assert f"runs/{TID}/input/data.csv" in argv[-1]
+    assert "input/data.csv" in argv[-1]
 
 
 def test_fail_mode_marks_failed_with_receipt(settings, conn, monkeypatch):
@@ -475,7 +473,9 @@ def test_resume_used_when_enabled(settings, conn, interrupted_run, monkeypatch, 
     assert rec["attempt"] == 2 and rec["run_branch"] == f"run/{TID}"
     seen = json.loads(log.read_text())
     assert seen["argv"][:2] == ["exec", "resume"]
-    assert seen["argv"][-2:] == [sid, RESUME_PROMPT]
+    assert seen["argv"][-2] == sid
+    assert seen["argv"][-1].endswith(RESUME_PROMPT)
+    assert seen["argv"][-1].count((r.worktree / "runs" / TID).as_posix()) == 1
     assert Path(seen["cwd"]) == r.worktree / "runs" / TID
     assert "--sandbox" not in seen["argv"]
     assert rec["session_id"] == sid
@@ -634,7 +634,7 @@ def test_instruction_command_preserves_paths_with_spaces(settings, conn):
         str(settings.worker_python),
         "-m",
         "pytest",
-        (settings.worktree_root / TID / "runs" / TID / "tests").as_posix(),
+        "tests",
         "-q",
         "-p",
         "no:cacheprovider",
@@ -657,3 +657,18 @@ def test_absolute_root_edits_remain_rejected_with_task_cwd(settings, conn, monke
         f"changed_files_scope: outside runs/{TID}/: tests/test_fit_logistic.py",
         f"changed_files_scope: outside runs/{TID}/: work/fit_logistic.py",
     }
+
+
+def test_worker_follows_cwd_local_instructions_literally(settings, conn, monkeypatch):
+    from pilot.verify import verify_task
+
+    monkeypatch.setenv("FAKE_CODEX_MODE", "literal_cwd")
+    add_task(conn)
+    result = run_once(settings, conn)
+    assert result.status == "completed", result.reason
+    assert (result.worktree / f"runs/{TID}/work/fit.py").is_file()
+    assert (result.worktree / f"runs/{TID}/tests/test_fit.py").is_file()
+    assert not (result.worktree / f"runs/{TID}/runs").exists()
+    assert verify_task(settings, conn, TID)["verdict"] == "ACCEPTED"
+    rec = receipt_of(result)
+    assert all(p.startswith(f"runs/{TID}/") for p in rec["changed_files"])

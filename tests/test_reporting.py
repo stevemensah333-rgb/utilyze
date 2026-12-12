@@ -96,16 +96,24 @@ def test_q4_requires_three_consecutive_matches(temp_repo):
             c.execute(
                 "INSERT INTO fresh_verifications "
                 "(task_id,attempt,branch,run_commit,verified_at,duration_s,matches,"
-                "original_json,evidence_sha256) VALUES (?,1,?,?,?,1,?,'{}',?)",
-                (TID, f"run/{TID}", "c" * 40, "2026-12-12T10:00:00Z", matches, digest),
+                "original_json,evidence_sha256) VALUES (?,1,?,?,?,1,?,?,?)",
+                (
+                    TID,
+                    f"run/{TID}",
+                    "c" * 40,
+                    "2026-12-12T10:00:00Z",
+                    matches,
+                    json.dumps(verdict),
+                    digest,
+                ),
             )
     assert collect_snapshot(s)["qualifications"]["Q4"]["status"] == "FAILED"
     with connect(s.db_path) as c:
         c.execute(
             "INSERT INTO fresh_verifications "
             "(task_id,attempt,branch,run_commit,verified_at,duration_s,matches,"
-            "original_json,evidence_sha256) VALUES (?,1,?,?,?,1,1,'{}',?)",
-            (TID, f"run/{TID}", "c" * 40, "2026-12-12T10:00:00Z", digest),
+            "original_json,evidence_sha256) VALUES (?,1,?,?,?,1,1,?,?)",
+            (TID, f"run/{TID}", "c" * 40, "2026-12-12T10:00:00Z", json.dumps(verdict), digest),
         )
     assert collect_snapshot(s)["qualifications"]["Q4"]["status"] == "PASSED"
 
@@ -277,3 +285,31 @@ def test_escaped_and_case_varied_home_paths_are_redacted_in_outputs(temp_repo):
     for path in (write_report(s, usage_notes=[payload]), write_dashboard(s)):
         text = path.read_text()
         assert "Alice" not in text and "bob" not in text
+
+
+def test_historical_version_audits_do_not_qualify_current_epoch():
+    from pilot.reporting import _qualification
+
+    runs = [
+        {
+            "task_id": "a",
+            "attempt": 1,
+            "branch": "run/a",
+            "status": "accepted",
+            "evidence_sha256": "aa",
+            "expected_verifier_version": "current",
+            "verdict": {"verifier_version": "current"},
+        }
+    ]
+    audits = [
+        {
+            "task_id": "a",
+            "attempt": 1,
+            "branch": "run/a",
+            "matches": 1,
+            "evidence_sha256": "aa",
+            "run_commit": "c" * 40,
+            "epoch": "historical",
+        }
+    ] * 3
+    assert _qualification([], audits, runs)["Q4"]["status"] == "NOT RUN"

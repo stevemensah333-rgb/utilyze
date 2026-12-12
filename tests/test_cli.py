@@ -185,7 +185,9 @@ def test_dry_run_resume_prints_resume_argv(monkeypatch, capsys):
     data = json.loads(capsys.readouterr().out)
     assert data["mode"] == "resume"
     assert data["argv"][:3] == ["codex", "exec", "resume"]
-    assert data["argv"][-2:] == [sid, RESUME_PROMPT]
+    assert data["argv"][-2] == sid
+    assert data["argv"][-1].endswith(RESUME_PROMPT)
+    assert data["argv"][-1].count(data["cwd"].replace("\\", "/")) == 1
     assert "--sandbox" not in data["argv"]
     settings = load_settings()
     assert not settings.state_dir.exists() and not settings.worktree_root.exists()

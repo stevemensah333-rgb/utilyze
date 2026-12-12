@@ -102,7 +102,10 @@ def test_fresh_cli_and_checkout_are_exclusive(setup, capsys):
     make_run(settings, conn)
     verify_task(settings, conn, TID)
     assert main(["verify", TID, "--fresh-clone"]) == 0
-    assert "fresh-clone MATCH" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "fresh-clone MATCH" in output
+    assert "prepared verifier_version: 0.1.0+" in output
+    assert "re-verify original after verifier/checker updates" in output
     assert main(["verify", TID, "--fresh-clone", "--checkout", "."]) == 2
 
 
@@ -296,3 +299,54 @@ def test_explicit_checkout_does_not_read_default_run(setup):
         assert main(["verify", TID, "--checkout", str(other)]) == 0
     finally:
         hidden.rename(wt)
+
+
+def legacy_baseline(conn):
+    from pilot.fresh_verify import evidence_fingerprint
+
+    row = list(
+        conn.execute(
+            "SELECT task_id,attempt,task_type,branch,run_commit,receipt_json,"
+            "verdict_json,evidence_sha256,captured_at FROM original_verdicts"
+        ).fetchone()
+    )
+    verdict = json.loads(row[6])
+    verdict["verifier_version"] = "0.1.0"
+    row[6] = json.dumps(verdict)
+    row[7] = evidence_fingerprint(json.loads(row[5]), verdict)
+    conn.execute("DROP TABLE original_verdicts")
+    conn.execute(
+        "CREATE TABLE original_verdicts (task_id TEXT,attempt INTEGER,task_type TEXT,"
+        "branch TEXT,run_commit TEXT,receipt_json TEXT,verdict_json TEXT,"
+        "evidence_sha256 TEXT,captured_at TEXT,PRIMARY KEY(task_id,attempt))"
+    )
+    conn.execute("INSERT INTO original_verdicts VALUES (?,?,?,?,?,?,?,?,?)", row)
+
+
+def test_new_verifier_epoch_preserves_legacy_baseline(setup):
+    from pilot.fresh_verify import capture_original
+
+    settings, conn = setup
+    make_run(settings, conn)
+    current = verify_task(settings, conn, TID)
+    legacy_baseline(conn)
+    capture_original(settings, conn, TID)
+    versions = {
+        json.loads(r[0])["verifier_version"]
+        for r in conn.execute("SELECT verdict_json FROM original_verdicts")
+    }
+    assert versions == {"0.1.0", current["verifier_version"]}
+
+
+def test_older_version_is_not_compared_against_current_verifier(setup):
+    from pilot.fresh_verify import verify_fresh
+
+    settings, conn = setup
+    make_run(settings, conn)
+    verify_task(settings, conn, TID)
+    legacy_baseline(conn)
+    with pytest.raises(VerifyError, match="current verifier_version"):
+        verify_fresh(settings, conn, TID)
+    assert not conn.execute(
+        "SELECT name FROM sqlite_master WHERE name='fresh_verifications'"
+    ).fetchall()

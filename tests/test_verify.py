@@ -98,7 +98,7 @@ def test_accepts_honest_run(settings, conn, completed_run):
     assert v["reasons"] == []
     assert all(v["checks"][c]["status"] == "pass" for c in CHECKS)
     assert set(v["checks"]) == set(CHECKS)
-    assert v["verifier_version"] == pilot.__version__
+    assert re.fullmatch(re.escape(pilot.__version__) + r"\+[0-9a-f]{16}", v["verifier_version"])
     assert v["task_id"] == TID
     row = get(conn, TID)
     assert row.status == "accepted" and row.reason is None

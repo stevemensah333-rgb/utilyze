@@ -4,7 +4,8 @@ Mimics `codex exec --json` closely enough for the runner: JSONL events on stdout
 the final message written to the `-o` file, and the exit codes in the Task 7 brief.
 Behaviour is selected with FAKE_CODEX_MODE (default: success).
 Modes: success, wrong_answer, blocked, early_blocked, fail, hang, escape, symlink_escape, peek,
-scrub_events, hostile_test, model_error, relative_source_writes, absolute_root_source_writes.
+scrub_events, hostile_test, model_error, relative_source_writes, absolute_root_source_writes,
+literal_cwd.
 relative_source_writes: work/tests source edits relative to launch cwd, followed by success.
 absolute_root_source_writes: 0009's literal absolute repository-root edits, regardless of cwd.
 Neither mode implements native sandbox policy; the absolute mode must remain rejected.
@@ -25,6 +26,7 @@ import argparse
 import atexit
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -287,6 +289,50 @@ def timeline_line(path: str, row: dict) -> None:
         os.close(fd)
 
 
+def literal_cwd_task(ns, em: Emitter, task_id: str, out_path: Path) -> None:
+    """Follow the actual prompt paths, without switching back to repository cwd."""
+    cwd = Path.cwd().resolve()
+    if cwd != out_path.resolve().parent or ns.prompt.count(cwd.as_posix()) != 1:
+        fail(2, "expected task cwd stated exactly once")
+    root = cwd.parents[1]
+    agents = root / "AGENTS.md"
+    em.command("cat ../../AGENTS.md", agents.read_text(), 0)
+    script_dir = re.search(r"Write a fitting script in `([^`]+)`", ns.prompt)[1]
+    tests_dir = re.search(r"Write a pytest test in `([^`]+)`", ns.prompt)[1]
+    input_path = re.search(r"at `([^`]+)`", ns.prompt)[1]
+    python = re.search(r'Run the script with `"([^"]+)"`', ns.prompt)[1]
+    if not Path(input_path).is_file():
+        fail(2, "given input does not exist from cwd")
+    script, test = Path(script_dir) / "fit.py", Path(tests_dir) / "test_fit.py"
+    for path, source in ((script, FIT_SOURCE), (test, TEST_SOURCE)):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source)
+    fitted = subprocess.run([python, str(script)], capture_output=True, text=True)
+    em.command(f"{python} {script}", fitted.stdout + fitted.stderr, fitted.returncode)
+    tested = subprocess.run(
+        [python, "-m", "pytest", tests_dir, "-q", "-p", "no:cacheprovider"],
+        capture_output=True,
+        text=True,
+    )
+    em.command(f"{python} -m pytest {tests_dir}", tested.stdout + tested.stderr, tested.returncode)
+    if fitted.returncode or tested.returncode:
+        fail(1, "literal task commands failed")
+    result = make_result(
+        task_id,
+        json.loads(fitted.stdout),
+        script.resolve().relative_to(root).as_posix(),
+        test.resolve().relative_to(root).as_posix(),
+        "literal cwd instructions",
+    )
+    out_path.write_text(json.dumps(result) + "\n")
+    em.emit(
+        {
+            "type": "turn.completed",
+            "usage": {"input_tokens": 1234, "cached_input_tokens": 0, "output_tokens": 567},
+        }
+    )
+
+
 def main() -> None:
     check_stdin()
     argv = sys.argv[1:]
@@ -357,6 +403,10 @@ def main() -> None:
         em.emit({"type": "turn.failed", "error": {"message": body}})
         sys.exit(1)
     em.emit({"type": "turn.started"})
+
+    if mode == "literal_cwd":
+        literal_cwd_task(ns, em, task_id, out_path)
+        return
 
     if mode in ("relative_source_writes", "absolute_root_source_writes"):
         changes = []

@@ -21,7 +21,7 @@ from jsonschema import Draft202012Validator
 from pilot.clock import utc_now
 from pilot.config import Settings, schema_path
 from pilot.fresh_verify import evidence_fingerprint
-from pilot.verify import _read_capped
+from pilot.verify import _read_capped, verifier_version
 
 CAP = 1024 * 1024
 
@@ -155,9 +155,18 @@ def _qualification(reports: list[dict], audits: list[dict], runs: list[dict] | N
                     "status": "PASSED" if match[2].upper() == "PASSED" else "FAILED",
                     "source": report["name"],
                 }
+    audits = [a for a in audits if a.get("epoch", "current") == "current"]
     # One round must cover every current saved verdict, not merely one task.
     required = {
-        (r["task_id"], r["attempt"], r.get("evidence_sha256"), r.get("branch"))
+        (
+            r["task_id"],
+            r["attempt"],
+            r.get("evidence_sha256")
+            if not r.get("expected_verifier_version")
+            or (r.get("verdict") or {}).get("verifier_version") == r["expected_verifier_version"]
+            else None,
+            r.get("branch"),
+        )
         for r in (runs or [])
         if r["status"] in ("completed", "accepted", "verify_rejected")
     }
@@ -255,7 +264,7 @@ def collect_snapshot(settings: Settings) -> dict:
                     dict(r)
                     for r in conn.execute(
                         "SELECT id,task_id,attempt,branch,run_commit,verified_at,"
-                        "duration_s,matches,error,"
+                        "duration_s,matches,error,original_json,"
                         + fingerprint
                         + " AS evidence_sha256 FROM fresh_verifications ORDER BY id"
                     )
@@ -290,6 +299,13 @@ def collect_snapshot(settings: Settings) -> dict:
                 "receipt": None,
                 "verdict": None,
             }
+            expected_version = None
+            if re.fullmatch(r"[A-Za-z0-9_-]+", task["task_type"]):
+                try:
+                    expected_version = verifier_version(task["task_type"])
+                except OSError:
+                    warnings.append(f"{task_id}: verifier code unavailable")
+            row["expected_verifier_version"] = expected_version
             name = attempt["worktree"]
             valid = (
                 re.fullmatch(r"[A-Za-z0-9_-]+", task_id)
@@ -330,6 +346,14 @@ def collect_snapshot(settings: Settings) -> dict:
                 ),
             )
             rows.append(row)
+    current_versions = {r["expected_verifier_version"] for r in rows}
+    for audit in audits:
+        try:
+            version = json.loads(audit.pop("original_json"))["verifier_version"]
+        except (ValueError, TypeError, KeyError, RecursionError):
+            version = None
+        audit["verifier_version"] = version
+        audit["epoch"] = "current" if version and version in current_versions else "historical"
     reports = _reports(settings, warnings)
     overlaps = observed_overlaps(rows)
     retries = []
@@ -419,15 +443,24 @@ def write_report(
         "",
         "Q4 fresh-clone checks: " + str(len(snapshot["fresh_verifications"])),
         "",
-        "| Task | Attempt | Match | Clone commit | Duration s | Error |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "| Task | Attempt | Verifier version | Epoch | Match | Clone commit | Duration s | Error |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for a in snapshot["fresh_verifications"]:
         lines.append(
             "| "
             + " | ".join(
                 cell(a[k])
-                for k in ("task_id", "attempt", "matches", "run_commit", "duration_s", "error")
+                for k in (
+                    "task_id",
+                    "attempt",
+                    "verifier_version",
+                    "epoch",
+                    "matches",
+                    "run_commit",
+                    "duration_s",
+                    "error",
+                )
             )
             + " |"
         )

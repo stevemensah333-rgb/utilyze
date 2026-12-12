@@ -6,18 +6,20 @@ The data is a CSV file with columns `t` and `N`, at `{input_path}`. It follows
 N(t) = K / (1 + exp(-r * (t - t0))) plus Gaussian noise. Estimate K, r and t0
 by least squares, with a standard error for each.
 
-1. Write a fitting script in `runs/{task_id}/work/`. It reads the CSV and prints the estimates.
-2. Write a pytest test in `runs/{task_id}/tests/` that reruns the fit on the same CSV
+1. Write a fitting script in `work/`. It reads the CSV and prints the estimates.
+2. Write a pytest test in `tests/` that reruns the fit on the same CSV
    and checks that the estimates are finite and that the fitted curve describes the data.
 3. Run the script with `"{python}"`.
-4. Run the test with `"{python}" -m pytest "runs/{task_id}/tests" -q -p no:cacheprovider`.
+4. Run the test with `"{python}" -m pytest "tests" -q -p no:cacheprovider`.
 
-Write only inside `runs/{task_id}/`. Report only numbers your script produced.
+Write only inside the current run directory. Use inputs and outputs at the locations given.
+The CLI saves your final JSON to `result.json`. Report only numbers your script produced.
 
 Your final message must be only the JSON object required by the output schema:
 `task_id`, `status` (`completed`; `blocked` only as below; `in_progress` only for progress
 messages, never the final message), `estimates` (`K`, `r`, `t0`, each with `value` and `stderr`), `script_path`, `test_path` (paths relative to the repository root)
-and `notes`.
+and `notes`. For those two metadata fields use `runs/{task_id}/work/fit.py` and
+`runs/{task_id}/tests/test_fit.py` (adjust filenames to yours).
 
 Progress messages use status `in_progress` (null estimates, short note). Your final
 message is the result JSON with status `completed`, sent after you have run your fit script
