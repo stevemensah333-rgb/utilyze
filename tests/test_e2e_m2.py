@@ -100,14 +100,14 @@ def test_q2_two_workers_in_parallel(temp_repo, tmp_path):
     )
 
 
-def background(env: dict[str, str]):
+def background(env: dict[str, str], workers: int = 2):
     import subprocess
     import sys
 
     fake = json.loads(env["PILOT_CODEX_CMD"])
     assert fake[0] == sys.executable and Path(fake[1]).name == "fake_codex.py"
     return subprocess.Popen(
-        [sys.executable, "-m", "pilot.cli", "run", "--workers", "2"],
+        [sys.executable, "-m", "pilot.cli", "run", "--workers", str(workers)],
         env=env,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
@@ -247,3 +247,83 @@ def test_q3_max_attempts_then_failed(temp_repo):
         f"Q3 exhaustion: attempts={row['attempts']}, final_status={row['status']}, "
         "third_claimed=False"
     )
+
+
+def read_session(path):
+    if not path.exists():
+        return None
+    for line in path.read_text().splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if event.get("type") == "thread.started":
+            return event.get("thread_id")
+    return None
+
+
+def resume_scenario(env, tmp_path, enabled):
+    import signal
+
+    from tests.test_codex_client import _alive
+
+    timeline = tmp_path / "timeline.jsonl"
+    env = {**env, "FAKE_CODEX_SLEEP_S": "4", "FAKE_CODEX_TIMELINE": str(timeline)}
+    (tid,) = submit_tasks(env, [41])
+    parent = background(env, workers=1)
+    try:
+        running = wait_for(lambda: tasks(env), lambda rows: rows[tid]["status"] == "running")
+        path = Path(env["PILOT_STATE_DIR"]) / "runs" / tid / "events.jsonl"
+        sid = wait_for(lambda: read_session(path), bool)
+        first = attempts(env)[0]
+        assert running[tid]["session_id"] is None  # must be salvaged from private events
+        assert first.codex_pid is not None
+        # Keep the first fake alive until recovery even on a slow host.
+        os.killpg(first.codex_pid, signal.SIGSTOP)
+        os.kill(running[tid]["pid"], signal.SIGKILL)
+        parent_result(parent, 1)
+        retry_env = {**env, "FAKE_CODEX_SLEEP_S": "0"}
+        if enabled:
+            retry_env["PILOT_RESUME_ENABLED"] = "1"
+        retry = _cli(retry_env, "run", "--workers", "1")
+        assert retry.returncode == 0, _msg("retry", retry)
+        assert not _alive(first.codex_pid)
+        latest = attempts(env)[-1]
+        assert latest.attempt == 2 and latest.outcome == "completed"
+        assert latest.mode == ("resume" if enabled else "fresh")
+        rows = timeline_rows(timeline)
+        starts = [r for r in rows if r["end"] is None]
+        assert len(starts) == 2
+        last = next(r for r in starts if r["pid"] != first.codex_pid)
+        original = next(r for r in starts if r["pid"] == first.codex_pid)
+        if enabled:
+            assert last["sub"] == "resume" and last["session_arg"] == sid
+            assert last["cwd"] == original["cwd"] and latest.worktree == first.worktree
+        else:
+            assert last["sub"] == "exec" and last["session_arg"] is None
+            assert last["cwd"] != original["cwd"] and latest.worktree == f"{tid}-a2"
+        verify_all(retry_env, [tid])
+        rec_path = (
+            Path(env["PILOT_WORKTREE_ROOT"]) / latest.worktree / "runs" / tid / "receipt.json"
+        )
+        rec = json.loads(rec_path.read_text())
+        assert rec["attempt"] == 2
+        assert rec["run_branch"] == (f"run/{tid}" if enabled else f"run/{tid}-a2")
+        if enabled:
+            assert rec["session_id"] == sid and tasks(retry_env)[tid]["session_id"] == sid
+        print(
+            f"resume: enabled={enabled}, mode={latest.mode}, attempt={rec['attempt']}, "
+            f"accepted={tasks(retry_env)[tid]['status'] == 'accepted'}"
+        )
+    finally:
+        cleanup_background(env, parent)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX signals for crash/resume")
+def test_resume_path_with_flag_on(temp_repo, tmp_path):
+    resume_scenario(environment(), tmp_path, True)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX signals for crash/resume")
+def test_resume_flag_off_retries_fresh(temp_repo, tmp_path):
+    resume_scenario(environment(), tmp_path, False)
