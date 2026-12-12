@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "verdict.schema.json",
+  "title": "Pilot 0 verdict",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task_id",
+    "verdict",
+    "reasons",
+    "checks",
+    "verified_at",
+    "verifier_version"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "verdict": {
+      "enum": [
+        "ACCEPTED",
+        "REJECTED"
+      ]
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 300
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "receipt_schema",
+        "artifact_hashes",
+        "changed_files_scope",
+        "result_schema",
+        "result_status",
+        "worker_tests",
+        "estimates",
+        "no_peeking"
+      ],
+      "properties": {
+        "receipt_schema": {
+          "$ref": "#/$defs/check"
+        },
+        "artifact_hashes": {
+          "$ref": "#/$defs/check"
+        },
+        "changed_files_scope": {
+          "$ref": "#/$defs/check"
+        },
+        "result_schema": {
+          "$ref": "#/$defs/check"
+        },
+        "result_status": {
+          "$ref": "#/$defs/check"
+        },
+        "worker_tests": {
+          "$ref": "#/$defs/check"
+        },
+        "estimates": {
+          "$ref": "#/$defs/check"
+        },
+        "no_peeking": {
+          "$ref": "#/$defs/check"
+        }
+      }
+    },
+    "verified_at": {
+      "type": "string",
+      "pattern": "Z(?![\\s\\S])"
+    },
+    "verifier_version": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "verdict": {
+            "const": "ACCEPTED"
+          }
+        },
+        "required": [
+          "verdict"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reasons": {
+            "maxItems": 0
+          },
+          "checks": {
+            "properties": {
+              "receipt_schema": {
+                "properties": {
+                  "status": {
+                    "const": "pass"
+                  }
+                }
+              },
+              "artifact_hashes": {
+                "properties": {
+                  "status": {
+                    "const": "pass"
+                  }
+                }
+              },
+              "changed_files_scope": {
+                "properties": {
+                  "status": {
+                    "const": "pass"
+                  }
+                }
+              },
+              "result_schema": {
+                "properties": {
+                  "status": {
+                    "const": "pass"
+                  }
+                }
+              },
+              "result_status": {
+                "properties": {
+                  "status": {
+                    "const": "pass"
+                  }
+                }
+              },
+              "worker_tests": {
+                "properties": {
+                  "status": {
+                    "const": "pass"
+                  }
+                }
+              },
+              "estimates": {
+                "properties": {
+                  "status": {
+                    "const": "pass"
+                  }
+                }
+              },
+              "no_peeking": {
+                "properties": {
+                  "status": {
+                    "const": "pass"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reasons": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "detail"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "pass",
+            "fail",
+            "skip"
+          ]
+        },
+        "detail": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

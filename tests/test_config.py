@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -48,6 +49,18 @@ def test_env_overrides(var, value, attr, expected):
 def test_worker_python_override(tmp_path):
     s = load_settings({"PILOT_WORKER_PYTHON": str(tmp_path / "py")}, cwd=REPO)
     assert s.worker_python == (tmp_path / "py").resolve()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symlinks need privileges on Windows")
+def test_worker_python_override_keeps_venv_symlink(tmp_path):
+    # A venv's bin/python is a symlink to the base interpreter; following it would lose the
+    # venv's site-packages (numpy, scipy, pytest).
+    venv_python = tmp_path / "venv" / "bin" / "python"
+    venv_python.parent.mkdir(parents=True)
+    venv_python.symlink_to(sys.executable)
+    s = load_settings({"PILOT_WORKER_PYTHON": str(venv_python)}, cwd=REPO)
+    assert s.worker_python == venv_python
+    assert s.worker_python.is_absolute()
 
 
 def test_repo_root_from_env_and_git(tmp_path):

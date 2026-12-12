@@ -59,6 +59,12 @@ def _path(value: str | Path) -> Path:
     return Path(value).expanduser().resolve()
 
 
+def _interpreter_path(value: str) -> Path:
+    """Absolute, with ~ expanded, but the final symlink is kept: a venv's bin/python links to
+    the base interpreter, and following it would lose the venv's packages."""
+    return Path(os.path.abspath(Path(value).expanduser()))
+
+
 def _float(environ: Mapping[str, str], var: str, default: float) -> float:
     raw = environ.get(var)
     if raw is None:
@@ -140,7 +146,7 @@ def load_settings(environ: Mapping[str, str] | None = None, cwd: Path | None = N
             f"worker_venv {worker_venv} and state_dir {state_dir} must not contain each other"
         )
     if env.get("PILOT_WORKER_PYTHON"):
-        worker_python = _path(env["PILOT_WORKER_PYTHON"])
+        worker_python = _interpreter_path(env["PILOT_WORKER_PYTHON"])
     else:
         worker_python = _worker_python(worker_venv)
     reasoning_effort = _optional_str(env, "PILOT_REASONING_EFFORT", "medium")
