@@ -135,12 +135,17 @@ changes. The host secret is never read by tests, and the calibration does not de
 ## 7. Live-run gates (all required; M1 stops here)
 
 1. Omarion's sign-off on `pilot/verify.py` and `tasks/logistic_fit/check.py`.
+   **Done: Omarion reviewed and approved both, 2026-12-12 (relayed by Stephen).**
 2. A user message containing "live run approved".
 3. The user runs `pilot setup-worker-env` (it uses the network).
 4. The Codex account for live runs is confirmed (spec §3 and §10: "Which account signs Codex in on
    the pilot host?" is still open with Kenny).
+   **Done 2026-12-12: Kenny assigned tech@utilyze.ai, signed in via ChatGPT (relayed by Stephen).**
+   `codex login status` does not print the account, so the orchestrator cannot confirm which
+   account is signed in; that rests on the operator.
 5. `codex login status` passes on the host. This is read-only and run by the user, not by the
    orchestrator or any test.
+   **Done 2026-12-12:** `codex login status` → `Logged in using ChatGPT` (exit 0), codex-cli 0.146.1.
 6. Decided: accepted for laptop runs. Before any VM or shared-host run, worker tests in the verifier run in isolation (separate OS user, container, or equivalent).
 7. A distinct seed for every Q1 run. `pilot submit` now refuses a seed already used for the same
    task type (any status), because runs of one seed would share data through the repo's git object
