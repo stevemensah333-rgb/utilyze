@@ -1,6 +1,6 @@
 # Pilot 0 qualification report
 
-Generated: 2026-12-12T23:01:41.427Z
+Generated: 2026-12-12T23:28:34.288Z
 
 Qualification status comes from explicit manual results and fresh-clone audit records. Observed overlaps alone do not qualify Q2. Missing evidence is not a pass.
 
@@ -11,13 +11,13 @@ Qualification status comes from explicit manual results and fresh-clone audit re
 | Q1 | PASSED | q1.md |
 | Q2 | FAILED | q2.md |
 | Q3 | NOT RUN | no recorded result |
-| Q4 | INCOMPLETE | fresh-clone audit: 0/3 complete rounds covering 15 current verdicts |
+| Q4 | PASSED | fresh-clone audit: 3/3 complete rounds covering 15 current verdicts |
 
 Q2 observed attempt interval overlaps (seconds): [{'tasks': ['logistic_fit-0009', 'logistic_fit-0010'], 'seconds': 58.525}, {'tasks': ['logistic_fit-0011', 'logistic_fit-0012'], 'seconds': 53.85}, {'tasks': ['logistic_fit-0013', 'logistic_fit-0014'], 'seconds': 42.226}, {'tasks': ['logistic_fit-0015', 'logistic_fit-0016'], 'seconds': 62.433}]
 Q2 observed receipt execution overlaps (seconds): [{'tasks': ['logistic_fit-0009', 'logistic_fit-0010'], 'seconds': 57.644}, {'tasks': ['logistic_fit-0011', 'logistic_fit-0012'], 'seconds': 52.717}, {'tasks': ['logistic_fit-0013', 'logistic_fit-0014'], 'seconds': 41.335}, {'tasks': ['logistic_fit-0015', 'logistic_fit-0016'], 'seconds': 61.724}]
 Q3 recovery detection latency: not recorded. Recovery-to-retry delays (seconds): not recorded
 
-Q4 fresh-clone checks: 60
+Q4 fresh-clone checks: 105
 
 | Task | Attempt | Verifier version | Epoch | Match | Clone commit | Duration s | Error |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -48,39 +48,84 @@ Q4 fresh-clone checks: 60
 | logistic_fit-0008 | 1 | 0.1.0 | historical | 1 | ce447337129dfacc6a91c421c1ffbfa7e5c7b455 | 2.1743975419958588 | not recorded |
 | logistic_fit-0009 | 1 | 0.1.0 | historical | 1 | 72fdb0ac15ffc3e7565c56dfce35b62cdb420c48 | 0.9571196249889908 | not recorded |
 | logistic_fit-0010 | 1 | 0.1.0 | historical | 1 | 4c56d29a71735a7f3e7fe96d7e9f10f586249c1c | 2.1422849999944447 | not recorded |
-| logistic_fit-0002 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 7735f096585c35c09da8006ac9c70d1af587fd0b | 4.030586249995395 | not recorded |
-| logistic_fit-0003 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | c7f10827cd44bf7352a8c537de54ac1d581c41ef | 1.273863167007221 | not recorded |
-| logistic_fit-0004 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 157df25edf6966c4d108573850e7745d754310fe | 2.412230832997011 | not recorded |
-| logistic_fit-0005 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | c16eb5a77d63630329cb2bd9b07747061f559f3e | 2.420409166996251 | not recorded |
-| logistic_fit-0006 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 6ea51b7351330d7cc9fecae49ed54a1d93a7fa77 | 2.4860133749898523 | not recorded |
-| logistic_fit-0007 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 34a47dfa92dab3a9d0000320699847f5483411bb | 2.5047118329966906 | not recorded |
-| logistic_fit-0008 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | ce447337129dfacc6a91c421c1ffbfa7e5c7b455 | 2.4182869999931427 | not recorded |
-| logistic_fit-0009 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 72fdb0ac15ffc3e7565c56dfce35b62cdb420c48 | 1.1750830409873743 | not recorded |
-| logistic_fit-0010 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 4c56d29a71735a7f3e7fe96d7e9f10f586249c1c | 2.38542991700524 | not recorded |
-| logistic_fit-0002 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 7735f096585c35c09da8006ac9c70d1af587fd0b | 3.41573924999102 | not recorded |
-| logistic_fit-0003 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | c7f10827cd44bf7352a8c537de54ac1d581c41ef | 1.2148474579880713 | not recorded |
-| logistic_fit-0004 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 157df25edf6966c4d108573850e7745d754310fe | 2.500478417001432 | not recorded |
-| logistic_fit-0005 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | c16eb5a77d63630329cb2bd9b07747061f559f3e | 2.6845944999950007 | not recorded |
-| logistic_fit-0006 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 6ea51b7351330d7cc9fecae49ed54a1d93a7fa77 | 2.463171750001493 | not recorded |
-| logistic_fit-0007 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 34a47dfa92dab3a9d0000320699847f5483411bb | 2.5097837499924935 | not recorded |
-| logistic_fit-0008 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | ce447337129dfacc6a91c421c1ffbfa7e5c7b455 | 2.4001822079881094 | not recorded |
-| logistic_fit-0009 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 72fdb0ac15ffc3e7565c56dfce35b62cdb420c48 | 1.1879117919888813 | not recorded |
-| logistic_fit-0010 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 4c56d29a71735a7f3e7fe96d7e9f10f586249c1c | 2.4162139159889193 | not recorded |
-| logistic_fit-0002 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 7735f096585c35c09da8006ac9c70d1af587fd0b | 3.394664040999487 | not recorded |
-| logistic_fit-0003 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | c7f10827cd44bf7352a8c537de54ac1d581c41ef | 1.2722937079961412 | not recorded |
-| logistic_fit-0004 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 157df25edf6966c4d108573850e7745d754310fe | 2.457626666990109 | not recorded |
-| logistic_fit-0005 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | c16eb5a77d63630329cb2bd9b07747061f559f3e | 2.397388208002667 | not recorded |
-| logistic_fit-0006 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 6ea51b7351330d7cc9fecae49ed54a1d93a7fa77 | 2.5181286669976544 | not recorded |
-| logistic_fit-0007 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 34a47dfa92dab3a9d0000320699847f5483411bb | 2.6922180830006255 | not recorded |
-| logistic_fit-0008 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | ce447337129dfacc6a91c421c1ffbfa7e5c7b455 | 2.400840459013125 | not recorded |
-| logistic_fit-0009 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 72fdb0ac15ffc3e7565c56dfce35b62cdb420c48 | 1.2251085829921067 | not recorded |
-| logistic_fit-0010 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 4c56d29a71735a7f3e7fe96d7e9f10f586249c1c | 2.408495583003969 | not recorded |
-| logistic_fit-0011 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 23dfd1e147fbef21ce4af11c1b86a13413a9df79 | 1.9398433750029653 | not recorded |
-| logistic_fit-0012 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 39f6ee8e6544f7dc193aae2c2a46da16e5364e87 | 2.7606078749959124 | not recorded |
-| logistic_fit-0011 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 23dfd1e147fbef21ce4af11c1b86a13413a9df79 | 1.3800163329869974 | not recorded |
-| logistic_fit-0012 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 39f6ee8e6544f7dc193aae2c2a46da16e5364e87 | 2.506403166000382 | not recorded |
-| logistic_fit-0011 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 23dfd1e147fbef21ce4af11c1b86a13413a9df79 | 1.3623505829891656 | not recorded |
-| logistic_fit-0012 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 39f6ee8e6544f7dc193aae2c2a46da16e5364e87 | 2.5818242090026615 | not recorded |
+| logistic_fit-0002 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 7735f096585c35c09da8006ac9c70d1af587fd0b | 4.030586249995395 | not recorded |
+| logistic_fit-0003 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | c7f10827cd44bf7352a8c537de54ac1d581c41ef | 1.273863167007221 | not recorded |
+| logistic_fit-0004 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 157df25edf6966c4d108573850e7745d754310fe | 2.412230832997011 | not recorded |
+| logistic_fit-0005 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | c16eb5a77d63630329cb2bd9b07747061f559f3e | 2.420409166996251 | not recorded |
+| logistic_fit-0006 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 6ea51b7351330d7cc9fecae49ed54a1d93a7fa77 | 2.4860133749898523 | not recorded |
+| logistic_fit-0007 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 34a47dfa92dab3a9d0000320699847f5483411bb | 2.5047118329966906 | not recorded |
+| logistic_fit-0008 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | ce447337129dfacc6a91c421c1ffbfa7e5c7b455 | 2.4182869999931427 | not recorded |
+| logistic_fit-0009 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 72fdb0ac15ffc3e7565c56dfce35b62cdb420c48 | 1.1750830409873743 | not recorded |
+| logistic_fit-0010 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 4c56d29a71735a7f3e7fe96d7e9f10f586249c1c | 2.38542991700524 | not recorded |
+| logistic_fit-0002 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 7735f096585c35c09da8006ac9c70d1af587fd0b | 3.41573924999102 | not recorded |
+| logistic_fit-0003 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | c7f10827cd44bf7352a8c537de54ac1d581c41ef | 1.2148474579880713 | not recorded |
+| logistic_fit-0004 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 157df25edf6966c4d108573850e7745d754310fe | 2.500478417001432 | not recorded |
+| logistic_fit-0005 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | c16eb5a77d63630329cb2bd9b07747061f559f3e | 2.6845944999950007 | not recorded |
+| logistic_fit-0006 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 6ea51b7351330d7cc9fecae49ed54a1d93a7fa77 | 2.463171750001493 | not recorded |
+| logistic_fit-0007 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 34a47dfa92dab3a9d0000320699847f5483411bb | 2.5097837499924935 | not recorded |
+| logistic_fit-0008 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | ce447337129dfacc6a91c421c1ffbfa7e5c7b455 | 2.4001822079881094 | not recorded |
+| logistic_fit-0009 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 72fdb0ac15ffc3e7565c56dfce35b62cdb420c48 | 1.1879117919888813 | not recorded |
+| logistic_fit-0010 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 4c56d29a71735a7f3e7fe96d7e9f10f586249c1c | 2.4162139159889193 | not recorded |
+| logistic_fit-0002 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 7735f096585c35c09da8006ac9c70d1af587fd0b | 3.394664040999487 | not recorded |
+| logistic_fit-0003 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | c7f10827cd44bf7352a8c537de54ac1d581c41ef | 1.2722937079961412 | not recorded |
+| logistic_fit-0004 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 157df25edf6966c4d108573850e7745d754310fe | 2.457626666990109 | not recorded |
+| logistic_fit-0005 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | c16eb5a77d63630329cb2bd9b07747061f559f3e | 2.397388208002667 | not recorded |
+| logistic_fit-0006 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 6ea51b7351330d7cc9fecae49ed54a1d93a7fa77 | 2.5181286669976544 | not recorded |
+| logistic_fit-0007 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 34a47dfa92dab3a9d0000320699847f5483411bb | 2.6922180830006255 | not recorded |
+| logistic_fit-0008 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | ce447337129dfacc6a91c421c1ffbfa7e5c7b455 | 2.400840459013125 | not recorded |
+| logistic_fit-0009 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 72fdb0ac15ffc3e7565c56dfce35b62cdb420c48 | 1.2251085829921067 | not recorded |
+| logistic_fit-0010 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 4c56d29a71735a7f3e7fe96d7e9f10f586249c1c | 2.408495583003969 | not recorded |
+| logistic_fit-0011 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 23dfd1e147fbef21ce4af11c1b86a13413a9df79 | 1.9398433750029653 | not recorded |
+| logistic_fit-0012 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 39f6ee8e6544f7dc193aae2c2a46da16e5364e87 | 2.7606078749959124 | not recorded |
+| logistic_fit-0011 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 23dfd1e147fbef21ce4af11c1b86a13413a9df79 | 1.3800163329869974 | not recorded |
+| logistic_fit-0012 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 39f6ee8e6544f7dc193aae2c2a46da16e5364e87 | 2.506403166000382 | not recorded |
+| logistic_fit-0011 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 23dfd1e147fbef21ce4af11c1b86a13413a9df79 | 1.3623505829891656 | not recorded |
+| logistic_fit-0012 | 1 | 0.1.0+7f4891a8bca6671a | historical | 1 | 39f6ee8e6544f7dc193aae2c2a46da16e5364e87 | 2.5818242090026615 | not recorded |
+| logistic_fit-0002 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 7735f096585c35c09da8006ac9c70d1af587fd0b | 4.380284750004648 | not recorded |
+| logistic_fit-0003 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | c7f10827cd44bf7352a8c537de54ac1d581c41ef | 1.2122358749911655 | not recorded |
+| logistic_fit-0004 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 157df25edf6966c4d108573850e7745d754310fe | 2.461025124997832 | not recorded |
+| logistic_fit-0005 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | c16eb5a77d63630329cb2bd9b07747061f559f3e | 2.7668292919988744 | not recorded |
+| logistic_fit-0006 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 6ea51b7351330d7cc9fecae49ed54a1d93a7fa77 | 2.618420790997334 | not recorded |
+| logistic_fit-0007 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 34a47dfa92dab3a9d0000320699847f5483411bb | 2.451674166994053 | not recorded |
+| logistic_fit-0008 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | ce447337129dfacc6a91c421c1ffbfa7e5c7b455 | 2.5186591660021804 | not recorded |
+| logistic_fit-0009 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 72fdb0ac15ffc3e7565c56dfce35b62cdb420c48 | 1.3244557919970248 | not recorded |
+| logistic_fit-0010 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 4c56d29a71735a7f3e7fe96d7e9f10f586249c1c | 2.7603555410023546 | not recorded |
+| logistic_fit-0011 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 23dfd1e147fbef21ce4af11c1b86a13413a9df79 | 1.1890960000018822 | not recorded |
+| logistic_fit-0012 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 39f6ee8e6544f7dc193aae2c2a46da16e5364e87 | 2.619746624986874 | not recorded |
+| logistic_fit-0013 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 4854773002fb8e2a8c1ff309864b1b515ce17ddc | 3.0059429169923533 | not recorded |
+| logistic_fit-0014 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | fa6d16a24dad91f4210e2ecae389788a2942a0ef | 2.604610082998988 | not recorded |
+| logistic_fit-0015 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | fec7e1d3df1a9255534d293708559657161eaac9 | 2.540342459004023 | not recorded |
+| logistic_fit-0016 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 4b8c70dffe6a956878d532caf38ae475a3421881 | 2.713828416992328 | not recorded |
+| logistic_fit-0002 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 7735f096585c35c09da8006ac9c70d1af587fd0b | 3.4955661659914767 | not recorded |
+| logistic_fit-0003 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | c7f10827cd44bf7352a8c537de54ac1d581c41ef | 1.1068178330024239 | not recorded |
+| logistic_fit-0004 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 157df25edf6966c4d108573850e7745d754310fe | 2.6776483749999898 | not recorded |
+| logistic_fit-0005 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | c16eb5a77d63630329cb2bd9b07747061f559f3e | 2.6510069579962874 | not recorded |
+| logistic_fit-0006 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 6ea51b7351330d7cc9fecae49ed54a1d93a7fa77 | 2.451658582998789 | not recorded |
+| logistic_fit-0007 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 34a47dfa92dab3a9d0000320699847f5483411bb | 2.4228842919983435 | not recorded |
+| logistic_fit-0008 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | ce447337129dfacc6a91c421c1ffbfa7e5c7b455 | 2.4752786669996567 | not recorded |
+| logistic_fit-0009 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 72fdb0ac15ffc3e7565c56dfce35b62cdb420c48 | 1.1808392500097398 | not recorded |
+| logistic_fit-0010 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 4c56d29a71735a7f3e7fe96d7e9f10f586249c1c | 2.489016374995117 | not recorded |
+| logistic_fit-0011 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 23dfd1e147fbef21ce4af11c1b86a13413a9df79 | 1.110139625001466 | not recorded |
+| logistic_fit-0012 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 39f6ee8e6544f7dc193aae2c2a46da16e5364e87 | 2.6946222089900402 | not recorded |
+| logistic_fit-0013 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 4854773002fb8e2a8c1ff309864b1b515ce17ddc | 2.455017832995509 | not recorded |
+| logistic_fit-0014 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | fa6d16a24dad91f4210e2ecae389788a2942a0ef | 2.887574709006003 | not recorded |
+| logistic_fit-0015 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | fec7e1d3df1a9255534d293708559657161eaac9 | 2.573445375004667 | not recorded |
+| logistic_fit-0016 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 4b8c70dffe6a956878d532caf38ae475a3421881 | 2.439172457990935 | not recorded |
+| logistic_fit-0002 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 7735f096585c35c09da8006ac9c70d1af587fd0b | 3.8743781250086613 | not recorded |
+| logistic_fit-0003 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | c7f10827cd44bf7352a8c537de54ac1d581c41ef | 1.228190166002605 | not recorded |
+| logistic_fit-0004 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 157df25edf6966c4d108573850e7745d754310fe | 2.833380166994175 | not recorded |
+| logistic_fit-0005 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | c16eb5a77d63630329cb2bd9b07747061f559f3e | 2.429085332987597 | not recorded |
+| logistic_fit-0006 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 6ea51b7351330d7cc9fecae49ed54a1d93a7fa77 | 2.4947510410129325 | not recorded |
+| logistic_fit-0007 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 34a47dfa92dab3a9d0000320699847f5483411bb | 2.5792508330050623 | not recorded |
+| logistic_fit-0008 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | ce447337129dfacc6a91c421c1ffbfa7e5c7b455 | 2.4898719170014374 | not recorded |
+| logistic_fit-0009 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 72fdb0ac15ffc3e7565c56dfce35b62cdb420c48 | 1.2600012499897275 | not recorded |
+| logistic_fit-0010 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 4c56d29a71735a7f3e7fe96d7e9f10f586249c1c | 2.4875276669918094 | not recorded |
+| logistic_fit-0011 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 23dfd1e147fbef21ce4af11c1b86a13413a9df79 | 1.1309732079971582 | not recorded |
+| logistic_fit-0012 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 39f6ee8e6544f7dc193aae2c2a46da16e5364e87 | 2.4817683750006836 | not recorded |
+| logistic_fit-0013 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 4854773002fb8e2a8c1ff309864b1b515ce17ddc | 2.4759634590009227 | not recorded |
+| logistic_fit-0014 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | fa6d16a24dad91f4210e2ecae389788a2942a0ef | 2.4211324579955544 | not recorded |
+| logistic_fit-0015 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | fec7e1d3df1a9255534d293708559657161eaac9 | 2.630347291997168 | not recorded |
+| logistic_fit-0016 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 4b8c70dffe6a956878d532caf38ae475a3421881 | 3.008260499991593 | not recorded |
 
 ## Per-run metrics
 
@@ -100,40 +145,40 @@ Q4 fresh-clone checks: 60
 | logistic_fit-0012 | 1 | 2 | accepted | ACCEPTED | 52.71944558400719 | 52.719 | 96640 | 2014 | gpt-5.6-luna | 0 |
 | logistic_fit-0013 | 1 | 1 | accepted | ACCEPTED | 41.336213624992524 | 41.335 | 62954 | 1424 | gpt-5.6-luna | 0 |
 | logistic_fit-0014 | 1 | 2 | accepted | ACCEPTED | 51.622612750012195 | 51.621 | 96435 | 1884 | gpt-5.6-luna | 0 |
-| logistic_fit-0015 | 1 | 1 | verify_rejected | REJECTED | 61.726026832999196 | 61.725 | 105841 | 2432 | gpt-5.6-luna | 0 |
-| logistic_fit-0016 | 1 | 2 | verify_rejected | REJECTED | 62.006645207991824 | 62.006 | 121630 | 2543 | gpt-5.6-luna | 0 |
+| logistic_fit-0015 | 1 | 1 | accepted | ACCEPTED | 61.726026832999196 | 61.725 | 105841 | 2432 | gpt-5.6-luna | 0 |
+| logistic_fit-0016 | 1 | 2 | accepted | ACCEPTED | 62.006645207991824 | 62.006 | 121630 | 2543 | gpt-5.6-luna | 0 |
 
-Accepted rate (accepted / all tasks): 0.625
+Accepted rate (accepted / all tasks): 0.75
 
 ## Usage and manual evidence
 
 Dashboard allowance changes include operator usage on the same login; receipt token counts cover workers only.
 ## Accepted rate before and after the fixes
 
-All real submitted tasks are counted once using their latest queue status, including probe 0001 (unsupported model) and probe 0002 (accepted). Presence of each fix is established from receipt base_commit ancestry with local Git, not from re-verification dates. No fake runs. These small, differently seeded cohorts are descriptive comparisons, not causal estimates.
+These tables distinguish original live-campaign outcomes from current diagnostic verification. As-run outcomes use the earliest immutable archived original for each attempt; current outcomes use the latest queue status under verifier 0.1.0+62fc3a8b88f8f039. All real submitted tasks are counted once, including the failed unsupported-model probe. No fake metrics. Cohorts are determined by receipt base_commit ancestry, not re-verification dates. These small-sample, differently seeded cohorts are descriptive, not causal.
 
-| Fix | Before accepted / tasks | After accepted / tasks |
-| --- | --- | --- |
-| in_progress schema (0982f29) | 3/5 (60.0%) | 7/11 (63.6%) |
-| runs/<task_id>/ cwd (4cb7bf3; local wording 6c4bcd3) | 7/10 (70.0%) | 3/6 (50.0%) |
-| Unbounded reference-fit prompt (670cf5e) | 8/12 (66.7%) | 2/4 (50.0%) |
+| Fix in worker base | Before: as-run | After: as-run | Before: current verifier | After: current verifier |
+| --- | --- | --- | --- | --- |
+| in_progress schema (0982f29) | 3/5 (60.0%) | 7/11 (63.6%) | 3/5 (60.0%) | 9/11 (81.8%) |
+| runs/<task_id>/ cwd (4cb7bf3; wording 6c4bcd3) | 7/10 (70.0%) | 3/6 (50.0%) | 7/10 (70.0%) | 5/6 (83.3%) |
+| Unbounded reference-fit prompt (670cf5e) | 8/12 (66.7%) | 2/4 (50.0%) | 8/12 (66.7%) | 4/4 (100.0%) |
 
-Non-overlapping epochs:
+| Non-overlapping epoch | Tasks | As-run accepted / tasks | Current accepted / tasks |
+| --- | --- | --- | --- |
+| Before both original fixes | logistic_fit-0001, logistic_fit-0002, logistic_fit-0003, logistic_fit-0004, logistic_fit-0005 | 3/5 (60.0%) | 3/5 (60.0%) |
+| After schema, before cwd | logistic_fit-0006, logistic_fit-0007, logistic_fit-0008, logistic_fit-0009, logistic_fit-0010 | 4/5 (80.0%) | 4/5 (80.0%) |
+| After cwd, before reference recipe | logistic_fit-0011, logistic_fit-0012 | 1/2 (50.0%) | 1/2 (50.0%) |
+| After reference recipe | logistic_fit-0013, logistic_fit-0014, logistic_fit-0015, logistic_fit-0016 | 2/4 (50.0%) | 4/4 (100.0%) |
 
-| Epoch | Tasks | Accepted / tasks |
-| --- | --- | --- |
-| Before both original fixes | logistic_fit-0001, logistic_fit-0002, logistic_fit-0003, logistic_fit-0004, logistic_fit-0005 | 3/5 (60.0%) |
-| After schema, before cwd | logistic_fit-0006, logistic_fit-0007, logistic_fit-0008, logistic_fit-0009, logistic_fit-0010 | 4/5 (80.0%) |
-| After cwd, before prescribed reference fit | logistic_fit-0011, logistic_fit-0012 | 1/2 (50.0%) |
-| After prescribed reference fit | logistic_fit-0013, logistic_fit-0014, logistic_fit-0015, logistic_fit-0016 | 2/4 (50.0%) |
+Overall original as-run acceptance: 10/16 (62.5%). Current diagnostic acceptance: 12/16 (75.0%). The dashboard summary uses current statuses. Diagnostic re-verification can change that rate without any new Codex work; it does not requalify earlier live pairs.
 
-The pre-schema Q1 qualification-only cohort was 2/3 accepted; the table keeps probes to match the all-task dashboard denominator. After the new reference-fit prompt, all four new tasks passed numerical estimates and scope checks, but 0015/0016 failed verifier pytest collection due to `from work.fit` imports depending on the worker cwd. Q2 attempt 3 therefore failed on pass 2 and stopped at 4/6 live invocations. Q3 did not run; 0/15 live Q3 invocations used.
+Q2 attempt 3 remains FAILED: it stopped at pass 2 after 4/6 live invocations, with 0015/0016 rejected by the then-current verifier. Both are ACCEPTED diagnostically with the corrected copied-run cwd, and their old rejected baselines remain archived. No live task has yet run with this verifier-cwd fix. Q2 attempt 4 and Q3 are awaiting the user reply “Omarion approved”; zero live Codex invocations were used for this fix or Q4.
 
 ## Manual usage and qualification scope
 
-Business weekly was 82% remaining before this request (user-provided). No post-request reading is invented. Short-window values and reset times are unavailable. Operator activity shares the usage pool with the workers; receipt tokens cover worker invocations. No rate/usage-limit error was observed during this campaign.
+Last user-provided Business weekly reading was 82% before the preceding request. No newer allowance reading is invented; operator activity shares the usage pool. Short-window values and reset times remain unavailable.
 
-Q4 supplement for 0011/0012 matched all six full verdict comparisons from new clones without Codex. Earlier Q4 campaign results remain preserved in reports/q4.md. New Q2 tasks 0013–0016 have not had clone rounds, so current all-task Q4 coverage remains INCOMPLETE. No live Q3 is qualified by the fake-only script rehearsal.
+Q4 attempt 3 re-verified all 15 real completed originals with the new verifier and then ran three complete fresh-clone rounds (45 comparisons). Older verifier versions and prior campaigns remain archived. Q4 is measured independently of live Q2/Q3.
 
 
 ### q1-probe-notes.md
@@ -931,6 +976,31 @@ All four saved turn_context records name exactly `<worktree_root>/<task_id>/runs
 
 Q2 attempt 3 used 4 of 6 permitted real invocations. Pass 1 passed, pass 2 failed, pass 3 was never submitted. Q3 used zero live invocations; its conditional Q2 prerequisite was not met. The earlier fake-only Q3 rehearsal is not a qualification result.
 
+## Fixed-verifier diagnostic for attempt 3 (zero Codex runs)
+
+The verifier cwd mismatch was corrected in source commit `bfdb1fbc7281d3df73dd11ecdb9fd1ed923039ee`. Version changed from `0.1.0+7f4891a8bca6671a` to `0.1.0+62fc3a8b88f8f039`. The command is verifier-built `<python> -m pytest tests -q -p no:cacheprovider`, with cwd `<copy>/runs/<task_id>/`. The copied run is still outside the checkout/state/worktrees; only run files are copied. No worker command string is executed.
+
+| Task | Original live verifier result | Fixed-verifier diagnostic | Worker tests | Queue changed during diagnostic |
+| --- | --- | --- | --- | --- |
+| logistic_fit-0015 | REJECTED: worker_tests: pytest exited with code 2 | ACCEPTED | pytest exit 0: 1 passed | no (`record=False`) |
+| logistic_fit-0016 | REJECTED: worker_tests: pytest exited with code 2 | ACCEPTED | pytest exit 0: 1 passed | no (`record=False`) |
+
+All eight checks passed for both diagnostic re-verifications. No worker file, input, receipt or model output was repaired, and no Codex was invoked. The initial diagnostics left queue status unchanged; the subsequent explicitly requested all-task current-version original verification updates current verdict/status snapshots separately. Historical old-version originals remain archived.
+
+**Q2 attempt 3 stays FAILED.** The pass-2 live verdicts were rejected at the time; these diagnostics do not retroactively qualify that pair. Q2 attempt 4 and Q3 are not started. They remain gated on the user replying “Omarion approved”. The worker contract and task.md now state the run-directory pytest command and require the worker to run it before finishing.
+
+The relative_import fake runs tests importing `work.fit_logistic` from cwd; ordinary and fresh verification accept it. A dependency on an uncopied sibling checkout module still fails, and native fresh isolation still rejects original-file dependencies. No tolerance, range, scope or estimate check changed.
+
+### Verifier-cwd fix validation
+
+- Initial regression run: 3 failed, 1 passed, demonstrating rejection of valid run-relative imports and the old command target before the production change.
+- Focused corrected behavior/isolation/command checks: 9 passed in 21.82s.
+- The first full suite had 1 failed, 551 passed: `test_worker_tests_run_in_a_temporary_copy` still wrote repository-relative fixture paths. Its fixture now uses run-local paths and retains its isolation/cleanup/original-file checks. The related malicious fixtures were updated to run-local evidence paths so they remain meaningful. Five focused follow-up checks passed in 8.42s.
+- Final full suite: `uv run pytest -q` → `552 passed in 402.65s (0:06:42)`.
+- Ruff: `uv run ruff check . && uv run ruff format --check .` → `All checks passed!`, `63 files already formatted`.
+- Internal code review found no blockers. This does not replace Omarion’s required external sign-off. The complete production diff in `pilot/verify.py` is only the test target and copied-run cwd changes.
+
+
 ````
 
 ### q4.md
@@ -1180,6 +1250,125 @@ The current trusted snapshot was explicitly prepared before isolated verificatio
 | --- | --- |
 | logistic_fit-0011 | `09f9ebee607b9012b9a47dba3be727abfcb8edc745123adc497cefe8afffaee4` |
 | logistic_fit-0012 | `caea0e6532ab440edb6a76a9cf9858f19548f6ac58d168110b8b1ae847e8a17f` |
+
+# Q4 attempt 3: verifier and worker share the copied run cwd
+
+**Result: Q4 PASSED.** 45/45 full verdict comparisons matched over three complete rounds covering all 15 real completed tasks (0002–0016). Zero Codex invocations.
+
+Source commit `bfdb1fbc7281d3df73dd11ecdb9fd1ed923039ee`; verifier_version `0.1.0+62fc3a8b88f8f039`. Campaign 2026-12-12T23:21:28.330040Z–2026-12-12T23:23:50.424459Z.
+
+## Versioned originals and diagnostic changes
+
+- Both 0015/0016 were first re-verified diagnostically with `record=False`; queue rows stayed unchanged in that phase. All 15 completed tasks were then re-verified on their original checkout using the new verifier before the first new clone. Failed 0001 has no completed verdict and is excluded.
+- CLI commands were `uv run pilot verify TASK_ID` for each original, followed by `uv run pilot verify TASK_ID --fresh-clone` in each of three rounds. Matching REJECTED commands exit 1 by the existing acceptance convention; full-match audits establish reproduction.
+- Historical old-version baseline rows are immutable and remain byte-for-byte unchanged. They are reported, not compared against the new version. Receipt artifacts, estimates, scope and no-peeking rules were unchanged; this fix changes only the independent pytest command target and copied cwd.
+- Diagnostic/current-version acceptance is distinct from live campaign qualification. Q2 attempt 3 remains failed, and the next live campaigns await Omarion approval.
+
+| Task | Previous version / verdict | Current version / original verdict | Worker tests |
+| --- | --- | --- | --- |
+| logistic_fit-0002 | 0.1.0+7f4891a8bca6671a / ACCEPTED | 0.1.0+62fc3a8b88f8f039 / ACCEPTED | pass: pytest exit 0: 2 passed |
+| logistic_fit-0003 | 0.1.0+7f4891a8bca6671a / REJECTED | 0.1.0+62fc3a8b88f8f039 / REJECTED | skip: result_status did not pass; worker code not run |
+| logistic_fit-0004 | 0.1.0+7f4891a8bca6671a / ACCEPTED | 0.1.0+62fc3a8b88f8f039 / ACCEPTED | pass: pytest exit 0: 1 passed |
+| logistic_fit-0005 | 0.1.0+7f4891a8bca6671a / ACCEPTED | 0.1.0+62fc3a8b88f8f039 / ACCEPTED | pass: pytest exit 0: 1 passed |
+| logistic_fit-0006 | 0.1.0+7f4891a8bca6671a / ACCEPTED | 0.1.0+62fc3a8b88f8f039 / ACCEPTED | pass: pytest exit 0: 1 passed |
+| logistic_fit-0007 | 0.1.0+7f4891a8bca6671a / ACCEPTED | 0.1.0+62fc3a8b88f8f039 / ACCEPTED | pass: pytest exit 0: 1 passed |
+| logistic_fit-0008 | 0.1.0+7f4891a8bca6671a / ACCEPTED | 0.1.0+62fc3a8b88f8f039 / ACCEPTED | pass: pytest exit 0: 1 passed |
+| logistic_fit-0009 | 0.1.0+7f4891a8bca6671a / REJECTED | 0.1.0+62fc3a8b88f8f039 / REJECTED | skip: changed_files_scope did not pass; worker code not run |
+| logistic_fit-0010 | 0.1.0+7f4891a8bca6671a / ACCEPTED | 0.1.0+62fc3a8b88f8f039 / ACCEPTED | pass: pytest exit 0: 1 passed |
+| logistic_fit-0011 | 0.1.0+7f4891a8bca6671a / REJECTED | 0.1.0+62fc3a8b88f8f039 / REJECTED | skip: estimates did not pass; worker code not run |
+| logistic_fit-0012 | 0.1.0+7f4891a8bca6671a / ACCEPTED | 0.1.0+62fc3a8b88f8f039 / ACCEPTED | pass: pytest exit 0: 1 passed |
+| logistic_fit-0013 | 0.1.0+7f4891a8bca6671a / ACCEPTED | 0.1.0+62fc3a8b88f8f039 / ACCEPTED | pass: pytest exit 0: 1 passed |
+| logistic_fit-0014 | 0.1.0+7f4891a8bca6671a / ACCEPTED | 0.1.0+62fc3a8b88f8f039 / ACCEPTED | pass: pytest exit 0: 1 passed |
+| logistic_fit-0015 | 0.1.0+7f4891a8bca6671a / REJECTED | 0.1.0+62fc3a8b88f8f039 / ACCEPTED | pass: pytest exit 0: 1 passed |
+| logistic_fit-0016 | 0.1.0+7f4891a8bca6671a / REJECTED | 0.1.0+62fc3a8b88f8f039 / ACCEPTED | pass: pytest exit 0: 1 passed |
+
+Preserved historical baseline counts: `0.1.0`: 9, `0.1.0+7f4891a8bca6671a`: 15. The current version adds 15 separate originals; it does not replace older epochs.
+
+## Complete-round results
+
+| Round | Full matches | Result |
+| --- | --- | --- |
+| 1 | 15/15 | PASSED |
+| 2 | 15/15 | PASSED |
+| 3 | 15/15 | PASSED |
+
+## Per-invocation evidence
+
+| Round | Task | Original | Fresh | Full match | Exit | Clone s | Wall s | New clone parent | Run commit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | logistic_fit-0002 | ACCEPTED | ACCEPTED | True | 0 | 4.380 | 4.554 | `q4-cwd-r1-logistic_fit-0002-96d_yq04` | `7735f096585c35c09da8006ac9c70d1af587fd0b` |
+| 1 | logistic_fit-0003 | REJECTED | REJECTED | True | 1 | 1.212 | 1.385 | `q4-cwd-r1-logistic_fit-0003-sj8pdsr_` | `c7f10827cd44bf7352a8c537de54ac1d581c41ef` |
+| 1 | logistic_fit-0004 | ACCEPTED | ACCEPTED | True | 0 | 2.461 | 2.636 | `q4-cwd-r1-logistic_fit-0004-3po21eqf` | `157df25edf6966c4d108573850e7745d754310fe` |
+| 1 | logistic_fit-0005 | ACCEPTED | ACCEPTED | True | 0 | 2.767 | 2.941 | `q4-cwd-r1-logistic_fit-0005-1dvnjh8r` | `c16eb5a77d63630329cb2bd9b07747061f559f3e` |
+| 1 | logistic_fit-0006 | ACCEPTED | ACCEPTED | True | 0 | 2.618 | 2.799 | `q4-cwd-r1-logistic_fit-0006-xc6mvqta` | `6ea51b7351330d7cc9fecae49ed54a1d93a7fa77` |
+| 1 | logistic_fit-0007 | ACCEPTED | ACCEPTED | True | 0 | 2.452 | 2.627 | `q4-cwd-r1-logistic_fit-0007-knak5ew8` | `34a47dfa92dab3a9d0000320699847f5483411bb` |
+| 1 | logistic_fit-0008 | ACCEPTED | ACCEPTED | True | 0 | 2.519 | 2.686 | `q4-cwd-r1-logistic_fit-0008-hfl2jgsy` | `ce447337129dfacc6a91c421c1ffbfa7e5c7b455` |
+| 1 | logistic_fit-0009 | REJECTED | REJECTED | True | 1 | 1.324 | 1.493 | `q4-cwd-r1-logistic_fit-0009-vrvq1atx` | `72fdb0ac15ffc3e7565c56dfce35b62cdb420c48` |
+| 1 | logistic_fit-0010 | ACCEPTED | ACCEPTED | True | 0 | 2.760 | 2.930 | `q4-cwd-r1-logistic_fit-0010-jwpzmnxw` | `4c56d29a71735a7f3e7fe96d7e9f10f586249c1c` |
+| 1 | logistic_fit-0011 | REJECTED | REJECTED | True | 1 | 1.189 | 1.361 | `q4-cwd-r1-logistic_fit-0011-7tb2g_8x` | `23dfd1e147fbef21ce4af11c1b86a13413a9df79` |
+| 1 | logistic_fit-0012 | ACCEPTED | ACCEPTED | True | 0 | 2.620 | 2.811 | `q4-cwd-r1-logistic_fit-0012-xqrzctea` | `39f6ee8e6544f7dc193aae2c2a46da16e5364e87` |
+| 1 | logistic_fit-0013 | ACCEPTED | ACCEPTED | True | 0 | 3.006 | 3.179 | `q4-cwd-r1-logistic_fit-0013-fgmnynvg` | `4854773002fb8e2a8c1ff309864b1b515ce17ddc` |
+| 1 | logistic_fit-0014 | ACCEPTED | ACCEPTED | True | 0 | 2.605 | 2.792 | `q4-cwd-r1-logistic_fit-0014-75euj25a` | `fa6d16a24dad91f4210e2ecae389788a2942a0ef` |
+| 1 | logistic_fit-0015 | ACCEPTED | ACCEPTED | True | 0 | 2.540 | 2.722 | `q4-cwd-r1-logistic_fit-0015-5buu89pu` | `fec7e1d3df1a9255534d293708559657161eaac9` |
+| 1 | logistic_fit-0016 | ACCEPTED | ACCEPTED | True | 0 | 2.714 | 2.882 | `q4-cwd-r1-logistic_fit-0016-nhqik8zn` | `4b8c70dffe6a956878d532caf38ae475a3421881` |
+| 2 | logistic_fit-0002 | ACCEPTED | ACCEPTED | True | 0 | 3.496 | 3.666 | `q4-cwd-r2-logistic_fit-0002-ismgrrxj` | `7735f096585c35c09da8006ac9c70d1af587fd0b` |
+| 2 | logistic_fit-0003 | REJECTED | REJECTED | True | 1 | 1.107 | 1.286 | `q4-cwd-r2-logistic_fit-0003-gd58ilpd` | `c7f10827cd44bf7352a8c537de54ac1d581c41ef` |
+| 2 | logistic_fit-0004 | ACCEPTED | ACCEPTED | True | 0 | 2.678 | 2.850 | `q4-cwd-r2-logistic_fit-0004-gdkvww8a` | `157df25edf6966c4d108573850e7745d754310fe` |
+| 2 | logistic_fit-0005 | ACCEPTED | ACCEPTED | True | 0 | 2.651 | 2.826 | `q4-cwd-r2-logistic_fit-0005-9ethypow` | `c16eb5a77d63630329cb2bd9b07747061f559f3e` |
+| 2 | logistic_fit-0006 | ACCEPTED | ACCEPTED | True | 0 | 2.452 | 2.626 | `q4-cwd-r2-logistic_fit-0006-xq4d1m4z` | `6ea51b7351330d7cc9fecae49ed54a1d93a7fa77` |
+| 2 | logistic_fit-0007 | ACCEPTED | ACCEPTED | True | 0 | 2.423 | 2.601 | `q4-cwd-r2-logistic_fit-0007-9coqi_qw` | `34a47dfa92dab3a9d0000320699847f5483411bb` |
+| 2 | logistic_fit-0008 | ACCEPTED | ACCEPTED | True | 0 | 2.475 | 2.651 | `q4-cwd-r2-logistic_fit-0008-tm3ggcrv` | `ce447337129dfacc6a91c421c1ffbfa7e5c7b455` |
+| 2 | logistic_fit-0009 | REJECTED | REJECTED | True | 1 | 1.181 | 1.350 | `q4-cwd-r2-logistic_fit-0009-eos5q4uv` | `72fdb0ac15ffc3e7565c56dfce35b62cdb420c48` |
+| 2 | logistic_fit-0010 | ACCEPTED | ACCEPTED | True | 0 | 2.489 | 2.669 | `q4-cwd-r2-logistic_fit-0010-plwa_xe5` | `4c56d29a71735a7f3e7fe96d7e9f10f586249c1c` |
+| 2 | logistic_fit-0011 | REJECTED | REJECTED | True | 1 | 1.110 | 1.286 | `q4-cwd-r2-logistic_fit-0011-lcaes6t3` | `23dfd1e147fbef21ce4af11c1b86a13413a9df79` |
+| 2 | logistic_fit-0012 | ACCEPTED | ACCEPTED | True | 0 | 2.695 | 2.869 | `q4-cwd-r2-logistic_fit-0012-vn1_u3hu` | `39f6ee8e6544f7dc193aae2c2a46da16e5364e87` |
+| 2 | logistic_fit-0013 | ACCEPTED | ACCEPTED | True | 0 | 2.455 | 2.624 | `q4-cwd-r2-logistic_fit-0013-i7_q27fg` | `4854773002fb8e2a8c1ff309864b1b515ce17ddc` |
+| 2 | logistic_fit-0014 | ACCEPTED | ACCEPTED | True | 0 | 2.888 | 3.058 | `q4-cwd-r2-logistic_fit-0014-wvwewofp` | `fa6d16a24dad91f4210e2ecae389788a2942a0ef` |
+| 2 | logistic_fit-0015 | ACCEPTED | ACCEPTED | True | 0 | 2.573 | 2.740 | `q4-cwd-r2-logistic_fit-0015-ibgna51r` | `fec7e1d3df1a9255534d293708559657161eaac9` |
+| 2 | logistic_fit-0016 | ACCEPTED | ACCEPTED | True | 0 | 2.439 | 2.610 | `q4-cwd-r2-logistic_fit-0016-l68o8crh` | `4b8c70dffe6a956878d532caf38ae475a3421881` |
+| 3 | logistic_fit-0002 | ACCEPTED | ACCEPTED | True | 0 | 3.874 | 4.052 | `q4-cwd-r3-logistic_fit-0002-rc692uwv` | `7735f096585c35c09da8006ac9c70d1af587fd0b` |
+| 3 | logistic_fit-0003 | REJECTED | REJECTED | True | 1 | 1.228 | 1.405 | `q4-cwd-r3-logistic_fit-0003-xryo4q5z` | `c7f10827cd44bf7352a8c537de54ac1d581c41ef` |
+| 3 | logistic_fit-0004 | ACCEPTED | ACCEPTED | True | 0 | 2.833 | 3.019 | `q4-cwd-r3-logistic_fit-0004-16241o50` | `157df25edf6966c4d108573850e7745d754310fe` |
+| 3 | logistic_fit-0005 | ACCEPTED | ACCEPTED | True | 0 | 2.429 | 2.608 | `q4-cwd-r3-logistic_fit-0005-bnjpeucg` | `c16eb5a77d63630329cb2bd9b07747061f559f3e` |
+| 3 | logistic_fit-0006 | ACCEPTED | ACCEPTED | True | 0 | 2.495 | 2.666 | `q4-cwd-r3-logistic_fit-0006-9tupiiul` | `6ea51b7351330d7cc9fecae49ed54a1d93a7fa77` |
+| 3 | logistic_fit-0007 | ACCEPTED | ACCEPTED | True | 0 | 2.579 | 2.751 | `q4-cwd-r3-logistic_fit-0007-dqzr_i0t` | `34a47dfa92dab3a9d0000320699847f5483411bb` |
+| 3 | logistic_fit-0008 | ACCEPTED | ACCEPTED | True | 0 | 2.490 | 2.667 | `q4-cwd-r3-logistic_fit-0008-wq3_brv0` | `ce447337129dfacc6a91c421c1ffbfa7e5c7b455` |
+| 3 | logistic_fit-0009 | REJECTED | REJECTED | True | 1 | 1.260 | 1.432 | `q4-cwd-r3-logistic_fit-0009-4mbjd5xh` | `72fdb0ac15ffc3e7565c56dfce35b62cdb420c48` |
+| 3 | logistic_fit-0010 | ACCEPTED | ACCEPTED | True | 0 | 2.488 | 2.653 | `q4-cwd-r3-logistic_fit-0010-e2q_acn_` | `4c56d29a71735a7f3e7fe96d7e9f10f586249c1c` |
+| 3 | logistic_fit-0011 | REJECTED | REJECTED | True | 1 | 1.131 | 1.309 | `q4-cwd-r3-logistic_fit-0011-wqsdtine` | `23dfd1e147fbef21ce4af11c1b86a13413a9df79` |
+| 3 | logistic_fit-0012 | ACCEPTED | ACCEPTED | True | 0 | 2.482 | 2.657 | `q4-cwd-r3-logistic_fit-0012-db96yf7v` | `39f6ee8e6544f7dc193aae2c2a46da16e5364e87` |
+| 3 | logistic_fit-0013 | ACCEPTED | ACCEPTED | True | 0 | 2.476 | 2.645 | `q4-cwd-r3-logistic_fit-0013-s4xgx266` | `4854773002fb8e2a8c1ff309864b1b515ce17ddc` |
+| 3 | logistic_fit-0014 | ACCEPTED | ACCEPTED | True | 0 | 2.421 | 2.589 | `q4-cwd-r3-logistic_fit-0014-v5pm8a19` | `fa6d16a24dad91f4210e2ecae389788a2942a0ef` |
+| 3 | logistic_fit-0015 | ACCEPTED | ACCEPTED | True | 0 | 2.630 | 2.808 | `q4-cwd-r3-logistic_fit-0015-r9bn51is` | `fec7e1d3df1a9255534d293708559657161eaac9` |
+| 3 | logistic_fit-0016 | ACCEPTED | ACCEPTED | True | 0 | 3.008 | 3.193 | `q4-cwd-r3-logistic_fit-0016-cd6mmr0o` | `4b8c70dffe6a956878d532caf38ae475a3421881` |
+
+Every invocation used a distinct new temporary parent and a new `pilot-fresh-*` clone. Comparisons cover full verdict.json excluding only verified_at, plus committed receipt identity. Native macOS filesystem policy denied original checkout/run/state contents to each cloned verifier and its descendants; trusted code/checker came from the prepared state snapshot, not the worker branch. All clones were removed after checking.
+
+## Original stability during fresh rounds
+
+Original verdict files intentionally changed during current-version re-verification. The following SHA-256 hashes were captured afterward and stayed unchanged through all clone rounds. Task statuses/attempts/slots/PIDs also stayed unchanged during that phase. Secret bytes were unchanged and are not printed.
+
+| Task | Current original verdict SHA-256 |
+| --- | --- |
+| logistic_fit-0002 | `39668263c7e80bb6516d675167e968594ac0b3f779d49a2e192c025c4d9caa2b` |
+| logistic_fit-0003 | `4bbf64591444a47b66c8b7be2062ff70b8a4cc8f5387e853816dfd247c2aa36b` |
+| logistic_fit-0004 | `dee136fa4114a02361d21cc79fb68ecc86dd3b8871b9959944b11b0b9e5b69a8` |
+| logistic_fit-0005 | `c249a201f7667de1aa5ad90f70ce4d562f0ad51ecf2f8cac970afc0fa7bc54bf` |
+| logistic_fit-0006 | `fccfd044817e3c1eb9b5fcf4a3d513fd010a3378c8ab65a87c0bba3da5996647` |
+| logistic_fit-0007 | `1f4460920670e83108dd7b965f78bbc528d9fe3911e4bd280a7b5728119b5fe7` |
+| logistic_fit-0008 | `9e58bf9933ee6a14f9700a866e54827a91138bad9f67f4cd45c5edb85b6e819a` |
+| logistic_fit-0009 | `d98d7d5ccaaad80264dc1d0c52ade4202e27b1106eae4a66592fb942688d8823` |
+| logistic_fit-0010 | `a82075037a1515102ba43e4ee565bf7bc80440ba85b541bb5750589137476f8c` |
+| logistic_fit-0011 | `98a5610706fe77fb873a59a2aad2af2612d788741b9e0c22352b542781dd3691` |
+| logistic_fit-0012 | `9648f6331e669c8969b19221615ba6b06617dc5679c185777cf1b42dc9c55c3d` |
+| logistic_fit-0013 | `da2abb247319c221b6959a7903a6cdb9d83eac1c9568a5932b39f64bffee3a0d` |
+| logistic_fit-0014 | `7c8aeeb41992e2de0833caa2fafe3e0226a2b57a07188f75524727949eb68275` |
+| logistic_fit-0015 | `b10b88b9dd049cec5f02c656c42a0a040d92d92555aab96599b583ff4c80ce96` |
+| logistic_fit-0016 | `b1b931ca82e0a28457b9039fbc9509ad5e0d0a01ff0580e54e5ac97e995adaa5` |
+
+## Preserved rejections
+
+0009 remains REJECTED for the same outside-scope source files; the scope rule was not loosened. 0003 remains REJECTED for its blocked result, and 0011 remains REJECTED for its r error. Each was reproduced in every round. Earlier Q4 attempt 1 remains failed; attempt 2 and the 0011/0012 supplement remain preserved above.
 
 ````
 
