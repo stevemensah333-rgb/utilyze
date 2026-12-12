@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import secrets
 import subprocess
@@ -62,9 +63,12 @@ def _float(environ: Mapping[str, str], var: str, default: float) -> float:
     if raw is None:
         return default
     try:
-        return float(raw)
+        value = float(raw)
     except ValueError:
         raise ConfigError(f"{var} must be a number, got {raw!r}") from None
+    if not math.isfinite(value):
+        raise ConfigError(f"{var} must be finite, got {raw!r}")
+    return value
 
 
 def _optional_str(environ: Mapping[str, str], var: str, default: str) -> str | None:
@@ -126,6 +130,14 @@ def load_settings(environ: Mapping[str, str] | None = None, cwd: Path | None = N
     ):
         if p == repo_root or repo_root in p.parents:
             raise ConfigError(f"{label} {p} must be outside repo_root {repo_root}")
+    if (
+        worker_venv == state_dir
+        or worker_venv in state_dir.parents
+        or state_dir in worker_venv.parents
+    ):
+        raise ConfigError(
+            f"worker_venv {worker_venv} and state_dir {state_dir} must not contain each other"
+        )
     if env.get("PILOT_WORKER_PYTHON"):
         worker_python = _path(env["PILOT_WORKER_PYTHON"])
     else:
@@ -133,6 +145,15 @@ def load_settings(environ: Mapping[str, str] | None = None, cwd: Path | None = N
     sandbox = env.get("PILOT_SANDBOX", "workspace-write")
     if sandbox not in ALLOWED_SANDBOXES:
         raise ConfigError(f"PILOT_SANDBOX {sandbox!r} not allowed; use one of {ALLOWED_SANDBOXES}")
+    timeout_s = _float(env, "PILOT_TIMEOUT_S", 1200.0)
+    verify_timeout_s = _float(env, "PILOT_VERIFY_TIMEOUT_S", 300.0)
+    tolerance = _float(env, "PILOT_TOLERANCE", 0.05)
+    if timeout_s <= 0:
+        raise ConfigError(f"PILOT_TIMEOUT_S must be > 0, got {timeout_s}")
+    if verify_timeout_s <= 0:
+        raise ConfigError(f"PILOT_VERIFY_TIMEOUT_S must be > 0, got {verify_timeout_s}")
+    if not 0 < tolerance < 1:
+        raise ConfigError(f"PILOT_TOLERANCE must be > 0 and < 1, got {tolerance}")
     return Settings(
         repo_root=repo_root,
         state_dir=state_dir,
@@ -143,9 +164,9 @@ def load_settings(environ: Mapping[str, str] | None = None, cwd: Path | None = N
         model=_optional_str(env, "PILOT_MODEL", "gpt-6.1-sol"),
         reasoning_effort=_optional_str(env, "PILOT_REASONING_EFFORT", "medium"),
         sandbox=sandbox,
-        timeout_s=_float(env, "PILOT_TIMEOUT_S", 1200.0),
-        verify_timeout_s=_float(env, "PILOT_VERIFY_TIMEOUT_S", 300.0),
-        tolerance=_float(env, "PILOT_TOLERANCE", 0.05),
+        timeout_s=timeout_s,
+        verify_timeout_s=verify_timeout_s,
+        tolerance=tolerance,
     )
 
 
@@ -157,14 +178,23 @@ def _read_secret(path: Path) -> bytes:
 
 
 def ensure_secret(path: Path) -> bytes:
-    """Return the 32-byte HMAC secret at path, creating it (mode 0600) if missing."""
+    """Return the 32-byte HMAC secret at path, creating it (mode 0600) if missing.
+
+    The bytes are written to a temp file first and hard-linked to the final name, so a
+    reader never sees a partially written secret.
+    """
     if path.exists():
         return _read_secret(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(4)}.tmp")
+    fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     try:
-        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    except FileExistsError:
-        return _read_secret(path)
-    with os.fdopen(fd, "wb") as fh:
-        fh.write(secrets.token_bytes(32))
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(secrets.token_bytes(32))
+        try:
+            os.link(tmp, path)
+        except FileExistsError:
+            pass  # lost the race; the winner's file is complete
+    finally:
+        tmp.unlink(missing_ok=True)
     return _read_secret(path)

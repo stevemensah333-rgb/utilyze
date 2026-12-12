@@ -107,3 +107,74 @@ def test_ensure_secret_rejects_wrong_length(tmp_path):
     p.write_bytes(b"12345")
     with pytest.raises(ConfigError):
         ensure_secret(p)
+
+
+def test_worker_venv_inside_state_dir_rejected(tmp_path):
+    env = {"PILOT_STATE_DIR": str(tmp_path / "s"), "PILOT_WORKER_VENV": str(tmp_path / "s/venv")}
+    with pytest.raises(ConfigError, match="worker_venv"):
+        load_settings(env, cwd=REPO)
+
+
+def test_state_dir_inside_worker_venv_rejected(tmp_path):
+    env = {"PILOT_STATE_DIR": str(tmp_path / "v/s"), "PILOT_WORKER_VENV": str(tmp_path / "v")}
+    with pytest.raises(ConfigError, match="worker_venv"):
+        load_settings(env, cwd=REPO)
+
+
+def test_state_dir_equal_worker_venv_rejected(tmp_path):
+    env = {"PILOT_STATE_DIR": str(tmp_path / "v"), "PILOT_WORKER_VENV": str(tmp_path / "v")}
+    with pytest.raises(ConfigError, match="worker_venv"):
+        load_settings(env, cwd=REPO)
+
+
+@pytest.mark.parametrize(
+    "var,value",
+    [
+        ("PILOT_TIMEOUT_S", "nan"),
+        ("PILOT_TIMEOUT_S", "inf"),
+        ("PILOT_TIMEOUT_S", "0"),
+        ("PILOT_TIMEOUT_S", "-1"),
+        ("PILOT_VERIFY_TIMEOUT_S", "nan"),
+        ("PILOT_VERIFY_TIMEOUT_S", "0"),
+        ("PILOT_VERIFY_TIMEOUT_S", "-5"),
+        ("PILOT_TOLERANCE", "nan"),
+        ("PILOT_TOLERANCE", "inf"),
+        ("PILOT_TOLERANCE", "0"),
+        ("PILOT_TOLERANCE", "1"),
+        ("PILOT_TOLERANCE", "-0.1"),
+    ],
+)
+def test_bad_numeric_values_rejected(var, value):
+    with pytest.raises(ConfigError, match=var):
+        load_settings({var: value}, cwd=REPO)
+
+
+def test_ensure_secret_loser_never_sees_partial_file(tmp_path, monkeypatch):
+    path = tmp_path / "s/secret.key"
+    real_link = os.link
+    seen = []
+
+    def racing_link(src, dst, *a, **kw):
+        # Simulate a winner linking its complete file just before ours.
+        real_link(src, dst, *a, **kw)
+        seen.append(Path(dst).read_bytes())
+        return real_link(src, dst, *a, **kw)  # raises FileExistsError for the loser
+
+    monkeypatch.setattr(os, "link", racing_link)
+    got = ensure_secret(path)
+    assert len(got) == 32 and seen == [got]
+    assert [p.name for p in path.parent.iterdir()] == ["secret.key"]  # temp file removed
+
+
+def test_ensure_secret_never_exposes_short_file(tmp_path, monkeypatch):
+    path = tmp_path / "secret.key"
+    real_link = os.link
+    sizes = []
+
+    def spy(src, dst, *a, **kw):
+        sizes.append(Path(src).stat().st_size)
+        return real_link(src, dst, *a, **kw)
+
+    monkeypatch.setattr(os, "link", spy)
+    ensure_secret(path)
+    assert sizes == [32]  # fully written before it gets its final name
