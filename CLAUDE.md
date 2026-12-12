@@ -19,8 +19,10 @@ It is the source of truth. If this file and the spec disagree, the spec wins; te
    user's message says "live run approved". Real runs spend the team's shared usage allowance.
 2. **Zero incremental spend.** No API keys, no paid services, no cloud resources. Do not set
    `CODEX_API_KEY` unless the user tells you to.
-3. **No outward writes without asking:** no `git push`, no GitHub issues/PRs, no messages.
-   Local commits are fine.
+3. **No outward writes without asking**, with one exception. Local commits are fine. Pushing to
+   the existing private `origin` (stevemensah333-rgb/utilyze) is allowed after each completed step.
+   Never force-push, never change the repo's visibility, and never open PRs or issues or send
+   messages without asking.
 4. **Don't guess Codex CLI flags.** Use only flags listed in the spec's "Codex CLI facts"
    section or found in `docs/reference/codex-help.txt`. If something is missing, say so and stop.
 5. **Evidence before claims.** Never say a test, run or check "passed" without showing the command

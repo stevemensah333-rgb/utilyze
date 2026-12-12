@@ -60,6 +60,8 @@ Codex settings (also in `config.py`):
 - `model` = `gpt-6.1-sol` — passed with `-m` on every `exec` and `resume`. Default taken from
   `model` in `~/.codex/config.toml` on Stephen's host (read 2026-12-12); live runs ignore that file
   (see 5.4), so this setting is the only source of the model.
+- `reasoning_effort` = `medium` — passed as `-c model_reasoning_effort="medium"` on every `exec` and
+  `resume`. Default taken from `model_reasoning_effort` in the same file, for the same reason.
 
 ```
 goals.yaml --> admit.py --(admitted)--> queue.py (SQLite, ceiling 2) --> runner.py
@@ -151,6 +153,7 @@ The runner never decides whether a result is correct.
 
 Required fields: `task_id`, `goal_id`, `task_type`, `attempt`, `host`, `codex_version`
 (output of `codex --version`), `model` (the value passed with `-m`; nullable only while no model is pinned),
+`reasoning_effort` (the value passed with `-c model_reasoning_effort=...`; nullable),
 `codex_command` (argument list, prompt replaced by its SHA-256), `session_id` (nullable),
 `started_at`, `finished_at`, `duration_s`, `exit_code`, `exit_status` (`completed | failed | interrupted`),
 `usage` (object, fields nullable: `input_tokens`, `output_tokens`, `raw`), `changed_files`
@@ -194,7 +197,9 @@ set of event types (the help says only "Print events to stdout as JSONL"); that 
 is read-only (the help lists the modes but not the default); which sandbox a resumed session runs
 under, since `exec resume` takes no `--sandbox`; whether `codex exec resume -c sandbox_mode=...` (or
 another `-c` key) sets the sandbox for a resumed session (test in a live run before relying on it);
-and whether a sandboxed worker can execute an interpreter outside the worktree (5.6). The parser
+whether a sandboxed worker can execute an interpreter outside the worktree (5.6); and that
+`-c model_reasoning_effort=...` takes effect under `--ignore-user-config` (the probe run must confirm
+from events or output). The parser
 stores the raw events and treats these fields as optional.
 
 ### 5.8 Verifier (`verify.py`, separate process)
