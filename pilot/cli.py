@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import math
+import sqlite3
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -14,6 +16,7 @@ from pilot.goals import GoalsError, load_goals
 from pilot.queue import QueueError, Task, connect, list_tasks, next_task_id, submit
 from pilot.runner import RunnerError, build_invocation, run_once
 from pilot.verify import VerifyError, verify_task
+from pilot.worker_env import setup_worker_env
 
 EXPECTED_ERRORS = (GoalsError, QueueError, ConfigError, VerifyError, RunnerError)
 
@@ -36,9 +39,12 @@ def _seed(text: str) -> int:
 
 def _cost(text: str) -> float:
     try:
-        return float(text)
+        value = float(text)
     except ValueError:
         raise argparse.ArgumentTypeError(f"cost must be a number, got {text!r}") from None
+    if not math.isfinite(value):
+        raise argparse.ArgumentTypeError(f"cost must be finite, got {text!r}")
+    return value
 
 
 def cmd_submit(args: argparse.Namespace, settings: Settings) -> int:
@@ -137,6 +143,10 @@ def cmd_dry_run(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_setup_worker_env(args: argparse.Namespace, settings: Settings) -> int:
+    return setup_worker_env(settings)
+
+
 def build_parser() -> argparse.ArgumentParser:
     """One subparser per command; add new commands here (e.g. setup-worker-env)."""
     parser = _Parser(prog="pilot", description="Pilot 0 orchestrator")
@@ -167,6 +177,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=_seed, default=0)
     p.set_defaults(func=cmd_dry_run)
 
+    p = sub.add_parser("setup-worker-env", help="create the worker virtualenv")
+    p.set_defaults(func=cmd_setup_worker_env)
+
     return parser
 
 
@@ -178,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
     func: Callable[[argparse.Namespace, Settings], int] = args.func
     try:
         return func(args, load_settings())
-    except EXPECTED_ERRORS as exc:
+    except (*EXPECTED_ERRORS, OSError, sqlite3.Error) as exc:
         print(f"pilot: error: {exc}", file=sys.stderr)
         return 2
 

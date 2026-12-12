@@ -97,3 +97,33 @@ def test_goals_error_exit_2(temp_repo, capsys):
     (temp_repo / "goals.yaml").write_text("goals: nonsense\n", encoding="utf-8")
     assert main(submit_args("--seed", "1")) == 2
     assert capsys.readouterr().err.startswith("pilot: error: ")
+
+
+def test_setup_worker_env_wired(temp_repo, monkeypatch):
+    import pilot.cli as cli
+
+    monkeypatch.setattr(cli, "setup_worker_env", lambda settings: 7)
+    assert main(["setup-worker-env"]) == 7
+
+
+def test_oserror_and_sqlite_error_are_clean_errors(temp_repo, monkeypatch, capsys):
+    import sqlite3
+
+    import pilot.cli as cli
+
+    for exc in (PermissionError("denied"), sqlite3.OperationalError("db locked")):
+
+        def boom(settings, exc=exc):
+            raise exc
+
+        monkeypatch.setattr(cli, "setup_worker_env", boom)
+        assert main(["setup-worker-env"]) == 2
+        err = capsys.readouterr().err
+        assert err.startswith("pilot: error: ") and str(exc) in err
+        assert "Traceback" not in err
+
+
+def test_non_finite_cost_is_usage_error(temp_repo, capsys):
+    for bad in ("nan", "inf", "-inf"):
+        assert main(submit_args("--seed", "1", "--incremental-cost-usd", bad)) == 2
+        assert "pilot: error:" in capsys.readouterr().err
