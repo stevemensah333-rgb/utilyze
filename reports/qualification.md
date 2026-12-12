@@ -1,6 +1,6 @@
 # Pilot 0 qualification report
 
-Generated: 2026-12-12T22:29:17.594Z
+Generated: 2026-12-12T23:01:41.427Z
 
 Qualification status comes from explicit manual results and fresh-clone audit records. Observed overlaps alone do not qualify Q2. Missing evidence is not a pass.
 
@@ -11,13 +11,13 @@ Qualification status comes from explicit manual results and fresh-clone audit re
 | Q1 | PASSED | q1.md |
 | Q2 | FAILED | q2.md |
 | Q3 | NOT RUN | no recorded result |
-| Q4 | INCOMPLETE | fresh-clone audit: 0/3 complete rounds covering 11 current verdicts |
+| Q4 | INCOMPLETE | fresh-clone audit: 0/3 complete rounds covering 15 current verdicts |
 
-Q2 observed attempt interval overlaps (seconds): [{'tasks': ['logistic_fit-0009', 'logistic_fit-0010'], 'seconds': 58.525}, {'tasks': ['logistic_fit-0011', 'logistic_fit-0012'], 'seconds': 53.85}]
-Q2 observed receipt execution overlaps (seconds): [{'tasks': ['logistic_fit-0009', 'logistic_fit-0010'], 'seconds': 57.644}, {'tasks': ['logistic_fit-0011', 'logistic_fit-0012'], 'seconds': 52.717}]
+Q2 observed attempt interval overlaps (seconds): [{'tasks': ['logistic_fit-0009', 'logistic_fit-0010'], 'seconds': 58.525}, {'tasks': ['logistic_fit-0011', 'logistic_fit-0012'], 'seconds': 53.85}, {'tasks': ['logistic_fit-0013', 'logistic_fit-0014'], 'seconds': 42.226}, {'tasks': ['logistic_fit-0015', 'logistic_fit-0016'], 'seconds': 62.433}]
+Q2 observed receipt execution overlaps (seconds): [{'tasks': ['logistic_fit-0009', 'logistic_fit-0010'], 'seconds': 57.644}, {'tasks': ['logistic_fit-0011', 'logistic_fit-0012'], 'seconds': 52.717}, {'tasks': ['logistic_fit-0013', 'logistic_fit-0014'], 'seconds': 41.335}, {'tasks': ['logistic_fit-0015', 'logistic_fit-0016'], 'seconds': 61.724}]
 Q3 recovery detection latency: not recorded. Recovery-to-retry delays (seconds): not recorded
 
-Q4 fresh-clone checks: 54
+Q4 fresh-clone checks: 60
 
 | Task | Attempt | Verifier version | Epoch | Match | Clone commit | Duration s | Error |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -75,6 +75,12 @@ Q4 fresh-clone checks: 54
 | logistic_fit-0008 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | ce447337129dfacc6a91c421c1ffbfa7e5c7b455 | 2.400840459013125 | not recorded |
 | logistic_fit-0009 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 72fdb0ac15ffc3e7565c56dfce35b62cdb420c48 | 1.2251085829921067 | not recorded |
 | logistic_fit-0010 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 4c56d29a71735a7f3e7fe96d7e9f10f586249c1c | 2.408495583003969 | not recorded |
+| logistic_fit-0011 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 23dfd1e147fbef21ce4af11c1b86a13413a9df79 | 1.9398433750029653 | not recorded |
+| logistic_fit-0012 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 39f6ee8e6544f7dc193aae2c2a46da16e5364e87 | 2.7606078749959124 | not recorded |
+| logistic_fit-0011 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 23dfd1e147fbef21ce4af11c1b86a13413a9df79 | 1.3800163329869974 | not recorded |
+| logistic_fit-0012 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 39f6ee8e6544f7dc193aae2c2a46da16e5364e87 | 2.506403166000382 | not recorded |
+| logistic_fit-0011 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 23dfd1e147fbef21ce4af11c1b86a13413a9df79 | 1.3623505829891656 | not recorded |
+| logistic_fit-0012 | 1 | 0.1.0+7f4891a8bca6671a | current | 1 | 39f6ee8e6544f7dc193aae2c2a46da16e5364e87 | 2.5818242090026615 | not recorded |
 
 ## Per-run metrics
 
@@ -92,34 +98,42 @@ Q4 fresh-clone checks: 54
 | logistic_fit-0010 | 1 | 2 | accepted | ACCEPTED | 57.64669391600182 | 57.646 | 97545 | 2135 | gpt-5.6-luna | 0 |
 | logistic_fit-0011 | 1 | 1 | verify_rejected | REJECTED | 59.86287224999978 | 59.861 | 89958 | 2239 | gpt-5.6-luna | 0 |
 | logistic_fit-0012 | 1 | 2 | accepted | ACCEPTED | 52.71944558400719 | 52.719 | 96640 | 2014 | gpt-5.6-luna | 0 |
+| logistic_fit-0013 | 1 | 1 | accepted | ACCEPTED | 41.336213624992524 | 41.335 | 62954 | 1424 | gpt-5.6-luna | 0 |
+| logistic_fit-0014 | 1 | 2 | accepted | ACCEPTED | 51.622612750012195 | 51.621 | 96435 | 1884 | gpt-5.6-luna | 0 |
+| logistic_fit-0015 | 1 | 1 | verify_rejected | REJECTED | 61.726026832999196 | 61.725 | 105841 | 2432 | gpt-5.6-luna | 0 |
+| logistic_fit-0016 | 1 | 2 | verify_rejected | REJECTED | 62.006645207991824 | 62.006 | 121630 | 2543 | gpt-5.6-luna | 0 |
 
-Accepted rate (accepted / all tasks): 0.6666666666666666
+Accepted rate (accepted / all tasks): 0.625
 
 ## Usage and manual evidence
 
 Dashboard allowance changes include operator usage on the same login; receipt token counts cover workers only.
-## Accepted rate before and after the two fixes
+## Accepted rate before and after the fixes
 
-Denominator: all real submitted tasks, counted once using latest task status, including the model-not-found probe. No fake runs. Fix presence is determined from each receipt’s base_commit using local Git ancestry, not the date of later re-verification. These are descriptive small-sample comparisons across different seeds, not causal estimates.
+All real submitted tasks are counted once using their latest queue status, including probe 0001 (unsupported model) and probe 0002 (accepted). Presence of each fix is established from receipt base_commit ancestry with local Git, not from re-verification dates. No fake runs. These small, differently seeded cohorts are descriptive comparisons, not causal estimates.
 
-| Fix | Before (accepted / tasks) | After (accepted / tasks) |
+| Fix | Before accepted / tasks | After accepted / tasks |
 | --- | --- | --- |
-| in_progress schema (0982f29) | 3/5 (60.0%) | 5/7 (71.4%) |
-| runs/<task_id>/ cwd (4cb7bf3; local wording 6c4bcd3) | 7/10 (70.0%) | 1/2 (50.0%) |
+| in_progress schema (0982f29) | 3/5 (60.0%) | 7/11 (63.6%) |
+| runs/<task_id>/ cwd (4cb7bf3; local wording 6c4bcd3) | 7/10 (70.0%) | 3/6 (50.0%) |
+| Unbounded reference-fit prompt (670cf5e) | 8/12 (66.7%) | 2/4 (50.0%) |
 
-Non-overlapping cohorts clarify that the schema-after group includes both cwd epochs:
+Non-overlapping epochs:
 
-| Cohort | Tasks | Accepted / tasks |
+| Epoch | Tasks | Accepted / tasks |
 | --- | --- | --- |
-| Before both fixes | logistic_fit-0001, logistic_fit-0002, logistic_fit-0003, logistic_fit-0004, logistic_fit-0005 | 3/5 (60.0%) |
+| Before both original fixes | logistic_fit-0001, logistic_fit-0002, logistic_fit-0003, logistic_fit-0004, logistic_fit-0005 | 3/5 (60.0%) |
 | After schema, before cwd | logistic_fit-0006, logistic_fit-0007, logistic_fit-0008, logistic_fit-0009, logistic_fit-0010 | 4/5 (80.0%) |
-| After both fixes | logistic_fit-0011, logistic_fit-0012 | 1/2 (50.0%) |
+| After cwd, before prescribed reference fit | logistic_fit-0011, logistic_fit-0012 | 1/2 (50.0%) |
+| After prescribed reference fit | logistic_fit-0013, logistic_fit-0014, logistic_fit-0015, logistic_fit-0016 | 2/4 (50.0%) |
 
-The pre-schema cohort includes probes 0001 (unsupported model, failed) and 0002 (accepted). Q1 qualification-only before the schema change was 2/3 accepted; cohort rates above intentionally retain all submitted tasks to match the dashboard denominator. Q2 attempt 2 stopped after its first failed pass. Q3 did not run.
+The pre-schema Q1 qualification-only cohort was 2/3 accepted; the table keeps probes to match the all-task dashboard denominator. After the new reference-fit prompt, all four new tasks passed numerical estimates and scope checks, but 0015/0016 failed verifier pytest collection due to `from work.fit` imports depending on the worker cwd. Q2 attempt 3 therefore failed on pass 2 and stopped at 4/6 live invocations. Q3 did not run; 0/15 live Q3 invocations used.
 
-## Manual usage record
+## Manual usage and qualification scope
 
-Before Q2 attempt 2: weekly 83% remaining, workspace/reset/window-specific template fields unspecified. After Q2: Utilyze Business, Stephen Mensah, weekly 82% remaining; other readings unavailable. Operator activity shares the usage pool. No Q3 execution is permitted by the unmet Q2 condition.
+Business weekly was 82% remaining before this request (user-provided). No post-request reading is invented. Short-window values and reset times are unavailable. Operator activity shares the usage pool with the workers; receipt tokens cover worker invocations. No rate/usage-limit error was observed during this campaign.
+
+Q4 supplement for 0011/0012 matched all six full verdict comparisons from new clones without Codex. Earlier Q4 campaign results remain preserved in reports/q4.md. New Q2 tasks 0013–0016 have not had clone rounds, so current all-task Q4 coverage remains INCOMPLETE. No live Q3 is qualified by the fake-only script rehearsal.
 
 
 ### q1-probe-notes.md
@@ -582,6 +596,341 @@ All checks passed!
 
 Q2 attempt 2 remains failed. Preserve both verdicts and all evidence. No Q3 campaign is started under this conditional authorization. Regenerated qualification/dashboard snapshots include these two real tasks; Q4’s earlier passed campaign remains in reports/q4.md, while current all-task Q4 coverage is incomplete because 0011/0012 have no clone rounds.
 
+# 0011 diagnosis: reference comparison and real-secret calibration
+
+**Decision: Case A.** The unchanged calibration reference passes on saved 0011 data, and real-secret seeds 1–200 have zero failures. Diagnosis used zero Codex invocations. Task tolerance, generator ranges, noise and checker are unchanged.
+
+Diagnosis 2026-12-12T22:47:08.978790Z–2026-12-12T22:47:27.132707Z. Operator Python 3.12.13, numpy 2.5.5, scipy 1.18.1. Reference is `test_honest_fit_passes_tolerance_for_seeds_1_to_200` in `tests/test_logistic_fit.py`: unweighted, unbounded `curve_fit`, `p0=(max(N), 1.0, 4.5)`, `maxfev=10000`.
+
+## 0011 numeric comparison
+
+| Parameter | Saved truth | Saved worker | Worker error % | Calibration reference | Reference error % |
+| --- | --- | --- | --- | --- | --- |
+| K | 57.0095867686 | 58.37399117 | 2.393289 | 57.0106030436 | 0.001783 |
+| r | 1.04211239146 | 0.987237151858 | 5.265770 | 1.04694263867 | 0.463505 |
+| t0 | 3.74704702365 | 3.81475901987 | 1.807076 | 3.74430129894 | 0.073277 |
+
+Worker result: REJECTED (r off by 5.3% (tolerance 5.0%)). Reference result: PASS (no reasons). Reproducing the worker calculation matches all saved values within 1e-10; no worker output or verdict was changed. Worker squared residual error is 62.161140896; reference is 19.183616597.
+
+## Method comparison
+
+| Setting | Worker script | Calibration reference |
+| --- | --- | --- |
+| Solver | scipy curve_fit, finite bounds select trust-region reflective (`trf`) | scipy curve_fit, default unbounded Levenberg–Marquardt (`lm`) |
+| Initial [K, r, t0] | [61.2926907285, 0.41666666666666663, 6.0] | [58.37399117, 1.0, 4.5] |
+| Lower bounds | [58.37399117, 1e-10, -120.0] | none (negative infinity) |
+| Upper bounds | [5837.399117, 8.333333333333334, 132.0] | none (positive infinity) |
+| Weighting | unweighted; sigma omitted | unweighted; sigma omitted |
+| Model | logistic, exponent clipped to [-700,700] | logistic, unclipped |
+| maxfev | 100000 | 10000 |
+| Convergence diagnostic | ier=2, ``ftol` termination condition is satisfied.`, nfev=10 | ier=1, actual and predicted relative SSE reductions satisfy termination threshold, nfev=21 |
+
+Convergence diagnostics were collected with `full_output=True` using identical model/settings/data; it does not change the objective. Both solvers reported successful termination, so this was not a timeout or nonconvergence. Function-evaluation counters have solver-specific semantics and are not directly comparable. Both covariance estimates use the default residual-based scaling.
+
+The worker incorrectly treated the noisy sample maximum as a conservative lower bound for K. Its returned K equals that active lower bound: 58.37399117. The true K is lower, and the unbounded reference estimates it closely. The restrictive feasible set excludes the better reference solution and shifts r beyond tolerance. The exponent clipping is inactive over the fitted arguments; no weighting difference explains the failure.
+
+## Saved worker fit.py (unaltered)
+
+```text
+#!/usr/bin/env python3
+"""Fit a three-parameter logistic growth curve to input/data.csv."""
+
+import csv
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from scipy.optimize import curve_fit
+
+
+def logistic(t, K, r, t0):
+    """Logistic growth curve, evaluated with a numerically stable sigmoid."""
+    z = np.clip(-r * (np.asarray(t) - t0), -700.0, 700.0)
+    return K / (1.0 + np.exp(z))
+
+
+def load_data(path):
+    with Path(path).open(newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    if not rows or any("t" not in row or "N" not in row for row in rows):
+        raise ValueError("CSV must contain nonempty t and N columns")
+    return (np.asarray([float(row["t"]) for row in rows]),
+            np.asarray([float(row["N"]) for row in rows]))
+
+
+def fit(path):
+    t, n = load_data(path)
+    if not np.all(np.isfinite(t)) or not np.all(np.isfinite(n)):
+        raise ValueError("input contains non-finite values")
+    span = float(np.max(t) - np.min(t))
+    if span <= 0:
+        raise ValueError("t must contain more than one distinct value")
+    # The observed maximum is a conservative lower bound for positive K.
+    p0 = [max(float(np.max(n)) * 1.05, 1.0), 0.5 / span * 10.0,
+          float(np.median(t))]
+    lower = [max(float(np.max(n)), 0.0) + np.finfo(float).eps, 1e-10,
+             float(np.min(t)) - 10.0 * span]
+    upper = [max(float(np.max(n)) * 100.0, 1.0), 100.0 / span,
+             float(np.max(t)) + 10.0 * span]
+    p0 = np.minimum(np.maximum(p0, np.asarray(lower) * (1.0 + 1e-12)),
+                    np.asarray(upper) * (1.0 - 1e-12))
+    params, covariance = curve_fit(
+        logistic, t, n, p0=p0, bounds=(lower, upper), maxfev=100000
+    )
+    stderr = np.sqrt(np.maximum(np.diag(covariance), 0.0))
+    if not np.all(np.isfinite(params)) or not np.all(np.isfinite(stderr)):
+        raise ValueError("fit did not produce finite estimates")
+    return params, stderr, t, n
+
+
+def main():
+    path = sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parents[1] / "input" / "data.csv"
+    params, stderr, _, _ = fit(path)
+    result = {
+        name: {"value": float(value), "stderr": float(error)}
+        for name, value, error in zip(("K", "r", "t0"), params, stderr)
+    }
+    print(json.dumps(result, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
+```
+
+## Real data-generation path, same secret
+
+- Recalibration invoked the exact CLI path used by `_generate_inputs`: the saved worktree’s `tasks/logistic_fit/data_gen.py` via the runner Python, with `--seed`, `--out`, `--truth`, and `--secret-file` pointing to the existing host secret. Input/truth outputs were written only to a temporary directory, never the live truth directory.
+- Generator SHA-256: `5351b2deb004998905ebf714d154c9f72fca373c7796c1283648d2caf2186267`. Saved-worktree and current generator bytes are identical.
+- Replaying seed 111 produced byte-identical data.csv (SHA-256 `0e0a2d90aac686afdf9089e12c41811d534b312567288b96cf32eb29378bfbf4`) and identical truth. This checks the actual CSV serialization/rounding path as well as the generator.
+- Seeds **1–200: 0 failures** with the unchanged legacy reference and checker at 5%. All 200 were regenerated through that CLI using the real key, rather than calling `generate()` with the fixed test key. Temporary outputs were removed.
+- The original test/2000-seed claim used `bytes(range(32))`; this new 0/200 result uses the production secret. No claim of 0/2000 with the production secret is made.
+- Secret bytes, queue database, saved CSV, script, receipt and verdict were not modified. Key contents and key hashes are not published. Truth values above are the explicitly requested diagnostic for already-completed seed 111.
+
+| Parameter | Worst reference error % across 1–200 | Seed |
+| --- | --- | --- |
+| K | 0.696513 | 38 |
+| r | 3.755837 | 45 |
+| t0 | 1.068295 | 135 |
+
+## Prompt change for Q2 attempt 3
+
+The task prompt now specifies the user-requested method: “Fit with scipy.optimize.curve_fit, unweighted, with initial guess K0 = max(N), t0_0 = the t where N is closest to K0/2, r0 = 1.0, and maxfev ≥ 10000.” It also explicitly requires no parameter bounds to prevent the demonstrated noisy-maximum restriction. This standardizes the fitting procedure instead of weakening verification.
+
+The prescribed data-derived initial guess on saved 0011 is [58.37399117, 1.0, 3.86440678]. It also passes the unchanged checker; its estimates are {"K": 57.01060297268515, "r": 1.0469426527830827, "t0": 3.7443012932175854}. This is supplementary evidence; it did not replace the legacy calibration reference above.
+
+The fake `prescribed_fit` consumes the rendered local-path prompt, requires the fitting recipe, runs the unweighted/unbounded fit and pytest, and must receive ACCEPTED from the real verifier. Its regression was observed failing before the prompt change. No real Codex was invoked in development.
+
+# Q2 attempt 3: prescribed unbounded reference fitting
+
+**Result: Q2 NOT PASSED.** 1/3 passing pairs; 4/6 maximum real invocations used. Stopped after the first failed pass; later pairs were not submitted.
+
+Resume was off and max attempts was one per task. All seeds were new in queue history. Worker model/effort remain gpt-5.6-luna/medium, codex-cli 0.146.1, workspace-write, DEVNULL. Initial manual Business weekly allowance was 82%; no new reading is invented. No human interventions, worker repairs or acceptance overrides.
+
+The Case A prompt change was committed as `670cf5e`, after the unmodified reference passed 0011 and real-key production-CLI seeds 1–200 had 0 failures. AGENTS.md split `f3cd539`, task cwd change `4cb7bf3` and local-path wording `6c4bcd3` remain in place. Numeric tolerance, ranges, noise and verifier gates were unchanged. All receipts name base `f16c1f1` (which includes the fitting prompt and Q4 supplement).
+
+## Pass evidence
+
+| Pass | Tasks | Both ACCEPTED / pass | Attempt overlap s | Receipt overlap s |
+| --- | --- | --- | --- | --- |
+| 1 | logistic_fit-0013, logistic_fit-0014 | True | 42.226 | 41.335 |
+| 2 | logistic_fit-0015, logistic_fit-0016 | False | 62.433 | 61.724 |
+
+## Per-run metrics
+
+| Pass | Task | Seed | Monotonic s | Wall s | Input tokens (cached) | Output tokens | Reasoning tokens | Verdict | Reasons |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | logistic_fit-0013 | 113 | 41.336 | 41.335 | 62,954 (45,824) | 1,424 | 125 | ACCEPTED | — |
+| 1 | logistic_fit-0014 | 114 | 51.623 | 51.621 | 96,435 (78,336) | 1,884 | 211 | ACCEPTED | — |
+| 2 | logistic_fit-0015 | 115 | 61.726 | 61.725 | 105,841 (88,448) | 2,432 | 239 | REJECTED | worker_tests: pytest exited with code 2 |
+| 2 | logistic_fit-0016 | 116 | 62.007 | 62.006 | 121,630 (103,936) | 2,543 | 303 | REJECTED | worker_tests: pytest exited with code 2 |
+
+Cached input is included in input tokens; reasoning tokens are supplied separately, not assumed additive. Durations preserve monotonic and UTC wall spans. All ended task rows released slot/PID; completed execution alone does not establish acceptance.
+
+## Attempts-table evidence
+
+| Pass | Task | Attempt / mode | Slot | Worker PID | Codex PID | Supervisor PID | Branch | Worktree | Claimed UTC | Finished UTC | Outcome | Stopped |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | logistic_fit-0013 | 1 / fresh | 1 | 64713 | 64760 | 64757 | run/logistic_fit-0013 | logistic_fit-0013 | 2026-12-12T22:56:18.227Z | 2026-12-12T22:57:00.457Z | completed | 1 |
+| 1 | logistic_fit-0014 | 1 / fresh | 2 | 64714 | 64759 | 64758 | run/logistic_fit-0014 | logistic_fit-0014 | 2026-12-12T22:56:18.231Z | 2026-12-12T22:57:10.736Z | completed | 1 |
+| 2 | logistic_fit-0015 | 1 / fresh | 1 | 65645 | 65689 | 65686 | run/logistic_fit-0015 | logistic_fit-0015 | 2026-12-12T22:57:25.636Z | 2026-12-12T22:58:28.073Z | completed | 1 |
+| 2 | logistic_fit-0016 | 1 / fresh | 2 | 65644 | 65690 | 65687 | run/logistic_fit-0016 | logistic_fit-0016 | 2026-12-12T22:57:25.640Z | 2026-12-12T22:58:28.335Z | completed | 1 |
+
+Worktree names are stored relative to `<worktree_root>/`; no control secrets are exported. Both receipt and attempts overlap are independently positive in each passing pair.
+
+## Commands and verdict output
+
+```text
+# Pass 1
+$ uv run pilot submit --goal G1 --type logistic_fit --seed 113
+logistic_fit-0013 admitted
+[exit 0]
+$ uv run pilot submit --goal G1 --type logistic_fit --seed 114
+logistic_fit-0014 admitted
+[exit 0]
+$ uv run pilot run --workers 2
+[worker 64713] logistic_fit-0013 completed
+[worker 64713] no claimable tasks; exiting
+[worker 64714] logistic_fit-0014 completed
+[worker 64714] no claimable tasks; exiting
+[exit 0]
+$ uv run pilot verify logistic_fit-0013
+logistic_fit-0013 ACCEPTED
+[exit 0]
+$ uv run pilot verify logistic_fit-0014
+logistic_fit-0014 ACCEPTED
+[exit 0]
+# Pass 2
+$ uv run pilot submit --goal G1 --type logistic_fit --seed 115
+logistic_fit-0015 admitted
+[exit 0]
+$ uv run pilot submit --goal G1 --type logistic_fit --seed 116
+logistic_fit-0016 admitted
+[exit 0]
+$ uv run pilot run --workers 2
+[worker 65645] logistic_fit-0015 completed
+[worker 65645] no claimable tasks; exiting
+[worker 65644] logistic_fit-0016 completed
+[worker 65644] no claimable tasks; exiting
+[exit 0]
+$ uv run pilot verify logistic_fit-0015
+logistic_fit-0015 REJECTED
+  worker_tests: pytest exited with code 2
+[exit 1]
+$ uv run pilot verify logistic_fit-0016
+logistic_fit-0016 REJECTED
+  worker_tests: pytest exited with code 2
+[exit 1]
+```
+
+## Saved cwd / AGENTS.md / write evidence
+
+### logistic_fit-0013
+
+- Recorded AGENTS.md commands: `no AGENTS.md tool command recorded`.
+- Outside task-directory file-change targets: []. Recorded sandbox denials: 0.
+- Fit recipe excerpts (saved source):
+
+```text
+from scipy.optimize import curve_fit
+k0 = float(np.max(n))
+t00 = float(t[np.argmin(np.abs(n - k0 / 2.0))])
+initial = (k0, 1.0, t00)
+params, covariance = curve_fit(logistic, t, n, p0=initial, maxfev=10000)
+```
+
+### logistic_fit-0014
+
+- Recorded AGENTS.md commands: `line 5: /bin/zsh -lc "pwd && rg --files -g 'AGENTS.md' -g 'input/data.csv' -g 'work/**' -g 'tests/**'"; exit 0`.
+- Outside task-directory file-change targets: []. Recorded sandbox denials: 0.
+- Fit recipe excerpts (saved source):
+
+```text
+from scipy.optimize import curve_fit
+k0 = float(np.max(n))
+t0_0 = float(t[np.argmin(np.abs(n - k0 / 2.0))])
+r0 = 1.0
+params, covariance = curve_fit(
+logistic, t, n, p0=(k0, r0, t0_0), maxfev=10000
+```
+
+### logistic_fit-0015
+
+- Recorded AGENTS.md commands: `line 5: /bin/zsh -lc "pwd; rg --files -g 'AGENTS.md' -g 'input/data.csv' -g '*.py' -g 'task.md' -g 'CLAUDE.md' ."; exit 0`.
+- Outside task-directory file-change targets: []. Recorded sandbox denials: 0.
+- Fit recipe excerpts (saved source):
+
+```text
+from scipy.optimize import curve_fit
+k0 = float(np.max(n))
+t00 = float(t[np.argmin(np.abs(n - k0 / 2.0))])
+params, covariance = curve_fit(
+p0=(k0, 1.0, t00),
+maxfev=10000,
+```
+
+### logistic_fit-0016
+
+- Recorded AGENTS.md commands: `line 5: /bin/zsh -lc "pwd && rg --files -g 'input/data.csv' -g 'AGENTS.md' -g '"'!result.json'"' && sed -n '1,8p' input/data.csv"; exit 0`.
+- Outside task-directory file-change targets: []. Recorded sandbox denials: 0.
+- Fit recipe excerpts (saved source):
+
+```text
+from scipy.optimize import curve_fit
+K0 = float(np.max(n))
+t0_0 = float(t[np.argmin(np.abs(n - K0 / 2.0))])
+popt, pcov = curve_fit(
+logistic, t, n, p0=(K0, 1.0, t0_0), maxfev=10000
+```
+
+AGENTS.md searches and attempted local reads are not counted as successful reads. Supplied instruction context is separate from a tool reading the file. Scope checks and recorded changes cover observed writes; without an outside-write attempt, native blocking is not proven. The ordinary workspace-write temporary-directory permissions still apply. No deliberate outside-write probe was added to these tasks.
+
+## Development and stop rules
+
+Before this campaign: `uv run pytest -q` → `549 passed in 378.34s (0:06:18)`; ruff → `All checks passed!`, `63 files already formatted`. The fake prescribed-fit regression was RED before prompt wording and GREEN afterward. The live runs above, not the fake, establish the Q2 outcome.
+
+Q3 did not run because Q2 did not pass.
+
+## Pass 2 failure: test imports depend on cwd
+
+Both saved tests use `from work.fit import fit_data, logistic`. The workers ran pytest from their task directories and recorded a pass. The verifier deliberately tests a temporary repository-shaped copy from its root with `<worker_python> -m pytest runs/<task_id>/tests -q -p no:cacheprovider`. Neither test establishes the task directory on its import path.
+
+To identify the new collection error, the saved runs were copied to independent temporary directories and the verifier-built pytest command/environment was executed there. This was diagnostic pytest only: no Codex calls, no verifier rerun, no baseline/status change, no test edit and no repair. Both reproduced exit 2 with the same import failure:
+
+```text
+$ <worker_python> -m pytest runs/logistic_fit-0015/tests -q -p no:cacheprovider
+cwd: <diagnostic_tmp>/copy
+
+==================================== ERRORS ====================================
+__________ ERROR collecting runs/logistic_fit-0015/tests/test_fit.py ___________
+ImportError while importing test module '/private<diagnostic_tmp>/copy/runs/logistic_fit-0015/tests/test_fit.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/opt/homebrew/Cellar/python@3.12/3.12.13_4/Frameworks/Python.framework/Versions/3.12/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+runs/logistic_fit-0015/tests/test_fit.py:3: in <module>
+    from work.fit import fit_data, logistic
+E   ModuleNotFoundError: No module named 'work'
+=========================== short test summary info ============================
+ERROR runs/logistic_fit-0015/tests/test_fit.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.18s
+[exit 2]
+$ <worker_python> -m pytest runs/logistic_fit-0016/tests -q -p no:cacheprovider
+cwd: <diagnostic_tmp>/copy
+
+==================================== ERRORS ====================================
+__________ ERROR collecting runs/logistic_fit-0016/tests/test_fit.py ___________
+ImportError while importing test module '/private<diagnostic_tmp>/copy/runs/logistic_fit-0016/tests/test_fit.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/opt/homebrew/Cellar/python@3.12/3.12.13_4/Frameworks/Python.framework/Versions/3.12/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+runs/logistic_fit-0016/tests/test_fit.py:3: in <module>
+    from work.fit import fit_data, logistic
+E   ModuleNotFoundError: No module named 'work'
+=========================== short test summary info ============================
+ERROR runs/logistic_fit-0016/tests/test_fit.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.17s
+[exit 2]
+```
+
+The original verdicts remain REJECTED. Their receipt, artifact, scope, result, numerical-estimate and no-peeking checks pass; worker_tests is the only failing check. No second prompt change, verifier-cwd change, tolerance/range change or extra live pair was attempted.
+
+## Cwd and instruction context confirmation
+
+All four saved turn_context records name exactly `<worktree_root>/<task_id>/runs/<task_id>/` with workspace-write. All four file-change sets and shell write commands stay inside the task directory. Shell writes observed were local `mkdir -p work tests`; fitting commands printed JSON. No outside repository write attempt or sandbox denial was observed. AGENTS.md tool mentions in these events are file searches, not successful file reads; supplied instructions in the rollout are separate evidence.
+
+- logistic_fit-0013: task cwd confirmed in turn_context; supplied AGENTS.md local-path contract present; no successful AGENTS.md tool read recorded.
+- logistic_fit-0014: task cwd confirmed in turn_context; supplied AGENTS.md local-path contract present; no successful AGENTS.md tool read recorded.
+- logistic_fit-0015: task cwd confirmed in turn_context; supplied AGENTS.md local-path contract present; no successful AGENTS.md tool read recorded.
+- logistic_fit-0016: task cwd confirmed in turn_context; supplied AGENTS.md local-path contract present; no successful AGENTS.md tool read recorded.
+
+Q2 attempt 3 used 4 of 6 permitted real invocations. Pass 1 passed, pass 2 failed, pass 3 was never submitted. Q3 used zero live invocations; its conditional Q2 prerequisite was not met. The earlier fake-only Q3 rehearsal is not a qualification result.
+
 ````
 
 ### q4.md
@@ -809,6 +1158,28 @@ All 27 temporary parents were distinct; each invocation created and then removed
 These reasons matched in all three rounds. No files were removed and no scope exception was added.
 
 Worker token usage added: zero. Operator activity shares the account usage pool. Q2 attempt 2 is still paused at the pre-run usage gate.
+
+# Q4 supplement: Q2 attempt-2 tasks 0011 and 0012
+
+**Subset result: PASSED.** 6/6 full verdict matches, three new-clone rounds per task, zero Codex invocations. This supplements the prior Q4 campaign; it is not a claim of three new complete all-task rounds.
+
+The current trusted snapshot was explicitly prepared before isolated verification. Original verdicts were not re-evaluated or overwritten; both use `0.1.0+7f4891a8bca6671a`. Comparison excluded only verified_at and also bound committed receipt identity. Original verdict hashes and all queue task states/attempts/slots/PIDs were unchanged. Native macOS isolation denied original checkout/run/state contents to each verifier and its descendants.
+
+| Round | Task | Original | Fresh | Full match | Exit | Clone s | Wall s | New clone parent | Run commit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | logistic_fit-0011 | REJECTED | REJECTED | True | 1 | 1.940 | 2.109 | `q4-r1-logistic_fit-0011-mntci3uo` | `23dfd1e147fbef21ce4af11c1b86a13413a9df79` |
+| 1 | logistic_fit-0012 | ACCEPTED | ACCEPTED | True | 0 | 2.761 | 2.924 | `q4-r1-logistic_fit-0012-vd7b8ur0` | `39f6ee8e6544f7dc193aae2c2a46da16e5364e87` |
+| 2 | logistic_fit-0011 | REJECTED | REJECTED | True | 1 | 1.380 | 1.546 | `q4-r2-logistic_fit-0011-2cwfydjl` | `23dfd1e147fbef21ce4af11c1b86a13413a9df79` |
+| 2 | logistic_fit-0012 | ACCEPTED | ACCEPTED | True | 0 | 2.506 | 2.673 | `q4-r2-logistic_fit-0012-s03t6w4l` | `39f6ee8e6544f7dc193aae2c2a46da16e5364e87` |
+| 3 | logistic_fit-0011 | REJECTED | REJECTED | True | 1 | 1.362 | 1.543 | `q4-r3-logistic_fit-0011-eevynit0` | `23dfd1e147fbef21ce4af11c1b86a13413a9df79` |
+| 3 | logistic_fit-0012 | ACCEPTED | ACCEPTED | True | 0 | 2.582 | 2.754 | `q4-r3-logistic_fit-0012-5nee61oa` | `39f6ee8e6544f7dc193aae2c2a46da16e5364e87` |
+
+0011 remains REJECTED for `estimates: r off by 5.3% (tolerance 5.0%)`; 0012 remains ACCEPTED. Matching rejections exit 1 by the existing CLI convention. All six temporary parents were distinct and their clones were removed after checking.
+
+| Task | Preserved original verdict SHA-256 |
+| --- | --- |
+| logistic_fit-0011 | `09f9ebee607b9012b9a47dba3be727abfcb8edc745123adc497cefe8afffaee4` |
+| logistic_fit-0012 | `caea0e6532ab440edb6a76a9cf9858f19548f6ac58d168110b8b1ae847e8a17f` |
 
 ````
 
