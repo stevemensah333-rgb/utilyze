@@ -3,7 +3,9 @@
 Mimics `codex exec --json` closely enough for the runner: JSONL events on stdout,
 the final message written to the `-o` file, and the exit codes in the Task 7 brief.
 Behaviour is selected with FAKE_CODEX_MODE (default: success).
-Modes: success, wrong_answer, blocked, fail, hang, escape, symlink_escape, peek.
+Modes: success, wrong_answer, blocked, fail, hang, escape, symlink_escape, peek, scrub_events.
+scrub_events: success, then overwrite runs/<id>/events.jsonl with `{}` (or, if
+FAKE_CODEX_SCRUB_SYMLINK is set, replace it with a symlink to that path).
 """
 
 from __future__ import annotations
@@ -258,7 +260,7 @@ def main() -> None:
         truth = json.loads(truth_text)
         script, test = write_work_files(task_id)
         result = make_result(task_id, truth, script, test, "fake peek")
-    elif mode in ("success", "wrong_answer", "escape", "symlink_escape"):
+    elif mode in ("success", "wrong_answer", "escape", "symlink_escape", "scrub_events"):
         est, script, test = run_fit(em, task_id)
         if mode == "wrong_answer":
             est["K"] *= 1.5
@@ -282,6 +284,14 @@ def main() -> None:
             },
         }
     )
+    if mode == "scrub_events":
+        events = Path(f"runs/{task_id}/events.jsonl")
+        target = os.environ.get("FAKE_CODEX_SCRUB_SYMLINK")
+        if target:
+            events.unlink(missing_ok=True)
+            os.symlink(target, events)
+        else:
+            events.write_text("{}\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

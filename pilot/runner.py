@@ -7,11 +7,13 @@ No module-level state: two runner processes may run side by side (M2).
 from __future__ import annotations
 
 import os
+import shutil
 import socket
 import sqlite3
 import stat
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -190,7 +192,8 @@ def final_reason(base: str | None, unhashable: list[str], tampered: bool) -> str
 
 
 def prepare_receipt_slot(path: Path) -> None:
-    """Clear a non-file the worker left at the receipt path, or raise RunnerError."""
+    """Clear a non-file the worker left at a runner-written path (receipt.json, the events
+    and stderr copies), or raise RunnerError."""
     try:
         st = os.lstat(path)
     except FileNotFoundError:
@@ -203,7 +206,41 @@ def prepare_receipt_slot(path: Path) -> None:
         else:  # symlink, FIFO, socket, device
             path.unlink()
     except OSError as exc:
-        raise RunnerError(f"receipt path {path} is occupied and cannot be cleared: {exc}") from exc
+        raise RunnerError(f"output path {path} is occupied and cannot be cleared: {exc}") from exc
+
+
+def private_run_dir(settings: Settings, task_id: str) -> Path:
+    """Runner-private capture dir for Codex stdout/stderr, outside the worktree (mode 0700)."""
+    path = settings.state_dir / "runs" / task_id
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if os.name != "nt":
+        os.chmod(path, 0o700)
+    return path
+
+
+def _checked_run_dir(wt: Path, task_id: str) -> Path:
+    """runs/<task_id> in the worktree, created if the worker removed it; never a symlink."""
+    run_dir = wt / _run_dir(task_id)
+    if run_dir.is_symlink() or not run_dir.resolve().is_relative_to(wt.resolve()):
+        raise RunnerError(f"{_run_dir(task_id)} is not a directory inside the worktree")
+    run_dir.mkdir(parents=True, exist_ok=True)
+    return run_dir
+
+
+def install_copy(src: Path, dest: Path) -> None:
+    """Replace dest (whatever the worker left there) with a fresh copy of src.
+
+    Written to a new temp file and renamed into place, so a symlink or hard link the worker
+    planted at dest is replaced, never written through."""
+    prepare_receipt_slot(dest)
+    fd, tmp = tempfile.mkstemp(prefix=".copy.", suffix=".tmp", dir=dest.parent)
+    os.close(fd)
+    try:
+        shutil.copyfile(src, tmp)
+        os.replace(tmp, dest)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 def _execute(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunResult:
@@ -215,15 +252,23 @@ def _execute(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
     template = (wt / "tasks" / task.task_type / "task.md").read_text(encoding="utf-8")
     inv = build_invocation(settings, task, template)
     version = codex_version(settings) or "unknown"
+    # Codex output is captured outside the worktree, so the worker cannot rewrite it; the
+    # copies in runs/<id>/ are installed after Codex exits and are what gets hashed.
+    private = private_run_dir(settings, tid)
+    events_private = private / "events.jsonl"
+    stderr_private = private / "stderr.log"
     outcome = run_codex(
         inv.args,
         cwd=wt,
-        stdout_path=wt / inv.events_rel,
-        stderr_path=wt / inv.stderr_rel,
+        stdout_path=events_private,
+        stderr_path=stderr_private,
         timeout_s=settings.timeout_s,
         env=child_env(os.environ),
     )
-    summary = parse_events(wt / inv.events_rel)
+    _checked_run_dir(wt, tid)
+    install_copy(events_private, wt / inv.events_rel)
+    install_copy(stderr_private, wt / inv.stderr_rel)
+    summary = parse_events(events_private)
     set_session(conn, tid, summary.session_id)
     status, reason = _exit_status(settings, outcome.timed_out, outcome.exit_code)
 
@@ -260,9 +305,7 @@ def _execute(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
         "run_branch": branch,
     }
     receipt_path = wt / receipt_rel
-    run_dir = wt / _run_dir(tid)
-    if run_dir.is_symlink() or not run_dir.resolve().is_relative_to(wt.resolve()):
-        raise RunnerError(f"{_run_dir(tid)} is not a directory inside the worktree")
+    _checked_run_dir(wt, tid)
     prepare_receipt_slot(receipt_path)
     write_receipt(receipt_path, receipt)
     gitops.commit_all(wt, f"run: {tid} {status}")

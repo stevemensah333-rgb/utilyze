@@ -332,3 +332,55 @@ def test_final_queue_transition_error_propagates(settings, conn, monkeypatch):
     add_task(conn)
     with pytest.raises(RuntimeError, match="db gone"):
         run_once(settings, conn)
+
+
+def test_events_captured_outside_worktree_and_copied_back(settings, conn, monkeypatch):
+    """I2: the worker cannot rewrite the events the runner parses and hashes."""
+    monkeypatch.setenv("FAKE_CODEX_MODE", "scrub_events")
+    add_task(conn)
+    r = run_once(settings, conn)
+    assert r.status == "completed"
+    private = settings.state_dir / "runs" / TID
+    assert (private / "events.jsonl").is_file() and (private / "stderr.log").is_file()
+    if os.name != "nt":
+        assert (private.stat().st_mode & 0o777) == 0o700
+    wt_events = r.worktree / "runs" / TID / "events.jsonl"
+    assert wt_events.read_bytes() == (private / "events.jsonl").read_bytes()
+    assert '"thread.started"' in wt_events.read_text("utf-8")
+    assert (r.worktree / "runs" / TID / "stderr.log").read_bytes() == (
+        private / "stderr.log"
+    ).read_bytes()
+    rec = receipt_of(r)
+    assert rec["session_id"] and rec["usage"]["input_tokens"] == 1234
+    assert git(["status", "--porcelain"], r.worktree) == ""
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symlinks need privileges on Windows")
+def test_events_copy_replaces_worker_symlink(settings, conn, monkeypatch, tmp_path):
+    monkeypatch.setenv("FAKE_CODEX_MODE", "scrub_events")
+    monkeypatch.setenv("FAKE_CODEX_SCRUB_SYMLINK", str(tmp_path / "outside.txt"))
+    (tmp_path / "outside.txt").write_text("outside\n")
+    add_task(conn)
+    r = run_once(settings, conn)
+    assert r.status == "completed"
+    wt_events = r.worktree / "runs" / TID / "events.jsonl"
+    assert not wt_events.is_symlink()
+    assert '"thread.started"' in wt_events.read_text("utf-8")
+    assert (tmp_path / "outside.txt").read_text() == "outside\n"
+
+
+def test_hang_events_copied_into_worktree(temp_repo, monkeypatch):
+    monkeypatch.setenv("PILOT_TIMEOUT_S", "2")
+    monkeypatch.setenv("FAKE_CODEX_MODE", "hang")
+    settings = load_settings()
+    conn = connect(settings.db_path)
+    try:
+        add_task(conn)
+        r = run_once(settings, conn)
+        assert r.status == "interrupted"
+        wt_events = r.worktree / "runs" / TID / "events.jsonl"
+        private = settings.state_dir / "runs" / TID / "events.jsonl"
+        assert wt_events.read_bytes() == private.read_bytes()
+        assert '"thread.started"' in wt_events.read_text("utf-8")
+    finally:
+        conn.close()
