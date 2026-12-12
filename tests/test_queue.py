@@ -110,12 +110,11 @@ def test_claim_none_when_empty(conn):
     assert claim(conn, pid=1, ceiling=2, now=NOW) is None
 
 
-def test_claim_custom_claimable(conn):
+def test_claim_retries_interrupted_with_attempt_2(conn):
     add(conn, 1)
     t = claim(conn, pid=1, ceiling=2, now=NOW)
     interrupt(conn, t.task_id, "died", NOW)
-    assert claim(conn, pid=1, ceiling=2, now=NOW) is None
-    again = claim(conn, pid=1, ceiling=2, now=NOW, claimable=("interrupted",))
+    again = claim(conn, pid=1, ceiling=2, now=NOW)
     assert (again.task_id, again.attempts) == (t.task_id, 2)
     assert (again.reason, again.finished_at) == (None, None)
 
@@ -197,7 +196,7 @@ def test_list_tasks_order_and_schema(conn):
     add(conn, 2, "2026-12-12T10:00:02.000Z")
     add(conn, 1, "2026-12-12T10:00:01.000Z")
     assert [t.task_id for t in list_tasks(conn)] == ["logistic_fit-0001", "logistic_fit-0002"]
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
 
 
 def test_claim_failure_inside_transaction_rolls_back_cleanly(conn):
@@ -205,7 +204,7 @@ def test_claim_failure_inside_transaction_rolls_back_cleanly(conn):
 
     add(conn, 1)
     with pytest.raises(sqlite3.Error):
-        claim(conn, pid=1, ceiling=2, now=NOW, claimable=(object(),))
+        claim(conn, pid=object(), ceiling=2, now=NOW)
     assert not conn.in_transaction
     assert claim(conn, pid=1, ceiling=2, now=NOW).task_id == "logistic_fit-0001"
 
@@ -245,3 +244,148 @@ def test_safe_reason():
     assert safe_reason(BAD) == "runs/x/bad\\xff"
     assert safe_reason(None) is None
     safe_reason("\ud800").encode("utf-8")
+
+
+def test_v1_db_migrates_to_v2(tmp_path):
+    import sqlite3
+
+    from pilot.queue import _SCHEMA
+
+    path = tmp_path / "v1.db"
+    old = sqlite3.connect(path)
+    old.execute(_SCHEMA)
+    old.execute("PRAGMA user_version=1")
+    old.close()
+    c = connect(path)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert c.execute("SELECT * FROM runs").fetchall() == []
+    c.execute("PRAGMA user_version=3")
+    c.close()
+    c = connect(path)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 3
+    c.close()
+
+
+def test_claim_inserts_attempt_row(conn):
+    from pilot.queue import latest_attempt
+
+    tid = add(conn, 1)
+    claim(conn, pid=123, ceiling=2, now=NOW)
+    a = latest_attempt(conn, tid)
+    assert (a.attempt, a.slot, a.worker_pid, a.branch, a.worktree, a.mode) == (
+        1,
+        1,
+        123,
+        "run/logistic_fit-0001",
+        "logistic_fit-0001",
+        "fresh",
+    )
+    assert a.codex_pid is None and a.claimed_at == NOW and a.outcome is None
+
+
+def test_claim_skips_interrupted_at_max(conn):
+    tid = add(conn, 1)
+    for _ in range(2):
+        assert claim(conn, pid=1, ceiling=2, now=NOW)
+        interrupt(conn, tid, "timeout", NOW)
+    assert claim(conn, pid=1, ceiling=2, now=NOW) is None
+
+
+def test_claim_goal_limit(conn):
+    add(conn, 1)
+    add(conn, 2)
+    assert claim(conn, pid=1, ceiling=2, now=NOW, goal_limits={"G1": 1})
+    assert claim(conn, pid=2, ceiling=2, now=NOW, goal_limits={"G1": 1}) is None
+    submit(conn, "other", TaskRequest("G2", "logistic_fit", {"seed": 9}, 0), OK, NOW)
+    assert claim(conn, pid=2, ceiling=2, now=NOW, goal_limits={"G1": 1}).task_id == "other"
+    submit(conn, "third", TaskRequest("G3", "logistic_fit", {"seed": 10}, 0), OK, NOW)
+    assert claim(conn, pid=3, ceiling=2, now=NOW) is None
+
+
+def test_interrupt_if_pid_mismatch_returns_none(conn):
+    from pilot.queue import interrupt_if
+
+    tid = add(conn, 1)
+    claim(conn, pid=123, ceiling=2, now=NOW)
+    assert interrupt_if(conn, tid, pid=124, reason="dead", now=NOW) is None
+    assert get(conn, tid).status == "running"
+    assert interrupt_if(conn, tid, pid=123, reason="dead", now=NOW).status == "interrupted"
+    assert interrupt_if(conn, tid, pid=123, reason="dead", now=NOW) is None
+
+
+def test_fail_if_interrupted_final(conn):
+    from pilot.queue import fail_if_interrupted_final
+
+    tid = add(conn, 1)
+    claim(conn, pid=1, ceiling=2, now=NOW)
+    interrupt(conn, tid, "timeout after 3.0s", NOW)
+    assert fail_if_interrupted_final(conn, tid, 2, NOW) is None
+    claim(conn, pid=1, ceiling=2, now=NOW)
+    interrupt(conn, tid, "timeout after 3.0s", NOW)
+    t = fail_if_interrupted_final(conn, tid, 2, NOW)
+    assert t.status == "failed"
+    assert t.reason == "attempt 2 of 2 interrupted: timeout after 3.0s"
+
+
+def test_finish_updates_attempt_row(conn):
+    from pilot.queue import latest_attempt, list_attempts, running_rows, update_attempt
+
+    tid = add(conn, 1)
+    claim(conn, pid=1, ceiling=2, now=NOW)
+    assert [t.task_id for t in running_rows(conn)] == [tid]
+    update_attempt(conn, tid, 1, codex_pid=42)
+    assert latest_attempt(conn, tid).codex_pid == 42
+    with pytest.raises(QueueError):
+        update_attempt(conn, tid, 1, worker_pid=99)
+    complete(conn, tid, NOW)
+    a = latest_attempt(conn, tid)
+    assert a.outcome == "completed" and a.finished_at == NOW
+    assert list_attempts(conn) == [a] and list_attempts(conn, tid) == [a]
+    assert running_rows(conn) == []
+
+
+def _slot_worker(db):
+    import os
+    import time
+
+    from pilot.clock import utc_now
+    from pilot.queue import running_rows
+
+    c = connect(Path(db))
+    for _ in range(10):
+        t = claim(c, pid=os.getpid(), ceiling=2, now=utc_now())
+        active = running_rows(c)
+        assert len(active) <= 2 and len({a.slot for a in active}) == len(active)
+        if t:
+            time.sleep(0.02)
+            complete(c, t.task_id, utc_now())
+        else:
+            time.sleep(0.02)
+    c.close()
+
+
+def test_concurrent_claims_unique_slots(tmp_path):
+    from pilot.queue import list_attempts
+
+    db = tmp_path / "q.db"
+    c = connect(db)
+    for n in range(1, 7):
+        add(c, n)
+    ctx = multiprocessing.get_context("spawn")
+    procs = [ctx.Process(target=_slot_worker, args=(str(db),)) for _ in range(2)]
+    for p in procs:
+        p.start()
+    for p in procs:
+        p.join(30)
+        assert p.exitcode == 0
+    attempts = list_attempts(c)
+    assert len(attempts) == 6
+    for a in attempts:
+        for b in attempts:
+            if (
+                a.task_id != b.task_id
+                and a.claimed_at < b.finished_at
+                and b.claimed_at < a.finished_at
+            ):
+                assert a.slot != b.slot
+    c.close()

@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from pilot.admit import Decision, TaskRequest
+from pilot.config import MAX_ATTEMPTS
+from pilot.naming import attempt_names
 
 STATUSES = (
     "rejected",
@@ -80,6 +84,53 @@ class Task:
     finished_at: str | None
 
 
+@dataclass(frozen=True)
+class Attempt:
+    task_id: str
+    attempt: int
+    mode: str
+    branch: str
+    worktree: str
+    slot: int
+    worker_pid: int
+    codex_pid: int | None
+    claimed_at: str
+    finished_at: str | None
+    outcome: str | None
+
+
+_RUN_COLUMNS = (
+    "task_id, attempt, mode, branch, worktree, slot, worker_pid, "
+    "codex_pid, claimed_at, finished_at, outcome"
+)
+_RUN_SCHEMA = """
+CREATE TABLE IF NOT EXISTS runs (
+    task_id TEXT NOT NULL, attempt INTEGER NOT NULL,
+    mode TEXT NOT NULL CHECK(mode IN ('fresh','resume')),
+    branch TEXT NOT NULL, worktree TEXT NOT NULL, slot INTEGER NOT NULL,
+    worker_pid INTEGER NOT NULL, codex_pid INTEGER,
+    claimed_at TEXT NOT NULL, finished_at TEXT, outcome TEXT,
+    PRIMARY KEY(task_id, attempt)
+)
+"""
+
+
+@contextmanager
+def transaction(conn: sqlite3.Connection) -> Iterator[None]:
+    """One writer lock for a whole state change, also usable inside recovery's lock."""
+    owner = not conn.in_transaction
+    if owner:
+        conn.execute("BEGIN IMMEDIATE")
+    try:
+        yield
+        if owner:
+            conn.execute("COMMIT")
+    except BaseException:
+        if owner and conn.in_transaction:
+            conn.execute("ROLLBACK")
+        raise
+
+
 def _row_to_task(row: tuple) -> Task:
     (task_id, goal_id, task_type, params_json, status, reason, attempts) = row[:7]
     slot, pid, session_id, created_at, claimed_at, finished_at = row[7:]
@@ -107,7 +158,9 @@ def connect(db_path: Path) -> sqlite3.Connection:
     conn.execute("PRAGMA busy_timeout=5000")
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute(_SCHEMA)
-    conn.execute("PRAGMA user_version = 1")
+    conn.execute(_RUN_SCHEMA)
+    if conn.execute("PRAGMA user_version").fetchone()[0] < 2:
+        conn.execute("PRAGMA user_version = 2")
     return conn
 
 
@@ -155,36 +208,117 @@ def claim(
     pid: int,
     ceiling: int,
     now: str,
-    claimable: tuple[str, ...] = ("admitted",),
+    goal_limits: Mapping[str, int] | None = None,
+    max_attempts: int = MAX_ATTEMPTS,
 ) -> Task | None:
-    conn.execute("BEGIN IMMEDIATE")
-    try:
-        running = conn.execute("SELECT slot FROM tasks WHERE status = 'running'").fetchall()
+    with transaction(conn):
+        running = running_rows(conn)
         if len(running) >= ceiling:
-            conn.execute("COMMIT")
             return None
-        held = {s for (s,) in running}
+        held = {t.slot for t in running}
         slot = next(s for s in range(1, ceiling + 1) if s not in held)
-        marks = ",".join("?" for _ in claimable)
-        row = conn.execute(
-            f"SELECT task_id FROM tasks WHERE status IN ({marks}) "
-            "ORDER BY created_at, task_id LIMIT 1",
-            claimable,
-        ).fetchone()
-        if row is None:
-            conn.execute("COMMIT")
+        rows = conn.execute(
+            f"SELECT {_COLUMNS} FROM tasks WHERE status = 'admitted' "
+            "OR (status = 'interrupted' AND attempts < ?) ORDER BY created_at, task_id",
+            (max_attempts,),
+        ).fetchall()
+        for row in rows:
+            task = _row_to_task(row)
+            limit = (goal_limits or {}).get(task.goal_id)
+            if limit is None or sum(t.goal_id == task.goal_id for t in running) < limit:
+                break
+        else:
             return None
         conn.execute(
             "UPDATE tasks SET status = 'running', slot = ?, pid = ?, claimed_at = ?, "
             "attempts = attempts + 1, reason = NULL, finished_at = NULL WHERE task_id = ?",
-            (slot, pid, now, row[0]),
+            (slot, pid, now, task.task_id),
         )
-        conn.execute("COMMIT")
-    except BaseException:
-        if conn.in_transaction:
-            conn.execute("ROLLBACK")
-        raise
-    return get(conn, row[0])
+        branch, dirname = attempt_names(task.task_id, task.attempts + 1)
+        conn.execute(
+            "INSERT INTO runs (task_id, attempt, mode, branch, worktree, slot, worker_pid, "
+            "claimed_at) VALUES (?, ?, 'fresh', ?, ?, ?, ?, ?)",
+            (task.task_id, task.attempts + 1, branch, dirname, slot, pid, now),
+        )
+        return get(conn, task.task_id)
+
+
+def update_attempt(conn: sqlite3.Connection, task_id: str, attempt: int, **fields) -> None:
+    if not fields or not set(fields) <= {"mode", "branch", "worktree", "codex_pid"}:
+        raise QueueError("invalid attempt update columns")
+    assignments = ", ".join(f"{key} = ?" for key in fields)
+    cur = conn.execute(
+        f"UPDATE runs SET {assignments} WHERE task_id = ? AND attempt = ?",
+        (*fields.values(), task_id, attempt),
+    )
+    if cur.rowcount == 0:
+        raise QueueError(f"unknown attempt {task_id}/{attempt}")
+
+
+def finish_attempt(
+    conn: sqlite3.Connection, task_id: str, attempt: int, outcome: str, now: str
+) -> None:
+    if outcome not in ("completed", "failed", "interrupted"):
+        raise QueueError(f"invalid attempt outcome {outcome}")
+    conn.execute(
+        "UPDATE runs SET outcome = ?, finished_at = ? WHERE task_id = ? AND attempt = ?",
+        (outcome, now, task_id, attempt),
+    )
+
+
+def list_attempts(conn: sqlite3.Connection, task_id: str | None = None) -> list[Attempt]:
+    where = " WHERE task_id = ?" if task_id is not None else ""
+    rows = conn.execute(
+        f"SELECT {_RUN_COLUMNS} FROM runs{where} ORDER BY task_id, attempt",
+        (task_id,) if task_id is not None else (),
+    ).fetchall()
+    return [Attempt(*r) for r in rows]
+
+
+def latest_attempt(conn: sqlite3.Connection, task_id: str) -> Attempt | None:
+    row = conn.execute(
+        f"SELECT {_RUN_COLUMNS} FROM runs WHERE task_id = ? ORDER BY attempt DESC LIMIT 1",
+        (task_id,),
+    ).fetchone()
+    return Attempt(*row) if row else None
+
+
+def running_rows(conn: sqlite3.Connection) -> list[Task]:
+    return [
+        _row_to_task(r)
+        for r in conn.execute(
+            f"SELECT {_COLUMNS} FROM tasks WHERE status = 'running' ORDER BY created_at, task_id"
+        ).fetchall()
+    ]
+
+
+def interrupt_if(
+    conn: sqlite3.Connection, task_id: str, *, pid: int, reason: str, now: str
+) -> Task | None:
+    with transaction(conn):
+        current = get(conn, task_id)
+        if current.status != "running" or current.pid != pid:
+            return None
+        return interrupt(conn, task_id, reason, now)
+
+
+def fail_if_interrupted_final(
+    conn: sqlite3.Connection, task_id: str, max_attempts: int, now: str
+) -> Task | None:
+    with transaction(conn):
+        current = get(conn, task_id)
+        if current.status != "interrupted" or current.attempts < max_attempts:
+            return None
+        reason = f"attempt {current.attempts} of {max_attempts} interrupted: {current.reason}"
+        result = _transition(
+            conn,
+            task_id,
+            ("interrupted",),
+            "status = ?, reason = ?, finished_at = ?",
+            ("failed", safe_reason(reason), now),
+        )
+        finish_attempt(conn, task_id, current.attempts, "failed", now)
+        return result
 
 
 def set_session(conn: sqlite3.Connection, task_id: str, session_id: str | None) -> None:
@@ -214,13 +348,16 @@ def _transition(
 
 
 def _finish(conn: sqlite3.Connection, task_id: str, status: str, reason: str | None, now: str):
-    return _transition(
-        conn,
-        task_id,
-        ("running",),
-        "status = ?, reason = ?, finished_at = ?, pid = NULL, slot = NULL",
-        (status, safe_reason(reason), now),
-    )
+    with transaction(conn):
+        task = _transition(
+            conn,
+            task_id,
+            ("running",),
+            "status = ?, reason = ?, finished_at = ?, pid = NULL, slot = NULL",
+            (status, safe_reason(reason), now),
+        )
+        finish_attempt(conn, task_id, task.attempts, status, now)
+        return task
 
 
 def complete(conn: sqlite3.Connection, task_id: str, now: str, reason: str | None = None) -> Task:
