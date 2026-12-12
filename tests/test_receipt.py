@@ -141,3 +141,88 @@ def test_write_receipt_writes_canonical(tmp_path):
     assert raw == (json.dumps(d, indent=2, sort_keys=True) + "\n").encode()
     assert b"\r" not in raw
     assert json.loads(raw) == copy.deepcopy(d)
+
+
+def test_schema_required_equals_required_fields():
+    from pilot import config
+
+    schema = json.loads(config.schema_path("receipt.schema.json").read_text("utf-8"))
+    assert len(schema["required"]) == len(REQUIRED_FIELDS)
+    assert set(schema["required"]) == set(REQUIRED_FIELDS)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ("model",),
+        ("reasoning_effort",),
+        ("session_id",),
+        ("result_path",),
+        ("exit_code",),
+        ("usage", "input_tokens"),
+        ("usage", "output_tokens"),
+        ("usage", "raw"),
+    ],
+)
+def test_nullable_fields_accept_null(path):
+    d = sample()
+    target = d
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = None
+    validate_receipt(d)
+
+
+@pytest.mark.parametrize(
+    ("setter", "label"),
+    [
+        (lambda d: d.__setitem__("base_commit", "b" * 40 + "\n"), "base_commit"),
+        (lambda d: d["artifacts"][0].__setitem__("sha256", "a" * 64 + "\n"), "sha256"),
+        (lambda d: d.__setitem__("started_at", "2026-12-12T10:00:00Z\n"), "started_at"),
+        (lambda d: d.__setitem__("finished_at", "2026-12-12T10:00:00Z\n"), "finished_at"),
+    ],
+)
+def test_trailing_newline_rejected(setter, label):
+    d = sample()
+    setter(d)
+    with pytest.raises(ReceiptError):
+        validate_receipt(d)
+
+
+@pytest.mark.parametrize("bad", ["C:\\x", "..\\x"])
+def test_list_artifacts_rejects_windows_escape(tmp_path, bad):
+    with pytest.raises(ReceiptError):
+        list_artifacts(tmp_path, [bad])
+
+
+def test_list_artifacts_missing_file(tmp_path):
+    with pytest.raises(ReceiptError, match="artifact not found: nope.txt"):
+        list_artifacts(tmp_path, ["nope.txt"])
+
+
+def test_list_artifacts_directory_not_file(tmp_path):
+    (tmp_path / "d").mkdir()
+    with pytest.raises(ReceiptError, match="artifact not found: d"):
+        list_artifacts(tmp_path, ["d"])
+
+
+def test_list_artifacts_symlink_escape(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    (tmp_path / "secret.txt").write_bytes(b"x")
+    try:
+        (root / "link.txt").symlink_to(tmp_path / "secret.txt")
+    except OSError:
+        pytest.skip("symlinks unavailable")
+    with pytest.raises(ReceiptError, match="outside"):
+        list_artifacts(root, ["link.txt"])
+
+
+def test_write_receipt_nan_raises_no_file(tmp_path):
+    d = sample()
+    d["duration_s"] = float("nan")
+    p = tmp_path / "receipt.json"
+    with pytest.raises(ReceiptError):
+        write_receipt(p, d)
+    assert not p.exists()
+    assert list(tmp_path.iterdir()) == []

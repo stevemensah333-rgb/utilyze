@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import tempfile
 from collections.abc import Iterable
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
@@ -40,7 +42,12 @@ def list_artifacts(root: Path, rel_paths: Iterable[str]) -> list[dict]:
         if p.is_absolute() or (len(norm) > 1 and norm[1] == ":") or ".." in p.parts:
             raise ReceiptError(f"artifact path not allowed: {rel!r}")
         posix = p.as_posix()
-        out[posix] = sha256_file(Path(root) / posix)
+        full = Path(root) / posix
+        if not full.is_file():
+            raise ReceiptError(f"artifact not found: {rel}")
+        if not full.resolve().is_relative_to(Path(root).resolve()):
+            raise ReceiptError(f"artifact resolves outside root: {rel}")
+        out[posix] = sha256_file(full)
     return [{"path": k, "sha256": out[k]} for k in sorted(out)]
 
 
@@ -63,8 +70,17 @@ def validate_receipt(data: dict) -> None:
 
 def write_receipt(path: Path, data: dict) -> None:
     validate_receipt(data)
+    try:
+        text = json.dumps(data, indent=2, sort_keys=True, allow_nan=False) + "\n"
+    except ValueError as exc:
+        raise ReceiptError(f"receipt not serialisable: {exc}") from exc
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(data, indent=2, sort_keys=True) + "\n"
-    with path.open("w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
