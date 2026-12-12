@@ -35,7 +35,9 @@ def test_fresh_clone_matches_without_changing_original(setup, monkeypatch, mode,
         assert checkout != wt and checkout.is_dir()
         assert (checkout / ".git").is_dir()
         assert not (checkout / ".git/objects/info/alternates").exists()
-        assert git(["rev-parse", "HEAD"], checkout).strip() == git(["rev-parse", "HEAD"], wt).strip()
+        assert (
+            git(["rev-parse", "HEAD"], checkout).strip() == git(["rev-parse", "HEAD"], wt).strip()
+        )
         observed.append(checkout)
         return real_verify(settings, conn, task_id, checkout, **kwargs)
 
@@ -99,3 +101,54 @@ def test_missing_run_branch_records_failed_q4_without_changing_task(setup):
     assert get(conn, TID) == task
     assert (wt / f"runs/{TID}/verdict.json").is_file()
     assert conn.execute("select matches from fresh_verifications").fetchall() == [(0,)]
+    from pilot.reporting import collect_snapshot
+
+    assert collect_snapshot(settings)["qualifications"]["Q4"]["status"] == "FAILED"
+
+
+def test_fresh_clone_selects_latest_retry_branch(setup, monkeypatch):
+    from dataclasses import replace
+
+    from pilot.admit import Decision, TaskRequest
+    from pilot.fresh_verify import verify_fresh
+    from pilot.queue import submit
+    from pilot.runner import run_once
+
+    settings, conn = setup
+    submit(
+        conn,
+        TID,
+        TaskRequest("G1", "logistic_fit", {"seed": 3}, 0),
+        Decision(True, ()),
+        "2026-12-12T10:00:00Z",
+    )
+    monkeypatch.setenv("FAKE_CODEX_MODE", "hang")
+    first = run_once(replace(settings, timeout_s=0.6), conn)
+    assert first.status == "interrupted"
+    monkeypatch.setenv("FAKE_CODEX_MODE", "success")
+    second = run_once(settings, conn)
+    assert second.status == "completed"
+    verify_task(settings, conn, TID)
+    result = verify_fresh(settings, conn, TID)
+    assert result["matches"]
+    assert result["run_commit"] == git(["rev-parse", f"run/{TID}.a2"], settings.repo_root).strip()
+    assert conn.execute("select attempt,branch from fresh_verifications").fetchone() == (
+        2,
+        f"run/{TID}.a2",
+    )
+
+
+def test_dirty_original_receipt_cannot_reuse_committed_q4_proof(setup):
+    from pilot.fresh_verify import verify_fresh
+
+    settings, conn = setup
+    wt = make_run(settings, conn)
+    verify_task(settings, conn, TID)
+    path = wt / f"runs/{TID}/receipt.json"
+    receipt = json.loads(path.read_text())
+    receipt["model"] = "edited-after-commit"
+    path.write_text(json.dumps(receipt))
+    before = path.read_bytes(), get(conn, TID)
+    result = verify_fresh(settings, conn, TID)
+    assert not result["matches"]
+    assert (path.read_bytes(), get(conn, TID)) == before

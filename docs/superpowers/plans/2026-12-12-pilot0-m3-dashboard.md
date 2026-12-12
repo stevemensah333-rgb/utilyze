@@ -31,28 +31,53 @@
 
 Files: pilot/fresh_verify.py; pilot/verify.py optional record=False; pilot/cli.py; tests/test_fresh_verify.py.
 Interfaces: verify_fresh(settings, conn, task_id) returns result containing original/fresh verdict, match, commit, elapsed time. SQLite fresh_verifications stores audit rows. CLI verify --fresh-clone conflicts with --checkout.
-- [ ] RED: fake accepted/rejected originals reproduce from independent clone; originals remain unchanged; missing original and drift/missing branch fail.
-- [ ] Implement local no-hardlink/no-alternate clone, detached commit checkout, disabled hooks, bounded subprocesses/temp cleanup. Compare every verdict field except verified_at. Record matches/mismatches, never overwrite task status.
-- [ ] GREEN: targeted tests and CLI exit/output checks; commit.
+- [x] RED: fake accepted/rejected originals reproduce from independent clone; originals remain unchanged; missing original and drift/missing branch fail.
+- [x] Implement local no-hardlink/no-alternate clone, detached commit checkout, disabled hooks, bounded subprocesses/temp cleanup. Compare every verdict field except verified_at. Record matches/mismatches, never overwrite task status.
+- [x] GREEN: targeted tests and CLI exit/output checks; commit.
 
 ### Task 2: Read-only snapshot and qualification report
 
 Files: pilot/reporting.py; pilot/cli.py; tests/test_reporting.py.
 Interfaces: collect_snapshot(settings) returns task/attempt rows, qualification summaries, warnings and source reports. write_report(settings, ...) writes reports/qualification.md.
-- [ ] RED: read-only absent/legacy/current DB; attempt-specific receipts; malformed/symlink artifacts; latest Q1/Q2 and three consecutive Q4 matches; duration/token/overlap/retry metrics; home redaction.
-- [ ] Implement bounded no-follow reads, read-only consistent SQLite snapshot, explicit statuses/missing measurements. Include human-intervention annotations and usage notes passed manually to report command, plus original manual report evidence.
-- [ ] GREEN: report CLI/default output tests; commit.
+- [x] RED: read-only absent/legacy/current DB; attempt-specific receipts; malformed/symlink artifacts; latest Q1/Q2 and three complete consecutive Q4 rounds covering every current verdict; duration/token/overlap/retry metrics; home redaction.
+- [x] Implement bounded no-follow reads, read-only consistent SQLite snapshot, explicit statuses/missing measurements. Include human-intervention annotations and usage notes passed manually to report command, plus original manual report evidence.
+- [x] GREEN: report CLI/default output tests; commit.
 
 ### Task 3: Static HTML dashboard
 
 Files: pilot/dashboard.py; pilot/cli.py; tests/test_dashboard.py.
 Interfaces: write_dashboard(settings) writes reports/dashboard.html from shared snapshot.
-- [ ] RED: fake accepted/rejected/failed/interrupted tasks; summaries/table/detail panels; payload escaping and all home redaction; no active/network elements; unchanged input DB/evidence.
-- [ ] Implement semantic HTML with summary cards, horizontally scrollable task table and visible per-task detail sections. Inline CSS only, no external resources or script.
-- [ ] GREEN: render snapshot and CLI tests; generate actual local dashboard and qualification report without running/verifying live workers.
+- [x] RED: fake accepted/rejected/failed/interrupted tasks; summaries/table/detail panels; payload escaping and all home redaction; no active/network elements; unchanged input DB/evidence.
+- [x] Implement semantic HTML with summary cards, horizontally scrollable task table and visible per-task detail sections. Inline CSS only, no external resources or script.
+- [x] GREEN: render snapshot and CLI tests; generate actual local dashboard and qualification report without running/verifying live workers.
 
 ### Task 4: Review and delivery
 
-- [ ] Independent requesting-code-review, address findings with regressions.
-- [ ] Full pytest and ruff check/format; record output and HTML path; inspect generated artifact.
-- [ ] Commit generated report/dashboard (redacted), push feat/pilot0-m3-dashboard; do not merge. Keep Q2 attempt 2 paused.
+- [x] Independent requesting-code-review, address findings with regressions.
+- [x] Full pytest and ruff check/format; record output and HTML path; inspect generated artifact.
+- [x] Commit generated report/dashboard (redacted), push feat/pilot0-m3-dashboard; do not merge. Keep Q2 attempt 2 paused.
+
+## Delivery evidence
+
+```text
+$ uv run pytest -q
+530 passed in 325.90s (0:05:25)
+$ uv run ruff check . && uv run ruff format --check .
+All checks passed!
+57 files already formatted
+```
+
+The independent review found Q4 coverage and escaped-home-path redaction gaps. Both were
+reproduced RED and fixed; the focused fresh-clone/report/dashboard suite then ran 25 tests
+in 42.78 seconds. The full suite above includes those regressions. Q4 now requires three
+complete rounds covering every current saved verdict, bound to task/attempt/branch and the
+receipt/semantic-verdict fingerprint. Dirty original receipts cannot reuse committed proofs.
+
+Generated `reports/qualification.md` and `reports/dashboard.html` from existing saved evidence,
+without executing a live worker or verifier. The queue SHA-256 was unchanged. HTML inspection
+confirmed no active/external elements, control tokens or unredacted current home prefix.
+The HTML is 89,198 UTF-8 bytes. Current outcomes are Q1 PASSED, Q2 FAILED, Q3/Q4 NOT RUN;
+development fake results are not promoted into live qualification. Business 47% was recorded
+as a manual reading with unspecified window/time; Q2 attempt 2 remains paused.
+
+Delivery is on `feat/pilot0-m3-dashboard`; main is not merged or changed by this task.

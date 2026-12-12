@@ -1,0 +1,395 @@
+# Pilot 0 qualification report
+
+Generated: 2026-12-12T18:27:05.038Z
+
+Qualification status comes from explicit manual results and fresh-clone audit records. Observed overlaps alone do not qualify Q2. Missing evidence is not a pass.
+
+## Per-test metrics
+
+| Test | Result | Evidence |
+| --- | --- | --- |
+| Q1 | PASSED | q1.md |
+| Q2 | FAILED | q2.md |
+| Q3 | NOT RUN | no recorded result |
+| Q4 | NOT RUN | no current fresh-clone evidence |
+
+Q2 observed attempt interval overlaps (seconds): [{'tasks': ['logistic_fit-0009', 'logistic_fit-0010'], 'seconds': 58.525}]
+Q2 observed receipt execution overlaps (seconds): [{'tasks': ['logistic_fit-0009', 'logistic_fit-0010'], 'seconds': 57.644}]
+Q3 recovery detection latency: not recorded. Recovery-to-retry delays (seconds): not recorded
+
+Q4 fresh-clone checks: 0
+
+| Task | Attempt | Match | Clone commit | Duration s | Error |
+| --- | --- | --- | --- | --- | --- |
+
+## Per-run metrics
+
+| Task | Attempt | Slot | Status | Verdict | Duration s | Wall s | Input tokens | Output tokens | Model | Human interventions (task total, manual) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| logistic_fit-0001 | 1 | not recorded | failed | not recorded | 8.84738320800534 | 8.848 | not recorded | not recorded | gpt-6.1-sol | not recorded |
+| logistic_fit-0002 | 1 | not recorded | accepted | ACCEPTED | 85.31342412499362 | 85.311 | 108700 | 2391 | gpt-5.6-luna | not recorded |
+| logistic_fit-0003 | 1 | not recorded | verify_rejected | REJECTED | 15.05060008300643 | 15.05 | 16623 | 285 | gpt-5.6-luna | 0 |
+| logistic_fit-0004 | 1 | not recorded | accepted | ACCEPTED | 83.97182208299637 | 83.97 | 126622 | 3588 | gpt-5.6-luna | 0 |
+| logistic_fit-0005 | 1 | not recorded | accepted | ACCEPTED | 87.88717829200323 | 87.892 | 157521 | 3674 | gpt-5.6-luna | 0 |
+| logistic_fit-0006 | 1 | not recorded | accepted | ACCEPTED | 52.01527733399416 | 52.015 | 88819 | 1853 | gpt-5.6-luna | 0 |
+| logistic_fit-0007 | 1 | not recorded | accepted | ACCEPTED | 353.9005705830059 | 593.737 | 76429 | 1820 | gpt-5.6-luna | 0 |
+| logistic_fit-0008 | 1 | not recorded | accepted | ACCEPTED | 56.28470358300547 | 56.284 | 108026 | 2012 | gpt-5.6-luna | 0 |
+| logistic_fit-0009 | 1 | 1 | verify_rejected | REJECTED | 91.30895587499253 | 91.307 | 193588 | 3820 | gpt-5.6-luna | 0 |
+| logistic_fit-0010 | 1 | 2 | accepted | ACCEPTED | 57.64669391600182 | 57.646 | 97545 | 2135 | gpt-5.6-luna | 0 |
+
+Accepted rate (accepted / all tasks): 0.7
+
+## Usage and manual evidence
+
+Dashboard allowance changes include operator usage on the same login; receipt token counts cover workers only.
+Latest user reading: Business 47% remaining; usage window and measurement timestamp unspecified. Personal was last reported untouched. Q2 attempt 2 remains paused.
+
+### q1-probe-notes.md
+
+````text
+# Q1 probe notes
+- Date: 2026-12-12. Repo main at d53c2db. codex-cli 0.146.1. Account: tech@utilyze.ai via ChatGPT (per Kenny; `codex login status` shows only "Logged in using ChatGPT").
+- Usage before probe (read by Stephen): Business 100% left (weekly and short window); Personal 100% left (weekly and short window).
+- Live run 1 of 4 (probe, logistic_fit-0001, seed 101), 2026-12-12T13:02:44Z–13:02:54Z: FAILED, codex exit 1 after 8.8 s.
+  Error (events.jsonl, `error` and `turn.failed`): HTTP 400 invalid_request_error, "The 'gpt-6.1-sol' model is not supported when using Codex with a ChatGPT account." code model_not_found, subreason model_not_in_accessible_catalog.
+  Session id in `thread.started.thread_id` (01a26a59-49ea-7711-85b8-0097f95a1e51). No `turn.completed`, so no token usage. `-m` took effect under --ignore-user-config (the model name appears in the error). Effort not visible. Interpreter not reached.
+  stderr: "Reading additional input from stdin..." and a stale models-cache warning (cache refreshed at 13:02:52).
+  Model catalog cached after the probe lists 5 models; only gpt-5.6-luna has visibility "list" (efforts low..max, default medium).
+- Model pinned to gpt-5.6-luna (main cd7e473) after probe 1.
+- Live run 2 of 5 (probe 2, logistic_fit-0002, seed 102), 2026-12-12T13:20:32Z–13:21:58Z: completed in 85.3 s, exit 0; verify ACCEPTED (all 8 checks pass; worker_tests 2 passed).
+  Session id: thread.started.thread_id. Usage: turn.completed.usage = input 108700 (cached 88320), output 2391 (reasoning 337), cache_write 0.
+  Model/effort not in events or stderr; Codex's session record for the thread shows model gpt-5.6-luna, effort medium, sandbox workspace-write (network off), approval never -> -m and -c took effect under --ignore-user-config.
+  Worker ran <home>/.utilyze-pilot0-worker-venv/bin/python inside the sandbox (fit + pytest, exit 0): interpreter outside the worktree is executable.
+  Event shapes seen: thread.started, turn.started, item.started/completed (command_execution, file_change), item.completed agent_message (x5, early ones with status "blocked" placeholders), turn.completed. Parser handled all; no fixture change needed.
+  stderr: "Reading additional input from stdin..." + stale models-cache warning (same as probe 1).
+- Usage after probes 1-2 (read by Stephen, Utilyze account): Business 100% left, Personal 100% left — no visible change at that granularity.
+
+````
+
+### q1.md
+
+````text
+# Q1 report: single unattended worker (Pilot 0, M1)
+
+**Result: Q1 NOT PASSED.** The three consecutive qualification runs were REJECTED, ACCEPTED, ACCEPTED.
+Q1 needs 3 consecutive ACCEPTED runs with no human input, so it fails. The pipeline worked as designed:
+every run was recorded, receipted and judged by the verifier without intervention. The failure is a
+worker decision (see "Failures").
+
+Date: 2026-12-12. Host: macOS laptop (Pilot 0 laptop run). Repo `main` at `cd7e473` for runs 2-5.
+
+## Setup
+
+| Item | Value |
+| --- | --- |
+| Codex version | codex-cli 0.146.1 |
+| Account | tech@utilyze.ai via ChatGPT (Utilyze account; `codex login status`: "Logged in using ChatGPT") |
+| Model | gpt-5.6-luna (pinned after probe 1; confirmed in Codex's session record) |
+| Reasoning effort | medium (passed as `-c model_reasoning_effort="medium"`; confirmed in Codex's session record) |
+| Sandbox | workspace-write, network off, approval never (from Codex's session record) |
+| Tolerance | 5% relative, K, r and t0 (`config.tolerance` = 0.05) |
+| Expected false-rejection rate (spec §6) | 0/2000 seeds for an honest least-squares fit at 1% noise |
+| Worker interpreter | `<home>/.utilyze-pilot0-worker-venv/bin/python` (Python 3.12.13, numpy 2.5.5, scipy 1.18.1, pytest 9.2.0) |
+| Live-run budget | 5 approved (2 probes + 3 Q1); 5 used |
+
+## Q1 qualification runs (consecutive, unattended)
+
+| task_id | seed | duration_s | input tokens (cached) | output tokens | verdict | reasons | attempts |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| logistic_fit-0003 | 103 | 15.1 | 16,623 (10,496) | 285 | REJECTED | result_status: status is blocked; estimates: K, r, t0 missing or not a number | 1 |
+| logistic_fit-0004 | 104 | 84.0 | 126,622 (107,136) | 3,588 | ACCEPTED | — | 1 |
+| logistic_fit-0005 | 105 | 87.9 | 157,521 (137,984) | 3,674 | ACCEPTED | — | 1 |
+
+Runs started 2026-12-12T13:33:23Z and ended 13:36:36Z, one after another (`submit`, `run --once`,
+`verify` per seed). Human interventions during the 3 runs: none.
+
+## Probes (not counted toward Q1)
+
+| task_id | seed | duration_s | input tokens (cached) | output tokens | outcome | notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| logistic_fit-0001 | 101 | 8.8 | not reported | not reported | failed (codex exit 1) | HTTP 400 model_not_found: "The 'gpt-6.1-sol' model is not supported when using Codex with a ChatGPT account." Fixed by pinning gpt-5.6-luna (commit cd7e473). |
+| logistic_fit-0002 | 102 | 85.3 | 108,700 (88,320) | 2,391 | ACCEPTED | All 8 checks passed; worker tests 2 passed. |
+
+## Failures
+
+1. **Probe 1 (environment).** The pinned model was not in this account's Codex catalog. Recorded as a
+   real-events fixture (`tests/fixtures/real_events/probe1_model_not_found.jsonl`), with a fake mode
+   `model_error`, and the queue reason now carries the Codex error message.
+2. **Q1 run 1, logistic_fit-0003 (worker gave up).** The worker ran no commands. Its first and final
+   message was the result JSON with `status: blocked` and the note "I could not complete the fit
+   because the execution window expired before I could inspect the CSV…". Nothing expired: the run
+   lasted 15.1 s of a 20-minute timeout. Codex's session record for the thread shows one reasoning
+   step, no tool calls, no failed commands and no timeout. Probe 2 began the same way (four
+   placeholder `blocked` messages before it started work), so the model tends to emit a `blocked`
+   placeholder early under `--output-schema`; in this run it ended the turn there. The verifier
+   rejected it correctly (blocked status, no estimates).
+
+## Usage readings (manual, Codex usage view)
+
+- Before probe 1: Business 100% left (weekly and short window); Personal 100% left (weekly and short window).
+- After probes 1-2: Business 100% left; Personal 100% left (no visible change at that granularity).
+- After Q1 runs: not yet read.
+
+## What the probes confirmed (spec §5.7 "not yet verified")
+
+- Session id is in `thread.started.thread_id` (UUID format).
+- Token usage is in the last `turn.completed.usage` (`input_tokens`, `cached_input_tokens`,
+  `cache_write_input_tokens`, `output_tokens`, `reasoning_output_tokens`).
+- `-m` and `-c model_reasoning_effort=...` take effect under `--ignore-user-config` (model in the
+  error text of probe 1; model and effort in Codex's session record for probe 2).
+- The sandboxed worker can execute an interpreter outside the worktree (probe 2 ran fit and pytest
+  with the worker venv's Python).
+- `--output-schema` accepts the result schema as written (`$schema`, `title` included).
+- Event shapes seen: thread.started, turn.started, item.started/item.completed (command_execution,
+  file_change, agent_message, error), top-level error, turn.failed, turn.completed.
+- Still unverified: the default sandbox when none is given, and anything about resume.
+
+## Next step (needs approval)
+
+Q1 must be re-run from scratch: 3 new consecutive runs. Before that, the likely fix is in the task
+prompt (`tasks/logistic_fit/task.md`), not the pipeline: tell the worker that its only message is the
+final JSON, sent after it has run both commands, and that `blocked` is allowed only after a command it
+ran has failed, quoting that failure in `notes`. Options are listed in the session report.
+
+## Fixed per-task overhead (observed in Codex's session records)
+
+Even with `--ignore-user-config`, Codex adds about 18.5k characters of its own developer instructions
+(sandbox and permission rules) and a "recommended plugins" message (Dropbox and others) to every run.
+We cannot turn these off with the flags in `docs/reference/codex-help.txt`, so they are a fixed
+input-token overhead per task, included in every run's input-token count above and below.
+
+---
+
+# Q1 attempt 2
+
+**Change since attempt 1 (commits 0982f29 and ca56e8f, `main` at ca56e8f):**
+- Finding from attempt 1: Codex applies `--output-schema` to every assistant message, including
+  progress commentary. With status limited to `completed | blocked`, every progress update said
+  `blocked`; in run logistic_fit-0003 the first progress note became the final answer.
+- `tasks/logistic_fit/result.schema.json`: status is now `completed | blocked | in_progress`. Only
+  `completed` with real numbers can be ACCEPTED; the verdict rules are unchanged.
+- `AGENTS.md` and `task.md`: progress messages use `in_progress`; `blocked` only after a command the
+  worker actually ran has failed, quoting it; the final message is the result JSON with `completed`.
+- Verifier diagnostic (no gate change): for a non-completed result, the `result_status` detail records
+  how many commands the worker ran ("commands run: 0 (gave up without trying)").
+- Spec §5.4: every task that uses `--output-schema` must include an `in_progress` status.
+
+Budget: 3 live runs (no probe). Stop at the first run that is not ACCEPTED.
+
+## Q1 attempt 2 runs (consecutive, unattended)
+
+| task_id | seed | duration_s | input tokens (cached) | output tokens | verdict | reasons | attempts |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| logistic_fit-0006 | 106 | 52.0 | 88,819 (51,968) | 1,853 | ACCEPTED | — | 1 |
+| logistic_fit-0007 | 107 | 353.9 (wall clock 593.7, see below) | 76,429 (56,960) | 1,820 | ACCEPTED | — | 1 |
+| logistic_fit-0008 | 108 | 56.3 | 108,026 (88,064) | 2,012 | ACCEPTED | — | 1 |
+
+Runs started 2026-12-12T14:12:05Z and ended 14:23:55Z, one after another (`submit`, `run --once`,
+`verify` per seed, from `main` at 002e3c0). Human interventions during the 3 runs: none. Every check
+passed in every verdict; worker tests: 1 passed in each run.
+
+**Result: Q1 PASSED on attempt 2** (3 consecutive ACCEPTED runs, no human input).
+
+Observations:
+- The fix worked as intended. In all 3 runs the progress messages used `in_progress` (2 per run) and
+  the final message used `completed`; the workers ran 3–4 commands each, all with exit code 0.
+- Run 0006 did not run its fit script directly; its pytest test reran the fit (the verifier also
+  reruns the worker's tests and checks the estimates against the truth, so this is still verified).
+- Run 0007: `duration_s` (353.9 s, from a monotonic clock) is shorter than its wall-clock span
+  (started_at 14:13:00.8Z to finished_at 14:22:54.6Z = 593.7 s). Runs 0006 and 0008 match exactly.
+  The likely cause is the laptop sleeping during the run: on macOS the monotonic clock does not advance
+  during system sleep. The event sequence was normal. Follow-up for the M3 report: record both clocks,
+  or derive duration from the wall-clock timestamps.
+
+## Live-run tally (this session)
+
+8 real `codex exec` runs, all approved: 2 probes (1 failed on the model, 1 ACCEPTED), Q1 attempt 1
+(3 runs: REJECTED, ACCEPTED, ACCEPTED), Q1 attempt 2 (3 runs: ACCEPTED, ACCEPTED, ACCEPTED).
+
+Usage readings after the Q1 runs: to be added from Stephen's dashboard numbers.
+
+````
+
+### q2.md
+
+````text
+# Q2 report: two parallel workers (Pilot 0, M2)
+
+**Result: Q2 NOT PASSED.** Pass 1 was REJECTED / ACCEPTED. Both workers ran concurrently in separate slots and worktrees, but a pass requires both ACCEPTED. Stopped after that first failed pass: 2 of at most 6 approved real runs used; passes 2 and 3 were not submitted.
+
+Date: 2026-12-12. Host: macOS laptop. Both receipts name base commit `0ab18501f7f4f65bf3fa0bc6fbd58c967f8b0329` on `main`.
+
+## Setup
+
+| Item | Value |
+| --- | --- |
+| Codex version | codex-cli 0.146.1 |
+| Account | tech@utilyze.ai, ChatGPT login; Business in use. No switch to Personal performed. |
+| Model / reasoning effort | gpt-5.6-luna / medium, recorded in both receipts |
+| Sandbox / stdin | workspace-write / DEVNULL; unchanged documented Codex flags |
+| Tolerance | 5% relative for K, r and t0 |
+| Worker interpreter | `<home>/.utilyze-pilot0-worker-venv/bin/python`; Python 3.12.13, numpy 2.5.5, scipy 1.18.1, pytest 9.2.0 |
+| Parallelism | `pilot run --workers 2`; global ceiling 2 |
+| Resume / attempts | `PILOT_RESUME_ENABLED=0`, `PILOT_MAX_ATTEMPTS=1`; no automatic retry or resume |
+| Live-run budget | Q2 only, at most 6 real invocations in 3 passes of 2; stop first failed pass. Used 2, unused 4. No probes or live Q3. |
+| Pre-live review gate | User explicitly waived Omarion review before these runs. This is not evidence that Omarion reviewed the current verifier. |
+
+## Q2 qualification runs (unattended)
+
+| pass | task_id | seed | duration_s (monotonic / wall) | input tokens (cached) | output tokens | verdict | reasons | attempts |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | logistic_fit-0009 | 109 | 91.309 / 91.307 | 193,588 (171,904) | 3,820 | REJECTED | changed_files_scope: outside runs/logistic_fit-0009/: tests/test_fit_logistic.py; changed_files_scope: outside runs/logistic_fit-0009/: work/fit_logistic.py | 1 |
+| 1 | logistic_fit-0010 | 110 | 57.647 / 57.646 | 97,545 (78,976) | 2,135 | ACCEPTED | — | 1 |
+
+Wall durations come from receipt UTC timestamps; monotonic values are retained separately to expose any laptop-sleep gap. The two clocks agree to 0.002 seconds here. Cached input is included in input tokens, not an additional count.
+
+| task_id | receipt started_at (UTC) | receipt finished_at (UTC) | reasoning output tokens | cache-write input tokens |
+| --- | --- | --- | --- | --- |
+| logistic_fit-0009 | 2026-12-12T17:08:35.079Z | 2026-12-12T17:10:06.386Z | 383 | 0 |
+| logistic_fit-0010 | 2026-12-12T17:08:35.077Z | 2026-12-12T17:09:32.723Z | 328 | 0 |
+
+Total receipt usage: 291,133 input tokens, including 250,880 cached; 5,955 output tokens. Reasoning counts are reported separately as supplied by Codex, without assuming an additive relationship.
+
+## Attempt-table evidence and overlap
+
+The following rows were read from the SQLite `runs` attempts table after both verifier commands. `worktree` is stored as a relative name; its full location is `<worktree_root>/<worktree>`, outside the main checkout. No control secrets are included.
+
+| task_id | attempt / mode | slot | worker PID | Codex PID | supervisor PID | worktree | branch |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| logistic_fit-0009 | 1 / fresh | 1 | 89484 | 89517 | 89515 | logistic_fit-0009 | run/logistic_fit-0009 |
+| logistic_fit-0010 | 1 / fresh | 2 | 89485 | 89516 | 89514 | logistic_fit-0010 | run/logistic_fit-0010 |
+
+| task_id | claimed_at (UTC) | finished_at (UTC) | outcome | control_stopped |
+| --- | --- | --- | --- | --- |
+| logistic_fit-0009 | 2026-12-12T17:08:34.385Z | 2026-12-12T17:10:06.577Z | completed | 1 |
+| logistic_fit-0010 | 2026-12-12T17:08:34.389Z | 2026-12-12T17:09:32.914Z | completed | 1 |
+
+Attempt overlap: **58.525 s**. Receipt execution overlap: **57.644 s**. Each is `min(finished_at) - max(started_at/claimed_at)`. Both are positive. Slots, worker PIDs, Codex PIDs, supervisors, branches and worktrees are distinct. Both ownership records confirm stopped; both task rows released slot and PID. `outcome=completed` records execution completion, not acceptance; verifier verdicts remain REJECTED and ACCEPTED.
+
+## Commands and verdict evidence
+
+Every command below ran with resume disabled and maximum attempts 1. Both seeds were unused in queue history (101–108 were already used).
+
+```text
+$ uv run pilot submit --goal G1 --type logistic_fit --seed 109
+logistic_fit-0009 admitted
+$ uv run pilot submit --goal G1 --type logistic_fit --seed 110
+logistic_fit-0010 admitted
+$ uv run pilot run --workers 2
+[worker 89485] logistic_fit-0010 completed
+[worker 89485] no claimable tasks; exiting
+[worker 89484] logistic_fit-0009 completed
+[worker 89484] no claimable tasks; exiting
+$ uv run pilot verify logistic_fit-0009
+logistic_fit-0009 REJECTED
+  changed_files_scope: outside runs/logistic_fit-0009/: tests/test_fit_logistic.py
+  changed_files_scope: outside runs/logistic_fit-0009/: work/fit_logistic.py
+$ uv run pilot verify logistic_fit-0010
+logistic_fit-0010 ACCEPTED
+```
+
+Submissions and the worker command exited 0. Verification exited 1 for 0009 and 0 for 0010. Verifier timestamps: 17:10:06.755Z and 17:10:08.220Z. No subsequent live invocation occurred.
+
+## Failures and interventions
+
+1. **Worker scope violation, 0009.** The `item_4` file-change event records creation of `tests/test_fit_logistic.py` and `work/fit_logistic.py` at the worktree root. Later `item_8` created copies under the permitted `runs/logistic_fit-0009/` directory, but the root files remained in `receipt.changed_files`. The verifier rejected those two outside-scope paths. The estimates were within tolerance; verifier worker-tests were deliberately skipped because scope failed. This is a recorded worker mistake, not a reason to waive the scope check.
+2. **0010 accepted.** All eight verifier checks passed, including rerunning its worker tests (`pytest exit 0: 1 passed`).
+3. Human input during the two worker runs: none. No code/prompt edits, retries, probes, repaired worktrees or acceptance overrides were made. The supervisor cleaned up both instances and released both slots.
+4. Report collection initially interpreted relative worktree names against the main checkout and found no receipts. The collector was corrected to join the configured worktree root, then read the existing receipts and verdicts. No worker or verifier was rerun for this correction.
+
+## Usage readings (manual)
+
+- Before Q2, user reported: **Business 60% left; Personal untouched**, intended for use after Business exhaustion. The user did not specify whether 60% was weekly or short-window, did not provide a measurement timestamp, and gave no numeric Personal value. Operator recorded this statement at 2026-12-12T17:08:37Z, just after launch; the statement itself was received before launch.
+- After Q2 attempt 1, user reported **Business 58% left**. Usage window and measurement time were not specified; Personal was not reported again. This is 2 percentage points below the earlier 60% reading if both refer to the same window. It includes operator activity and cannot be attributed solely to the two workers.
+- The operator uses the same login and usage pool as the workers. Dashboard changes include operator activity; receipt tokens above describe worker runs only.
+
+## Changes since Q1
+
+- **AGENTS.md split, `f3cd539`:** labelled worker rules under “If your prompt names a task_id under runs/ (worker)” and builder guidance under “Otherwise (building this repo)”. The worker rules themselves were unchanged. Both live runs used this split; the scope failure means the split has not qualified Q2.
+- M2 added transactional two-slot claims, subprocess workers, attempt history, bounded retry/recovery and verifier selection of the latest attempt. Recovery never accepts a task without verification.
+- Safety fixes through `0ab1850` added authenticated process ownership persisted before activation, lifetime-bound cleanup and signed completion proofs, fail-closed slot retention, collision-free `.aN` retry names, and waiting for already-started children after partial startup failure. Windows/Linux native containment is not qualified by these macOS runs.
+- Q2 explicitly bounded attempts to 1 and left resume off to enforce the six-invocation budget. There was no Q3 or resume qualification.
+- Pre-live merged-tree verification: `uv run pytest -q` reported `501 passed in 282.37s (0:04:42)`; `uv run ruff check . && uv run ruff format --check .` reported `All checks passed!` and `49 files already formatted`. Fake Q2/Q3 evidence remains in the M2 readiness/safety documents; fake success does not change this live Q2 failure.
+
+## Next step
+
+Q2 is stopped. Obtain post-run Business and Personal usage readings. Any investigation, change or new live qualification campaign requires a new instruction; the unused four runs were not spent after the failed pass.
+
+---
+
+## Attempt 1 diagnosis and attempt 2 preparation
+
+No live runs were used for diagnosis. Paths below are relative to the saved worktree
+`<worktree_root>/logistic_fit-0009/`, not the main checkout.
+
+| Out-of-scope file | Creation in saved events.jsonl | Time evidence |
+| --- | --- | --- |
+| `tests/test_fit_logistic.py` | lines 9–10: `item_4`, `file_change`, `kind=add`, completed | Within 2026-12-12T17:08:35.079Z–17:10:06.386Z; before `item_5` |
+| `work/fit_logistic.py` | same event | same bound and ordering |
+
+The creating action was a file-edit tool action, not a recorded shell command. JSONL
+contains no per-event timestamps or invocation text. The receipt alone bounds creation to
+17:08:35.079Z–17:10:06.386Z. The saved Codex rollout for thread
+`01a26b3a-5b9c-7df1-b641-37264d862d0e` supplies more precise evidence:
+
+- Rollout line 22: `functions.exec` at **2026-12-12T17:09:13.652Z**, invoking
+  `tools.apply_patch(patch)` with the absolute targets below. Line 24 records its successful
+  result at **17:09:14.119Z**. Thus both files were created during that call interval; the
+  exact per-file write instant is not recorded.
+- The creating patch (source bodies omitted) was:
+
+```text
+*** Begin Patch
+*** Add File: <worktree_root>/logistic_fit-0009/work/fit_logistic.py
+*** Add File: <worktree_root>/logistic_fit-0009/tests/test_fit_logistic.py
+*** End Patch
+```
+
+The first subsequent shell command (`item_5`, JSONL lines 11–12) tried to run
+`<worker_python> runs/logistic_fit-0009/work/fit_logistic.py runs/logistic_fit-0009/input/data.csv`
+and failed with exit 2, file not found. It did not create the root files. The worker created
+correctly located copies (`item_8`, JSONL lines 16–17), with the rollout recording the second
+patch call at **17:09:40.656Z**. The first two files remained. These are source files, not
+pytest caches or Python bytecode; cache-suppression variables would not prevent the failure.
+
+The runner mitigation launches Codex in `runs/<task_id>/`, rather than the worktree root. Relative
+`work/` and `tests/` edits then resolve inside the allowed scope. Schema/output arguments and
+instruction paths become absolute; result and receipt paths stay repository-relative. This
+also narrows the documented default workspace-write root to the task directory; see
+[OpenAI's sandbox description](https://openai.com/index/inside-the-codex-sandbox/). No new
+Codex flags are introduced. The verifier scope rule is unchanged, and outside files are never
+removed or relocated to manufacture acceptance. Historical 0009 evidence remains untouched.
+
+Fake mode `relative_source_writes` tests cwd-relative source writes and leaves them in place
+while completing the task. It models the hypothesis that selecting the launch directory as
+the editing root caused the mistake; it does not reproduce literal absolute targets. The new regression failed with the original
+runner because `work/fit_logistic.py` existed at the worktree root. With the task-directory
+cwd, the same edits stay inside the run and the unchanged verifier accepts them. Fake mode
+`absolute_root_source_writes` reproduces the actual absolute repository-root target selection
+even with task-directory cwd. It writes both root files and receives REJECTED from the
+unchanged verifier. This is intentional: the fake does not implement native sandbox policy
+and must not manufacture a denial. Cwd narrowing alone cannot stop absolute edits in a process
+that bypasses the sandbox. Native apply_patch enforcement has not been demonstrated here; Q2 attempt 2 remains live qualification, and resume stays disabled.
+
+Development verification (fake Codex only):
+
+```text
+$ uv run pytest -q
+505 passed in 286.35s (0:04:46)
+$ uv run ruff check . && uv run ruff format --check .
+All checks passed!
+50 files already formatted
+```
+
+Independent review found and corrected command quoting for paths containing spaces, plus
+stale cwd documentation. It found no remaining implementation blocker to bounded live
+qualification, while retaining the native absolute-patch enforcement limitation above.
+
+Q2 attempt 2 is authorized for at most six real runs, three passes of two new seeds,
+resume disabled, one attempt per task, stopping at the first failed pass. No attempt-2
+tasks have been submitted yet. Before starting, request fresh Business and Personal usage
+readings; the earlier 58% reading was supplied before the diagnosis/build work.
+
+````
+
+## Evidence warnings

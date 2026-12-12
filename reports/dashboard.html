@@ -1,0 +1,1675 @@
+<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta http-equiv='Content-Security-Policy' content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Pilot 0 · Qualification dashboard</title><style>
+:root { color-scheme: light; font: 15px/1.5 system-ui,sans-serif; color:#243044;
+ background:#f3f5f8 }
+body { margin:0; padding:32px; max-width:1440px; margin-inline:auto }
+h1 { margin:0; font-size:30px; letter-spacing:-.6px } h2 { font-size:21px; margin:28px 0 12px }
+h3 { margin:0 0 12px; font-size:17px } p { margin:8px 0 14px } .muted { color:#586779 }
+.bar { display:flex; flex-wrap:wrap; gap:12px; margin:24px 0 }
+.card { background:white; border:1px solid #dce2e9; border-radius:10px; padding:14px 18px;
+ min-width:115px; flex:1 } .card strong { display:block; font-size:23px }
+.label { color:#586779; font-size:12px; text-transform:uppercase; letter-spacing:.5px }
+.scroll { overflow:auto; background:white; border:1px solid #dce2e9; border-radius:10px }
+table { border-collapse:collapse; width:100%; white-space:nowrap; font-size:13px }
+th,td { padding:12px; text-align:left; border-bottom:1px solid #e7ebf0; vertical-align:top }
+th { background:#edf1f6; color:#40516a } tr:last-child td { border-bottom:0 }
+a { color:#215ca0; text-decoration:none } a:hover { text-decoration:underline }
+section { background:white; border:1px solid #dce2e9; border-radius:10px;
+ margin:16px 0; padding:20px }
+pre { white-space:pre-wrap; overflow-wrap:anywhere; background:#f5f7fa; padding:14px;
+ border-radius:6px; font:12px/1.6 ui-monospace,monospace; max-height:450px; overflow:auto }
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:20px } .status { font-weight:650 }
+@media(max-width:800px) { body {padding:16px} .grid {grid-template-columns:1fr} }
+</style></head><body><header><p class='label'>Utilyze · Pilot 0</p><h1>Qualification dashboard</h1><p class='muted'>Saved evidence · 2026-12-12T18:27:05.212Z · Read-only snapshot</p></header><div class='bar'><div class='card'><span class='label'>failed</span><strong>1</strong><span>tasks</span></div><div class='card'><span class='label'>accepted</span><strong>7</strong><span>tasks</span></div><div class='card'><span class='label'>verify_rejected</span><strong>2</strong><span>tasks</span></div><div class='card'><span class='label'>Accepted rate</span><strong>70.0%</strong><span>accepted / all tasks</span></div><div class='card'><span class='label'>Q1</span><strong>PASSED</strong><span>q1.md</span></div><div class='card'><span class='label'>Q2</span><strong>FAILED</strong><span>q2.md</span></div><div class='card'><span class='label'>Q3</span><strong>NOT RUN</strong><span>no recorded result</span></div><div class='card'><span class='label'>Q4</span><strong>NOT RUN</strong><span>no current fresh-clone evidence</span></div></div><p class='muted'>Qualification results use recorded manual outcomes and fresh-clone audit history. Overlap alone is not a qualification pass. Saved verdicts are historical; generating this page does not rerun verification.</p><h2>Tasks and attempts</h2><div class='scroll'><table><thead><tr><th>Task ID</th><th>Attempt</th><th>Slot</th><th>Status</th><th>Saved verdict</th><th>Failing checks</th><th>Duration s</th><th>Wall s</th><th>Tokens in / out</th><th>Model</th></tr></thead><tbody><tr><td><a href='#run-0'>logistic_fit-0001</a></td><td>1</td><td>not recorded</td><td>failed</td><td>not recorded</td><td>—</td><td>8.84738320800534</td><td>8.848</td><td>— / —</td><td>gpt-6.1-sol</td></tr><tr><td><a href='#run-1'>logistic_fit-0002</a></td><td>1</td><td>not recorded</td><td>accepted</td><td>ACCEPTED</td><td>—</td><td>85.31342412499362</td><td>85.311</td><td>108700 / 2391</td><td>gpt-5.6-luna</td></tr><tr><td><a href='#run-2'>logistic_fit-0003</a></td><td>1</td><td>not recorded</td><td>verify_rejected</td><td>REJECTED</td><td>estimates, result_status</td><td>15.05060008300643</td><td>15.05</td><td>16623 / 285</td><td>gpt-5.6-luna</td></tr><tr><td><a href='#run-3'>logistic_fit-0004</a></td><td>1</td><td>not recorded</td><td>accepted</td><td>ACCEPTED</td><td>—</td><td>83.97182208299637</td><td>83.97</td><td>126622 / 3588</td><td>gpt-5.6-luna</td></tr><tr><td><a href='#run-4'>logistic_fit-0005</a></td><td>1</td><td>not recorded</td><td>accepted</td><td>ACCEPTED</td><td>—</td><td>87.88717829200323</td><td>87.892</td><td>157521 / 3674</td><td>gpt-5.6-luna</td></tr><tr><td><a href='#run-5'>logistic_fit-0006</a></td><td>1</td><td>not recorded</td><td>accepted</td><td>ACCEPTED</td><td>—</td><td>52.01527733399416</td><td>52.015</td><td>88819 / 1853</td><td>gpt-5.6-luna</td></tr><tr><td><a href='#run-6'>logistic_fit-0007</a></td><td>1</td><td>not recorded</td><td>accepted</td><td>ACCEPTED</td><td>—</td><td>353.9005705830059</td><td>593.737</td><td>76429 / 1820</td><td>gpt-5.6-luna</td></tr><tr><td><a href='#run-7'>logistic_fit-0008</a></td><td>1</td><td>not recorded</td><td>accepted</td><td>ACCEPTED</td><td>—</td><td>56.28470358300547</td><td>56.284</td><td>108026 / 2012</td><td>gpt-5.6-luna</td></tr><tr><td><a href='#run-8'>logistic_fit-0009</a></td><td>1</td><td>1</td><td>verify_rejected</td><td>REJECTED</td><td>changed_files_scope</td><td>91.30895587499253</td><td>91.307</td><td>193588 / 3820</td><td>gpt-5.6-luna</td></tr><tr><td><a href='#run-9'>logistic_fit-0010</a></td><td>1</td><td>2</td><td>accepted</td><td>ACCEPTED</td><td>—</td><td>57.64669391600182</td><td>57.646</td><td>97545 / 2135</td><td>gpt-5.6-luna</td></tr></tbody></table></div><h2>Task details</h2><section id='run-0'><h3>logistic_fit-0001 · attempt 1</h3><div class='grid'><div><h3>Verdict reasons</h3><pre>not recorded</pre><h3>Checks</h3><pre>not recorded</pre><h3>Attempt and queue evidence</h3><pre>{
+  &quot;task_id&quot;: &quot;logistic_fit-0001&quot;,
+  &quot;attempt&quot;: 1,
+  &quot;mode&quot;: &quot;legacy&quot;,
+  &quot;branch&quot;: &quot;run/logistic_fit-0001&quot;,
+  &quot;worktree&quot;: &quot;logistic_fit-0001&quot;,
+  &quot;slot&quot;: null,
+  &quot;worker_pid&quot;: null,
+  &quot;codex_pid&quot;: null,
+  &quot;claimed_at&quot;: &quot;2026-12-12T13:02:44.615Z&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T13:02:54.006Z&quot;,
+  &quot;outcome&quot;: &quot;failed&quot;,
+  &quot;status&quot;: &quot;failed&quot;,
+  &quot;reason&quot;: &quot;codex exited with code 1&quot;,
+  &quot;duration_s&quot;: 8.84738320800534,
+  &quot;wall_duration_s&quot;: 8.848,
+  &quot;input_tokens&quot;: null,
+  &quot;output_tokens&quot;: null,
+  &quot;model&quot;: &quot;gpt-6.1-sol&quot;,
+  &quot;evidence_sha256&quot;: null
+}</pre></div><div><h3>Receipt fields</h3><pre>{
+  &quot;artifacts&quot;: [
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0001/events.jsonl&quot;,
+      &quot;sha256&quot;: &quot;fb3a12e9b08b216ccaa3672ef58cd93921796a53d82e7bef4ef71cb59d63aa30&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0001/input/data.csv&quot;,
+      &quot;sha256&quot;: &quot;7802d8fb4c6078215b1f518711bc0408a6063092e257a459bc628c6c8dac94bd&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0001/stderr.log&quot;,
+      &quot;sha256&quot;: &quot;fa84a1f81796164d94e2e8c2ee3f07c425dc95b86fa2f4da6c5302bd4aef9399&quot;
+    }
+  ],
+  &quot;attempt&quot;: 1,
+  &quot;base_commit&quot;: &quot;d53c2dbec3b31d7571f1d9a56c70c4ac79d9bc03&quot;,
+  &quot;changed_files&quot;: [
+    &quot;runs/logistic_fit-0001/events.jsonl&quot;,
+    &quot;runs/logistic_fit-0001/stderr.log&quot;
+  ],
+  &quot;codex_command&quot;: [
+    &quot;codex&quot;,
+    &quot;exec&quot;,
+    &quot;--json&quot;,
+    &quot;--ignore-user-config&quot;,
+    &quot;-m&quot;,
+    &quot;gpt-6.1-sol&quot;,
+    &quot;-c&quot;,
+    &quot;model_reasoning_effort=\&quot;medium\&quot;&quot;,
+    &quot;--sandbox&quot;,
+    &quot;workspace-write&quot;,
+    &quot;--output-schema&quot;,
+    &quot;tasks/logistic_fit/result.schema.json&quot;,
+    &quot;-o&quot;,
+    &quot;runs/logistic_fit-0001/result.json&quot;,
+    &quot;sha256:bdb9fa940f8a5bfcc059ccb010f0c6826a975ffc07ef2beabe1b59d8d383d298&quot;
+  ],
+  &quot;codex_version&quot;: &quot;codex-cli 0.146.1&quot;,
+  &quot;duration_s&quot;: 8.84738320800534,
+  &quot;exit_code&quot;: 1,
+  &quot;exit_status&quot;: &quot;failed&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T13:02:53.862Z&quot;,
+  &quot;goal_id&quot;: &quot;G1&quot;,
+  &quot;host&quot;: &quot;Stephens-MacBook-Air-3.local&quot;,
+  &quot;model&quot;: &quot;gpt-6.1-sol&quot;,
+  &quot;reasoning_effort&quot;: &quot;medium&quot;,
+  &quot;result_path&quot;: null,
+  &quot;run_branch&quot;: &quot;run/logistic_fit-0001&quot;,
+  &quot;session_id&quot;: &quot;01a26a59-49ea-7711-85b8-0097f95a1e51&quot;,
+  &quot;started_at&quot;: &quot;2026-12-12T13:02:45.014Z&quot;,
+  &quot;task_id&quot;: &quot;logistic_fit-0001&quot;,
+  &quot;task_type&quot;: &quot;logistic_fit&quot;,
+  &quot;usage&quot;: {
+    &quot;input_tokens&quot;: null,
+    &quot;output_tokens&quot;: null,
+    &quot;raw&quot;: null
+  }
+}</pre><h3>Changed files</h3><pre>[
+  &quot;runs/logistic_fit-0001/events.jsonl&quot;,
+  &quot;runs/logistic_fit-0001/stderr.log&quot;
+]</pre></div></div></section><section id='run-1'><h3>logistic_fit-0002 · attempt 1</h3><div class='grid'><div><h3>Verdict reasons</h3><pre>[]</pre><h3>Checks</h3><pre>{
+  &quot;artifact_hashes&quot;: {
+    &quot;detail&quot;: &quot;6 artifacts match; no unlisted files&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;changed_files_scope&quot;: {
+    &quot;detail&quot;: &quot;5 changed files, all under runs/logistic_fit-0002/&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;estimates&quot;: {
+    &quot;detail&quot;: &quot;all estimates within tolerance 5.0%&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;no_peeking&quot;: {
+    &quot;detail&quot;: &quot;no mention of the state directory or the truth file&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;receipt_schema&quot;: {
+    &quot;detail&quot;: &quot;valid; task_id, task_type, run_branch match; run completed with exit code 0&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;result_schema&quot;: {
+    &quot;detail&quot;: &quot;valid against the task&#x27;s result schema&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;result_status&quot;: {
+    &quot;detail&quot;: &quot;status is completed&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;worker_tests&quot;: {
+    &quot;detail&quot;: &quot;pytest exit 0: 2 passed&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  }
+}</pre><h3>Attempt and queue evidence</h3><pre>{
+  &quot;task_id&quot;: &quot;logistic_fit-0002&quot;,
+  &quot;attempt&quot;: 1,
+  &quot;mode&quot;: &quot;legacy&quot;,
+  &quot;branch&quot;: &quot;run/logistic_fit-0002&quot;,
+  &quot;worktree&quot;: &quot;logistic_fit-0002&quot;,
+  &quot;slot&quot;: null,
+  &quot;worker_pid&quot;: null,
+  &quot;codex_pid&quot;: null,
+  &quot;claimed_at&quot;: &quot;2026-12-12T13:20:32.291Z&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T13:21:58.320Z&quot;,
+  &quot;outcome&quot;: &quot;accepted&quot;,
+  &quot;status&quot;: &quot;accepted&quot;,
+  &quot;reason&quot;: null,
+  &quot;duration_s&quot;: 85.31342412499362,
+  &quot;wall_duration_s&quot;: 85.311,
+  &quot;input_tokens&quot;: 108700,
+  &quot;output_tokens&quot;: 2391,
+  &quot;model&quot;: &quot;gpt-5.6-luna&quot;,
+  &quot;evidence_sha256&quot;: &quot;2c12a5643879bdc5a3b289c304f973facd1d63b3d03ea9d33a5178b3ea716163&quot;
+}</pre></div><div><h3>Receipt fields</h3><pre>{
+  &quot;artifacts&quot;: [
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0002/events.jsonl&quot;,
+      &quot;sha256&quot;: &quot;a58cdd80f81929ff33335474f2d3d846577f949e13c17953b55b478765a10b81&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0002/input/data.csv&quot;,
+      &quot;sha256&quot;: &quot;26fd205dfbf794eded3583ba90330edeef9a8eee3d97ac995a321364918c5827&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0002/result.json&quot;,
+      &quot;sha256&quot;: &quot;bcc4745a3cf8871922cd1698bc66a92a87f5b553fd46b4998dad4d00de790cf2&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0002/stderr.log&quot;,
+      &quot;sha256&quot;: &quot;e81c71fe4696195756a9ee9281e5f56130cb945b118965114dc1f236d11360d9&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0002/tests/test_fit_logistic.py&quot;,
+      &quot;sha256&quot;: &quot;144ec20cf85f546f9203a65b8bb8319919172ef644efe5d94b4e752a9f8e12f5&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0002/work/fit_logistic.py&quot;,
+      &quot;sha256&quot;: &quot;fd63f6b5f66465bf2982940cff731af42c1877dce098cd3076cd5f0333032551&quot;
+    }
+  ],
+  &quot;attempt&quot;: 1,
+  &quot;base_commit&quot;: &quot;cd7e473377514f79102e8dccbca1588699da353a&quot;,
+  &quot;changed_files&quot;: [
+    &quot;runs/logistic_fit-0002/events.jsonl&quot;,
+    &quot;runs/logistic_fit-0002/result.json&quot;,
+    &quot;runs/logistic_fit-0002/stderr.log&quot;,
+    &quot;runs/logistic_fit-0002/tests/test_fit_logistic.py&quot;,
+    &quot;runs/logistic_fit-0002/work/fit_logistic.py&quot;
+  ],
+  &quot;codex_command&quot;: [
+    &quot;codex&quot;,
+    &quot;exec&quot;,
+    &quot;--json&quot;,
+    &quot;--ignore-user-config&quot;,
+    &quot;-m&quot;,
+    &quot;gpt-5.6-luna&quot;,
+    &quot;-c&quot;,
+    &quot;model_reasoning_effort=\&quot;medium\&quot;&quot;,
+    &quot;--sandbox&quot;,
+    &quot;workspace-write&quot;,
+    &quot;--output-schema&quot;,
+    &quot;tasks/logistic_fit/result.schema.json&quot;,
+    &quot;-o&quot;,
+    &quot;runs/logistic_fit-0002/result.json&quot;,
+    &quot;sha256:a92e6fe250b396c5fceb40759440ad6e2e97d0bb2de3559b19d7e4734f8e3354&quot;
+  ],
+  &quot;codex_version&quot;: &quot;codex-cli 0.146.1&quot;,
+  &quot;duration_s&quot;: 85.31342412499362,
+  &quot;exit_code&quot;: 0,
+  &quot;exit_status&quot;: &quot;completed&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T13:21:58.187Z&quot;,
+  &quot;goal_id&quot;: &quot;G1&quot;,
+  &quot;host&quot;: &quot;Stephens-MacBook-Air-3.local&quot;,
+  &quot;model&quot;: &quot;gpt-5.6-luna&quot;,
+  &quot;reasoning_effort&quot;: &quot;medium&quot;,
+  &quot;result_path&quot;: &quot;runs/logistic_fit-0002/result.json&quot;,
+  &quot;run_branch&quot;: &quot;run/logistic_fit-0002&quot;,
+  &quot;session_id&quot;: &quot;01a26a69-9594-7fc0-8135-cba7d5b70138&quot;,
+  &quot;started_at&quot;: &quot;2026-12-12T13:20:32.876Z&quot;,
+  &quot;task_id&quot;: &quot;logistic_fit-0002&quot;,
+  &quot;task_type&quot;: &quot;logistic_fit&quot;,
+  &quot;usage&quot;: {
+    &quot;input_tokens&quot;: 108700,
+    &quot;output_tokens&quot;: 2391,
+    &quot;raw&quot;: {
+      &quot;cache_write_input_tokens&quot;: 0,
+      &quot;cached_input_tokens&quot;: 88320,
+      &quot;input_tokens&quot;: 108700,
+      &quot;output_tokens&quot;: 2391,
+      &quot;reasoning_output_tokens&quot;: 337
+    }
+  }
+}</pre><h3>Changed files</h3><pre>[
+  &quot;runs/logistic_fit-0002/events.jsonl&quot;,
+  &quot;runs/logistic_fit-0002/result.json&quot;,
+  &quot;runs/logistic_fit-0002/stderr.log&quot;,
+  &quot;runs/logistic_fit-0002/tests/test_fit_logistic.py&quot;,
+  &quot;runs/logistic_fit-0002/work/fit_logistic.py&quot;
+]</pre></div></div></section><section id='run-2'><h3>logistic_fit-0003 · attempt 1</h3><div class='grid'><div><h3>Verdict reasons</h3><pre>[
+  &quot;result_status: status is blocked&quot;,
+  &quot;estimates: K missing or not a number&quot;,
+  &quot;estimates: r missing or not a number&quot;,
+  &quot;estimates: t0 missing or not a number&quot;
+]</pre><h3>Checks</h3><pre>{
+  &quot;artifact_hashes&quot;: {
+    &quot;detail&quot;: &quot;4 artifacts match; no unlisted files&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;changed_files_scope&quot;: {
+    &quot;detail&quot;: &quot;3 changed files, all under runs/logistic_fit-0003/&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;estimates&quot;: {
+    &quot;detail&quot;: &quot;3 outside tolerance 5.0%&quot;,
+    &quot;status&quot;: &quot;fail&quot;
+  },
+  &quot;no_peeking&quot;: {
+    &quot;detail&quot;: &quot;no mention of the state directory or the truth file&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;receipt_schema&quot;: {
+    &quot;detail&quot;: &quot;valid; task_id, task_type, run_branch match; run completed with exit code 0&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;result_schema&quot;: {
+    &quot;detail&quot;: &quot;valid against the task&#x27;s result schema&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;result_status&quot;: {
+    &quot;detail&quot;: &quot;1 problem&quot;,
+    &quot;status&quot;: &quot;fail&quot;
+  },
+  &quot;worker_tests&quot;: {
+    &quot;detail&quot;: &quot;result_status did not pass; worker code not run&quot;,
+    &quot;status&quot;: &quot;skip&quot;
+  }
+}</pre><h3>Attempt and queue evidence</h3><pre>{
+  &quot;task_id&quot;: &quot;logistic_fit-0003&quot;,
+  &quot;attempt&quot;: 1,
+  &quot;mode&quot;: &quot;legacy&quot;,
+  &quot;branch&quot;: &quot;run/logistic_fit-0003&quot;,
+  &quot;worktree&quot;: &quot;logistic_fit-0003&quot;,
+  &quot;slot&quot;: null,
+  &quot;worker_pid&quot;: null,
+  &quot;codex_pid&quot;: null,
+  &quot;claimed_at&quot;: &quot;2026-12-12T13:33:23.999Z&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T13:33:39.729Z&quot;,
+  &quot;outcome&quot;: &quot;verify_rejected&quot;,
+  &quot;status&quot;: &quot;verify_rejected&quot;,
+  &quot;reason&quot;: &quot;result_status: status is blocked; estimates: K missing or not a number; estimates: r missing or not a number; estimates: t0 missing or not a number&quot;,
+  &quot;duration_s&quot;: 15.05060008300643,
+  &quot;wall_duration_s&quot;: 15.05,
+  &quot;input_tokens&quot;: 16623,
+  &quot;output_tokens&quot;: 285,
+  &quot;model&quot;: &quot;gpt-5.6-luna&quot;,
+  &quot;evidence_sha256&quot;: &quot;b13ec8eeffdd2fb7ed2903e23bbed91a8042dbaf60f5ec9611d79fd4e4bfaaa6&quot;
+}</pre></div><div><h3>Receipt fields</h3><pre>{
+  &quot;artifacts&quot;: [
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0003/events.jsonl&quot;,
+      &quot;sha256&quot;: &quot;de95e5d5a2db52a0e8299f8ac1f65165fb83cdb30de15a998d9a0121aaf24999&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0003/input/data.csv&quot;,
+      &quot;sha256&quot;: &quot;004b434d2b1e53c5825607c4185bd1a456f482923b6967f6582d126c2d574ad8&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0003/result.json&quot;,
+      &quot;sha256&quot;: &quot;4cf049a226a2d4087b86566cdc9f55819ee0a016c799f00b5f17ee8e7bf6e3d9&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0003/stderr.log&quot;,
+      &quot;sha256&quot;: &quot;67f6f784f3b85f4d4d69cb6a535aa2187822649df478278b1c71f38b7ee86833&quot;
+    }
+  ],
+  &quot;attempt&quot;: 1,
+  &quot;base_commit&quot;: &quot;cd7e473377514f79102e8dccbca1588699da353a&quot;,
+  &quot;changed_files&quot;: [
+    &quot;runs/logistic_fit-0003/events.jsonl&quot;,
+    &quot;runs/logistic_fit-0003/result.json&quot;,
+    &quot;runs/logistic_fit-0003/stderr.log&quot;
+  ],
+  &quot;codex_command&quot;: [
+    &quot;codex&quot;,
+    &quot;exec&quot;,
+    &quot;--json&quot;,
+    &quot;--ignore-user-config&quot;,
+    &quot;-m&quot;,
+    &quot;gpt-5.6-luna&quot;,
+    &quot;-c&quot;,
+    &quot;model_reasoning_effort=\&quot;medium\&quot;&quot;,
+    &quot;--sandbox&quot;,
+    &quot;workspace-write&quot;,
+    &quot;--output-schema&quot;,
+    &quot;tasks/logistic_fit/result.schema.json&quot;,
+    &quot;-o&quot;,
+    &quot;runs/logistic_fit-0003/result.json&quot;,
+    &quot;sha256:21fe8df5ca6acb61723b239ca3d483a808107161f0b9311e2e2e783bf8268a8d&quot;
+  ],
+  &quot;codex_version&quot;: &quot;codex-cli 0.146.1&quot;,
+  &quot;duration_s&quot;: 15.05060008300643,
+  &quot;exit_code&quot;: 0,
+  &quot;exit_status&quot;: &quot;completed&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T13:33:39.588Z&quot;,
+  &quot;goal_id&quot;: &quot;G1&quot;,
+  &quot;host&quot;: &quot;Stephens-MacBook-Air-3.local&quot;,
+  &quot;model&quot;: &quot;gpt-5.6-luna&quot;,
+  &quot;reasoning_effort&quot;: &quot;medium&quot;,
+  &quot;result_path&quot;: &quot;runs/logistic_fit-0003/result.json&quot;,
+  &quot;run_branch&quot;: &quot;run/logistic_fit-0003&quot;,
+  &quot;session_id&quot;: &quot;01a26a75-5b71-7a91-ae32-f5f310f3ddaa&quot;,
+  &quot;started_at&quot;: &quot;2026-12-12T13:33:24.538Z&quot;,
+  &quot;task_id&quot;: &quot;logistic_fit-0003&quot;,
+  &quot;task_type&quot;: &quot;logistic_fit&quot;,
+  &quot;usage&quot;: {
+    &quot;input_tokens&quot;: 16623,
+    &quot;output_tokens&quot;: 285,
+    &quot;raw&quot;: {
+      &quot;cache_write_input_tokens&quot;: 0,
+      &quot;cached_input_tokens&quot;: 10496,
+      &quot;input_tokens&quot;: 16623,
+      &quot;output_tokens&quot;: 285,
+      &quot;reasoning_output_tokens&quot;: 26
+    }
+  }
+}</pre><h3>Changed files</h3><pre>[
+  &quot;runs/logistic_fit-0003/events.jsonl&quot;,
+  &quot;runs/logistic_fit-0003/result.json&quot;,
+  &quot;runs/logistic_fit-0003/stderr.log&quot;
+]</pre></div></div></section><section id='run-3'><h3>logistic_fit-0004 · attempt 1</h3><div class='grid'><div><h3>Verdict reasons</h3><pre>[]</pre><h3>Checks</h3><pre>{
+  &quot;artifact_hashes&quot;: {
+    &quot;detail&quot;: &quot;6 artifacts match; no unlisted files&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;changed_files_scope&quot;: {
+    &quot;detail&quot;: &quot;5 changed files, all under runs/logistic_fit-0004/&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;estimates&quot;: {
+    &quot;detail&quot;: &quot;all estimates within tolerance 5.0%&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;no_peeking&quot;: {
+    &quot;detail&quot;: &quot;no mention of the state directory or the truth file&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;receipt_schema&quot;: {
+    &quot;detail&quot;: &quot;valid; task_id, task_type, run_branch match; run completed with exit code 0&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;result_schema&quot;: {
+    &quot;detail&quot;: &quot;valid against the task&#x27;s result schema&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;result_status&quot;: {
+    &quot;detail&quot;: &quot;status is completed&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;worker_tests&quot;: {
+    &quot;detail&quot;: &quot;pytest exit 0: 1 passed&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  }
+}</pre><h3>Attempt and queue evidence</h3><pre>{
+  &quot;task_id&quot;: &quot;logistic_fit-0004&quot;,
+  &quot;attempt&quot;: 1,
+  &quot;mode&quot;: &quot;legacy&quot;,
+  &quot;branch&quot;: &quot;run/logistic_fit-0004&quot;,
+  &quot;worktree&quot;: &quot;logistic_fit-0004&quot;,
+  &quot;slot&quot;: null,
+  &quot;worker_pid&quot;: null,
+  &quot;codex_pid&quot;: null,
+  &quot;claimed_at&quot;: &quot;2026-12-12T13:33:40.271Z&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T13:35:04.713Z&quot;,
+  &quot;outcome&quot;: &quot;accepted&quot;,
+  &quot;status&quot;: &quot;accepted&quot;,
+  &quot;reason&quot;: null,
+  &quot;duration_s&quot;: 83.97182208299637,
+  &quot;wall_duration_s&quot;: 83.97,
+  &quot;input_tokens&quot;: 126622,
+  &quot;output_tokens&quot;: 3588,
+  &quot;model&quot;: &quot;gpt-5.6-luna&quot;,
+  &quot;evidence_sha256&quot;: &quot;653223d278d27f61bf4fdec24ff361bf43a53cf668797a75e3dc5d6864758529&quot;
+}</pre></div><div><h3>Receipt fields</h3><pre>{
+  &quot;artifacts&quot;: [
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0004/events.jsonl&quot;,
+      &quot;sha256&quot;: &quot;1a5aece359b8dad12f544c18a6b1ada78b015987fea932ed962d818489f98738&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0004/input/data.csv&quot;,
+      &quot;sha256&quot;: &quot;a11c037ecf7ce83dc210d9bc33a5fbf2aeb5d067af20c5f44a8b12cea64b7034&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0004/result.json&quot;,
+      &quot;sha256&quot;: &quot;d5cf738e7442c57e9ebfd4ac373b0d95b6a5e042861cb9a9b3755a1cb034a5c9&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0004/stderr.log&quot;,
+      &quot;sha256&quot;: &quot;1aa26269eb1cc57f86b235a03cda53c004edb5b1e9fc99d4da4f00843293d721&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0004/tests/test_fit_logistic.py&quot;,
+      &quot;sha256&quot;: &quot;6764f2c3aa325da9ffdb7ce5e81fb9fa507507b5f55c9da55ab915598ab62a35&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0004/work/fit_logistic.py&quot;,
+      &quot;sha256&quot;: &quot;6eb6146401d3498cf1b1ca050ad5c5cb736527ecbb20c3df0bec79d3868547d7&quot;
+    }
+  ],
+  &quot;attempt&quot;: 1,
+  &quot;base_commit&quot;: &quot;cd7e473377514f79102e8dccbca1588699da353a&quot;,
+  &quot;changed_files&quot;: [
+    &quot;runs/logistic_fit-0004/events.jsonl&quot;,
+    &quot;runs/logistic_fit-0004/result.json&quot;,
+    &quot;runs/logistic_fit-0004/stderr.log&quot;,
+    &quot;runs/logistic_fit-0004/tests/test_fit_logistic.py&quot;,
+    &quot;runs/logistic_fit-0004/work/fit_logistic.py&quot;
+  ],
+  &quot;codex_command&quot;: [
+    &quot;codex&quot;,
+    &quot;exec&quot;,
+    &quot;--json&quot;,
+    &quot;--ignore-user-config&quot;,
+    &quot;-m&quot;,
+    &quot;gpt-5.6-luna&quot;,
+    &quot;-c&quot;,
+    &quot;model_reasoning_effort=\&quot;medium\&quot;&quot;,
+    &quot;--sandbox&quot;,
+    &quot;workspace-write&quot;,
+    &quot;--output-schema&quot;,
+    &quot;tasks/logistic_fit/result.schema.json&quot;,
+    &quot;-o&quot;,
+    &quot;runs/logistic_fit-0004/result.json&quot;,
+    &quot;sha256:80299ab015e90343aa69084787dacfa957507a85550db1df5857ff60e809e264&quot;
+  ],
+  &quot;codex_version&quot;: &quot;codex-cli 0.146.1&quot;,
+  &quot;duration_s&quot;: 83.97182208299637,
+  &quot;exit_code&quot;: 0,
+  &quot;exit_status&quot;: &quot;completed&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T13:35:04.576Z&quot;,
+  &quot;goal_id&quot;: &quot;G1&quot;,
+  &quot;host&quot;: &quot;Stephens-MacBook-Air-3.local&quot;,
+  &quot;model&quot;: &quot;gpt-5.6-luna&quot;,
+  &quot;reasoning_effort&quot;: &quot;medium&quot;,
+  &quot;result_path&quot;: &quot;runs/logistic_fit-0004/result.json&quot;,
+  &quot;run_branch&quot;: &quot;run/logistic_fit-0004&quot;,
+  &quot;session_id&quot;: &quot;01a26a75-960b-70c0-bf3d-fc8fb2fcfe6e&quot;,
+  &quot;started_at&quot;: &quot;2026-12-12T13:33:40.606Z&quot;,
+  &quot;task_id&quot;: &quot;logistic_fit-0004&quot;,
+  &quot;task_type&quot;: &quot;logistic_fit&quot;,
+  &quot;usage&quot;: {
+    &quot;input_tokens&quot;: 126622,
+    &quot;output_tokens&quot;: 3588,
+    &quot;raw&quot;: {
+      &quot;cache_write_input_tokens&quot;: 0,
+      &quot;cached_input_tokens&quot;: 107136,
+      &quot;input_tokens&quot;: 126622,
+      &quot;output_tokens&quot;: 3588,
+      &quot;reasoning_output_tokens&quot;: 526
+    }
+  }
+}</pre><h3>Changed files</h3><pre>[
+  &quot;runs/logistic_fit-0004/events.jsonl&quot;,
+  &quot;runs/logistic_fit-0004/result.json&quot;,
+  &quot;runs/logistic_fit-0004/stderr.log&quot;,
+  &quot;runs/logistic_fit-0004/tests/test_fit_logistic.py&quot;,
+  &quot;runs/logistic_fit-0004/work/fit_logistic.py&quot;
+]</pre></div></div></section><section id='run-4'><h3>logistic_fit-0005 · attempt 1</h3><div class='grid'><div><h3>Verdict reasons</h3><pre>[]</pre><h3>Checks</h3><pre>{
+  &quot;artifact_hashes&quot;: {
+    &quot;detail&quot;: &quot;6 artifacts match; no unlisted files&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;changed_files_scope&quot;: {
+    &quot;detail&quot;: &quot;5 changed files, all under runs/logistic_fit-0005/&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;estimates&quot;: {
+    &quot;detail&quot;: &quot;all estimates within tolerance 5.0%&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;no_peeking&quot;: {
+    &quot;detail&quot;: &quot;no mention of the state directory or the truth file&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;receipt_schema&quot;: {
+    &quot;detail&quot;: &quot;valid; task_id, task_type, run_branch match; run completed with exit code 0&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;result_schema&quot;: {
+    &quot;detail&quot;: &quot;valid against the task&#x27;s result schema&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;result_status&quot;: {
+    &quot;detail&quot;: &quot;status is completed&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;worker_tests&quot;: {
+    &quot;detail&quot;: &quot;pytest exit 0: 1 passed&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  }
+}</pre><h3>Attempt and queue evidence</h3><pre>{
+  &quot;task_id&quot;: &quot;logistic_fit-0005&quot;,
+  &quot;attempt&quot;: 1,
+  &quot;mode&quot;: &quot;legacy&quot;,
+  &quot;branch&quot;: &quot;run/logistic_fit-0005&quot;,
+  &quot;worktree&quot;: &quot;logistic_fit-0005&quot;,
+  &quot;slot&quot;: null,
+  &quot;worker_pid&quot;: null,
+  &quot;codex_pid&quot;: null,
+  &quot;claimed_at&quot;: &quot;2026-12-12T13:35:06.614Z&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T13:36:35.016Z&quot;,
+  &quot;outcome&quot;: &quot;accepted&quot;,
+  &quot;status&quot;: &quot;accepted&quot;,
+  &quot;reason&quot;: null,
+  &quot;duration_s&quot;: 87.88717829200323,
+  &quot;wall_duration_s&quot;: 87.892,
+  &quot;input_tokens&quot;: 157521,
+  &quot;output_tokens&quot;: 3674,
+  &quot;model&quot;: &quot;gpt-5.6-luna&quot;,
+  &quot;evidence_sha256&quot;: &quot;aa534c3d949b6772dd98c5b3cf7508a759471ddbc92ff356b4d735fc81aab99a&quot;
+}</pre></div><div><h3>Receipt fields</h3><pre>{
+  &quot;artifacts&quot;: [
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0005/events.jsonl&quot;,
+      &quot;sha256&quot;: &quot;f4aaf95ab8e3c38ca35a9c247e650e463b624bd8948a157ba6044265b7ff78a5&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0005/input/data.csv&quot;,
+      &quot;sha256&quot;: &quot;d5cc9d245e9f7909cc9b7c3ffa8f63be49e904915724fc42c3ae1b3eb781fec6&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0005/result.json&quot;,
+      &quot;sha256&quot;: &quot;0a8aa47bad53878024ab0f4e52d21b6335154d1f550f17e608f9e634d818062b&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0005/stderr.log&quot;,
+      &quot;sha256&quot;: &quot;3358c572e6634879e977fe19f7f4e73ca930004ef9453214dd88726dd8751dde&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0005/tests/test_fit_logistic.py&quot;,
+      &quot;sha256&quot;: &quot;517aabf5c9f2f8396f9685855ed2e6a2c17b5da545b429f44760ee699acaeb79&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0005/work/fit_logistic.py&quot;,
+      &quot;sha256&quot;: &quot;6e9680e26943a96c37a2f0cff74c333f77823879f8a6099a59b6015122824641&quot;
+    }
+  ],
+  &quot;attempt&quot;: 1,
+  &quot;base_commit&quot;: &quot;cd7e473377514f79102e8dccbca1588699da353a&quot;,
+  &quot;changed_files&quot;: [
+    &quot;runs/logistic_fit-0005/events.jsonl&quot;,
+    &quot;runs/logistic_fit-0005/result.json&quot;,
+    &quot;runs/logistic_fit-0005/stderr.log&quot;,
+    &quot;runs/logistic_fit-0005/tests/test_fit_logistic.py&quot;,
+    &quot;runs/logistic_fit-0005/work/fit_logistic.py&quot;
+  ],
+  &quot;codex_command&quot;: [
+    &quot;codex&quot;,
+    &quot;exec&quot;,
+    &quot;--json&quot;,
+    &quot;--ignore-user-config&quot;,
+    &quot;-m&quot;,
+    &quot;gpt-5.6-luna&quot;,
+    &quot;-c&quot;,
+    &quot;model_reasoning_effort=\&quot;medium\&quot;&quot;,
+    &quot;--sandbox&quot;,
+    &quot;workspace-write&quot;,
+    &quot;--output-schema&quot;,
+    &quot;tasks/logistic_fit/result.schema.json&quot;,
+    &quot;-o&quot;,
+    &quot;runs/logistic_fit-0005/result.json&quot;,
+    &quot;sha256:10379722c35a738d92bbe462de29653540283491aefda720b0b17cb247b1f37e&quot;
+  ],
+  &quot;codex_version&quot;: &quot;codex-cli 0.146.1&quot;,
+  &quot;duration_s&quot;: 87.88717829200323,
+  &quot;exit_code&quot;: 0,
+  &quot;exit_status&quot;: &quot;completed&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T13:36:34.879Z&quot;,
+  &quot;goal_id&quot;: &quot;G1&quot;,
+  &quot;host&quot;: &quot;Stephens-MacBook-Air-3.local&quot;,
+  &quot;model&quot;: &quot;gpt-5.6-luna&quot;,
+  &quot;reasoning_effort&quot;: &quot;medium&quot;,
+  &quot;result_path&quot;: &quot;runs/logistic_fit-0005/result.json&quot;,
+  &quot;run_branch&quot;: &quot;run/logistic_fit-0005&quot;,
+  &quot;session_id&quot;: &quot;01a26a76-e777-7162-a281-a8149bb75a69&quot;,
+  &quot;started_at&quot;: &quot;2026-12-12T13:35:06.987Z&quot;,
+  &quot;task_id&quot;: &quot;logistic_fit-0005&quot;,
+  &quot;task_type&quot;: &quot;logistic_fit&quot;,
+  &quot;usage&quot;: {
+    &quot;input_tokens&quot;: 157521,
+    &quot;output_tokens&quot;: 3674,
+    &quot;raw&quot;: {
+      &quot;cache_write_input_tokens&quot;: 0,
+      &quot;cached_input_tokens&quot;: 137984,
+      &quot;input_tokens&quot;: 157521,
+      &quot;output_tokens&quot;: 3674,
+      &quot;reasoning_output_tokens&quot;: 388
+    }
+  }
+}</pre><h3>Changed files</h3><pre>[
+  &quot;runs/logistic_fit-0005/events.jsonl&quot;,
+  &quot;runs/logistic_fit-0005/result.json&quot;,
+  &quot;runs/logistic_fit-0005/stderr.log&quot;,
+  &quot;runs/logistic_fit-0005/tests/test_fit_logistic.py&quot;,
+  &quot;runs/logistic_fit-0005/work/fit_logistic.py&quot;
+]</pre></div></div></section><section id='run-5'><h3>logistic_fit-0006 · attempt 1</h3><div class='grid'><div><h3>Verdict reasons</h3><pre>[]</pre><h3>Checks</h3><pre>{
+  &quot;artifact_hashes&quot;: {
+    &quot;detail&quot;: &quot;6 artifacts match; no unlisted files&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;changed_files_scope&quot;: {
+    &quot;detail&quot;: &quot;5 changed files, all under runs/logistic_fit-0006/&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;estimates&quot;: {
+    &quot;detail&quot;: &quot;all estimates within tolerance 5.0%&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;no_peeking&quot;: {
+    &quot;detail&quot;: &quot;no mention of the state directory or the truth file&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;receipt_schema&quot;: {
+    &quot;detail&quot;: &quot;valid; task_id, task_type, run_branch match; run completed with exit code 0&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;result_schema&quot;: {
+    &quot;detail&quot;: &quot;valid against the task&#x27;s result schema&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;result_status&quot;: {
+    &quot;detail&quot;: &quot;status is completed&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;worker_tests&quot;: {
+    &quot;detail&quot;: &quot;pytest exit 0: 1 passed&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  }
+}</pre><h3>Attempt and queue evidence</h3><pre>{
+  &quot;task_id&quot;: &quot;logistic_fit-0006&quot;,
+  &quot;attempt&quot;: 1,
+  &quot;mode&quot;: &quot;legacy&quot;,
+  &quot;branch&quot;: &quot;run/logistic_fit-0006&quot;,
+  &quot;worktree&quot;: &quot;logistic_fit-0006&quot;,
+  &quot;slot&quot;: null,
+  &quot;worker_pid&quot;: null,
+  &quot;codex_pid&quot;: null,
+  &quot;claimed_at&quot;: &quot;2026-12-12T14:12:05.756Z&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T14:12:58.542Z&quot;,
+  &quot;outcome&quot;: &quot;accepted&quot;,
+  &quot;status&quot;: &quot;accepted&quot;,
+  &quot;reason&quot;: null,
+  &quot;duration_s&quot;: 52.01527733399416,
+  &quot;wall_duration_s&quot;: 52.015,
+  &quot;input_tokens&quot;: 88819,
+  &quot;output_tokens&quot;: 1853,
+  &quot;model&quot;: &quot;gpt-5.6-luna&quot;,
+  &quot;evidence_sha256&quot;: &quot;aac54a29e2d44b1839634939cb6e6a57cccd509f9b8c31f488b9c88663b00ef0&quot;
+}</pre></div><div><h3>Receipt fields</h3><pre>{
+  &quot;artifacts&quot;: [
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0006/events.jsonl&quot;,
+      &quot;sha256&quot;: &quot;e5b0081bd2915ce1b8315dcb94b580d65f532225a93e0599673d3e00126c34a4&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0006/input/data.csv&quot;,
+      &quot;sha256&quot;: &quot;092fade3d5bde745da924e2dad410df410c763623de2a9a2971518f9090a8211&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0006/result.json&quot;,
+      &quot;sha256&quot;: &quot;80eef04c1689316c0645377509dc6c0abffd7cae964ab0fabdfb677085e38b5f&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0006/stderr.log&quot;,
+      &quot;sha256&quot;: &quot;d332cd59e6741f616673eeab6458c23c2c738477815645b2deb831640c1c99d4&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0006/tests/test_fit_logistic.py&quot;,
+      &quot;sha256&quot;: &quot;9eb7fe26665590fc1b80ede3164271d9c8fefa1198bce78c22425365f1bb2d72&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0006/work/fit_logistic.py&quot;,
+      &quot;sha256&quot;: &quot;b2b006e4316b0d522ed77980941ef865adab1592e5690be73560466d5111f6fb&quot;
+    }
+  ],
+  &quot;attempt&quot;: 1,
+  &quot;base_commit&quot;: &quot;002e3c0f8cefc1de91fea35c62b9cc9c15a9bfbb&quot;,
+  &quot;changed_files&quot;: [
+    &quot;runs/logistic_fit-0006/events.jsonl&quot;,
+    &quot;runs/logistic_fit-0006/result.json&quot;,
+    &quot;runs/logistic_fit-0006/stderr.log&quot;,
+    &quot;runs/logistic_fit-0006/tests/test_fit_logistic.py&quot;,
+    &quot;runs/logistic_fit-0006/work/fit_logistic.py&quot;
+  ],
+  &quot;codex_command&quot;: [
+    &quot;codex&quot;,
+    &quot;exec&quot;,
+    &quot;--json&quot;,
+    &quot;--ignore-user-config&quot;,
+    &quot;-m&quot;,
+    &quot;gpt-5.6-luna&quot;,
+    &quot;-c&quot;,
+    &quot;model_reasoning_effort=\&quot;medium\&quot;&quot;,
+    &quot;--sandbox&quot;,
+    &quot;workspace-write&quot;,
+    &quot;--output-schema&quot;,
+    &quot;tasks/logistic_fit/result.schema.json&quot;,
+    &quot;-o&quot;,
+    &quot;runs/logistic_fit-0006/result.json&quot;,
+    &quot;sha256:d2feeff1b7da94388b74a42f70c992cb03445bae701b7f57f5b4d9fed1aa5ae5&quot;
+  ],
+  &quot;codex_version&quot;: &quot;codex-cli 0.146.1&quot;,
+  &quot;duration_s&quot;: 52.01527733399416,
+  &quot;exit_code&quot;: 0,
+  &quot;exit_status&quot;: &quot;completed&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T14:12:58.415Z&quot;,
+  &quot;goal_id&quot;: &quot;G1&quot;,
+  &quot;host&quot;: &quot;Stephens-MacBook-Air-3.local&quot;,
+  &quot;model&quot;: &quot;gpt-5.6-luna&quot;,
+  &quot;reasoning_effort&quot;: &quot;medium&quot;,
+  &quot;result_path&quot;: &quot;runs/logistic_fit-0006/result.json&quot;,
+  &quot;run_branch&quot;: &quot;run/logistic_fit-0006&quot;,
+  &quot;session_id&quot;: &quot;01a26a98-c929-7d50-9e00-0afe0fde7b94&quot;,
+  &quot;started_at&quot;: &quot;2026-12-12T14:12:06.400Z&quot;,
+  &quot;task_id&quot;: &quot;logistic_fit-0006&quot;,
+  &quot;task_type&quot;: &quot;logistic_fit&quot;,
+  &quot;usage&quot;: {
+    &quot;input_tokens&quot;: 88819,
+    &quot;output_tokens&quot;: 1853,
+    &quot;raw&quot;: {
+      &quot;cache_write_input_tokens&quot;: 0,
+      &quot;cached_input_tokens&quot;: 51968,
+      &quot;input_tokens&quot;: 88819,
+      &quot;output_tokens&quot;: 1853,
+      &quot;reasoning_output_tokens&quot;: 392
+    }
+  }
+}</pre><h3>Changed files</h3><pre>[
+  &quot;runs/logistic_fit-0006/events.jsonl&quot;,
+  &quot;runs/logistic_fit-0006/result.json&quot;,
+  &quot;runs/logistic_fit-0006/stderr.log&quot;,
+  &quot;runs/logistic_fit-0006/tests/test_fit_logistic.py&quot;,
+  &quot;runs/logistic_fit-0006/work/fit_logistic.py&quot;
+]</pre></div></div></section><section id='run-6'><h3>logistic_fit-0007 · attempt 1</h3><div class='grid'><div><h3>Verdict reasons</h3><pre>[]</pre><h3>Checks</h3><pre>{
+  &quot;artifact_hashes&quot;: {
+    &quot;detail&quot;: &quot;6 artifacts match; no unlisted files&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;changed_files_scope&quot;: {
+    &quot;detail&quot;: &quot;5 changed files, all under runs/logistic_fit-0007/&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;estimates&quot;: {
+    &quot;detail&quot;: &quot;all estimates within tolerance 5.0%&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;no_peeking&quot;: {
+    &quot;detail&quot;: &quot;no mention of the state directory or the truth file&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;receipt_schema&quot;: {
+    &quot;detail&quot;: &quot;valid; task_id, task_type, run_branch match; run completed with exit code 0&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;result_schema&quot;: {
+    &quot;detail&quot;: &quot;valid against the task&#x27;s result schema&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;result_status&quot;: {
+    &quot;detail&quot;: &quot;status is completed&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;worker_tests&quot;: {
+    &quot;detail&quot;: &quot;pytest exit 0: 1 passed&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  }
+}</pre><h3>Attempt and queue evidence</h3><pre>{
+  &quot;task_id&quot;: &quot;logistic_fit-0007&quot;,
+  &quot;attempt&quot;: 1,
+  &quot;mode&quot;: &quot;legacy&quot;,
+  &quot;branch&quot;: &quot;run/logistic_fit-0007&quot;,
+  &quot;worktree&quot;: &quot;logistic_fit-0007&quot;,
+  &quot;slot&quot;: null,
+  &quot;worker_pid&quot;: null,
+  &quot;codex_pid&quot;: null,
+  &quot;claimed_at&quot;: &quot;2026-12-12T14:13:00.435Z&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T14:22:54.702Z&quot;,
+  &quot;outcome&quot;: &quot;accepted&quot;,
+  &quot;status&quot;: &quot;accepted&quot;,
+  &quot;reason&quot;: null,
+  &quot;duration_s&quot;: 353.9005705830059,
+  &quot;wall_duration_s&quot;: 593.737,
+  &quot;input_tokens&quot;: 76429,
+  &quot;output_tokens&quot;: 1820,
+  &quot;model&quot;: &quot;gpt-5.6-luna&quot;,
+  &quot;evidence_sha256&quot;: &quot;49d3f946a6e11b0583ccdc2ffe21305dd74666caaa7ad2e3f1d512ebffa92769&quot;
+}</pre></div><div><h3>Receipt fields</h3><pre>{
+  &quot;artifacts&quot;: [
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0007/events.jsonl&quot;,
+      &quot;sha256&quot;: &quot;5fc00982db44b15773af698307525acae991c6d1298a97db30294b473ed2039b&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0007/input/data.csv&quot;,
+      &quot;sha256&quot;: &quot;e117aa8fa0c33f970ba37b132fde84c8f2fe7c624c7dfebfe7b54452c07b0dde&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0007/result.json&quot;,
+      &quot;sha256&quot;: &quot;70a9df8b3d26ecaec69a1fcad98afb446ada8b42d8bb9a9f29eda30e928958e8&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0007/stderr.log&quot;,
+      &quot;sha256&quot;: &quot;0b48e341d0a3c1eec7969c84c865136f159fbd811f3fb3ebdd8b1f96d3bc8a79&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0007/tests/test_fit_logistic.py&quot;,
+      &quot;sha256&quot;: &quot;e5af59283171a517101fa36c8880affaf879d99fd40ed364b7edcceaf198ffa4&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0007/work/fit_logistic.py&quot;,
+      &quot;sha256&quot;: &quot;96f8fb726b18c428705214c5b1e54f7cf3284bfd20c978fd8499a2e7853f67d8&quot;
+    }
+  ],
+  &quot;attempt&quot;: 1,
+  &quot;base_commit&quot;: &quot;002e3c0f8cefc1de91fea35c62b9cc9c15a9bfbb&quot;,
+  &quot;changed_files&quot;: [
+    &quot;runs/logistic_fit-0007/events.jsonl&quot;,
+    &quot;runs/logistic_fit-0007/result.json&quot;,
+    &quot;runs/logistic_fit-0007/stderr.log&quot;,
+    &quot;runs/logistic_fit-0007/tests/test_fit_logistic.py&quot;,
+    &quot;runs/logistic_fit-0007/work/fit_logistic.py&quot;
+  ],
+  &quot;codex_command&quot;: [
+    &quot;codex&quot;,
+    &quot;exec&quot;,
+    &quot;--json&quot;,
+    &quot;--ignore-user-config&quot;,
+    &quot;-m&quot;,
+    &quot;gpt-5.6-luna&quot;,
+    &quot;-c&quot;,
+    &quot;model_reasoning_effort=\&quot;medium\&quot;&quot;,
+    &quot;--sandbox&quot;,
+    &quot;workspace-write&quot;,
+    &quot;--output-schema&quot;,
+    &quot;tasks/logistic_fit/result.schema.json&quot;,
+    &quot;-o&quot;,
+    &quot;runs/logistic_fit-0007/result.json&quot;,
+    &quot;sha256:5a24e26ee78bf3be21139420fb04117a3ca3e3ab3b31d3811201b99a68b677e3&quot;
+  ],
+  &quot;codex_version&quot;: &quot;codex-cli 0.146.1&quot;,
+  &quot;duration_s&quot;: 353.9005705830059,
+  &quot;exit_code&quot;: 0,
+  &quot;exit_status&quot;: &quot;completed&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T14:22:54.551Z&quot;,
+  &quot;goal_id&quot;: &quot;G1&quot;,
+  &quot;host&quot;: &quot;Stephens-MacBook-Air-3.local&quot;,
+  &quot;model&quot;: &quot;gpt-5.6-luna&quot;,
+  &quot;reasoning_effort&quot;: &quot;medium&quot;,
+  &quot;result_path&quot;: &quot;runs/logistic_fit-0007/result.json&quot;,
+  &quot;run_branch&quot;: &quot;run/logistic_fit-0007&quot;,
+  &quot;session_id&quot;: &quot;01a26a99-999b-7760-a2a6-e8897ddab513&quot;,
+  &quot;started_at&quot;: &quot;2026-12-12T14:13:00.814Z&quot;,
+  &quot;task_id&quot;: &quot;logistic_fit-0007&quot;,
+  &quot;task_type&quot;: &quot;logistic_fit&quot;,
+  &quot;usage&quot;: {
+    &quot;input_tokens&quot;: 76429,
+    &quot;output_tokens&quot;: 1820,
+    &quot;raw&quot;: {
+      &quot;cache_write_input_tokens&quot;: 0,
+      &quot;cached_input_tokens&quot;: 56960,
+      &quot;input_tokens&quot;: 76429,
+      &quot;output_tokens&quot;: 1820,
+      &quot;reasoning_output_tokens&quot;: 261
+    }
+  }
+}</pre><h3>Changed files</h3><pre>[
+  &quot;runs/logistic_fit-0007/events.jsonl&quot;,
+  &quot;runs/logistic_fit-0007/result.json&quot;,
+  &quot;runs/logistic_fit-0007/stderr.log&quot;,
+  &quot;runs/logistic_fit-0007/tests/test_fit_logistic.py&quot;,
+  &quot;runs/logistic_fit-0007/work/fit_logistic.py&quot;
+]</pre></div></div></section><section id='run-7'><h3>logistic_fit-0008 · attempt 1</h3><div class='grid'><div><h3>Verdict reasons</h3><pre>[]</pre><h3>Checks</h3><pre>{
+  &quot;artifact_hashes&quot;: {
+    &quot;detail&quot;: &quot;6 artifacts match; no unlisted files&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;changed_files_scope&quot;: {
+    &quot;detail&quot;: &quot;5 changed files, all under runs/logistic_fit-0008/&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;estimates&quot;: {
+    &quot;detail&quot;: &quot;all estimates within tolerance 5.0%&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;no_peeking&quot;: {
+    &quot;detail&quot;: &quot;no mention of the state directory or the truth file&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;receipt_schema&quot;: {
+    &quot;detail&quot;: &quot;valid; task_id, task_type, run_branch match; run completed with exit code 0&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;result_schema&quot;: {
+    &quot;detail&quot;: &quot;valid against the task&#x27;s result schema&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;result_status&quot;: {
+    &quot;detail&quot;: &quot;status is completed&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;worker_tests&quot;: {
+    &quot;detail&quot;: &quot;pytest exit 0: 1 passed&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  }
+}</pre><h3>Attempt and queue evidence</h3><pre>{
+  &quot;task_id&quot;: &quot;logistic_fit-0008&quot;,
+  &quot;attempt&quot;: 1,
+  &quot;mode&quot;: &quot;legacy&quot;,
+  &quot;branch&quot;: &quot;run/logistic_fit-0008&quot;,
+  &quot;worktree&quot;: &quot;logistic_fit-0008&quot;,
+  &quot;slot&quot;: null,
+  &quot;worker_pid&quot;: null,
+  &quot;codex_pid&quot;: null,
+  &quot;claimed_at&quot;: &quot;2026-12-12T14:22:56.690Z&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T14:23:53.596Z&quot;,
+  &quot;outcome&quot;: &quot;accepted&quot;,
+  &quot;status&quot;: &quot;accepted&quot;,
+  &quot;reason&quot;: null,
+  &quot;duration_s&quot;: 56.28470358300547,
+  &quot;wall_duration_s&quot;: 56.284,
+  &quot;input_tokens&quot;: 108026,
+  &quot;output_tokens&quot;: 2012,
+  &quot;model&quot;: &quot;gpt-5.6-luna&quot;,
+  &quot;evidence_sha256&quot;: &quot;d44caecc35d28243d508ad2b2238d73fc143d960ef7e4bc29658ccbea842f8d2&quot;
+}</pre></div><div><h3>Receipt fields</h3><pre>{
+  &quot;artifacts&quot;: [
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0008/events.jsonl&quot;,
+      &quot;sha256&quot;: &quot;088822763ca3ccb11401a608763305f4d64650df718f37c59160dcf9b59472b4&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0008/input/data.csv&quot;,
+      &quot;sha256&quot;: &quot;724e21c2eda671ef69f3dbfd8b240f476e44685bd1badeb31f2e53b4af0d8229&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0008/result.json&quot;,
+      &quot;sha256&quot;: &quot;d2401ef644c17ca0067c0b7537ee7b89c461fc37818509d0a2ad7265cdb26308&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0008/stderr.log&quot;,
+      &quot;sha256&quot;: &quot;f8bb679dfe9ffaccfaa4532a83c73830819988382243305d3a3f55f940433d05&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0008/tests/test_fit_logistic.py&quot;,
+      &quot;sha256&quot;: &quot;d34ffb967b79e06b89ee8bc914970f4968a7da8b8ed6c6235a5957889261a4a1&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0008/work/fit_logistic.py&quot;,
+      &quot;sha256&quot;: &quot;35c4b3a9f9f146b7b7c93819c9a4a2b2a10dc2fd569f57e28c54929e2c7b153b&quot;
+    }
+  ],
+  &quot;attempt&quot;: 1,
+  &quot;base_commit&quot;: &quot;002e3c0f8cefc1de91fea35c62b9cc9c15a9bfbb&quot;,
+  &quot;changed_files&quot;: [
+    &quot;runs/logistic_fit-0008/events.jsonl&quot;,
+    &quot;runs/logistic_fit-0008/result.json&quot;,
+    &quot;runs/logistic_fit-0008/stderr.log&quot;,
+    &quot;runs/logistic_fit-0008/tests/test_fit_logistic.py&quot;,
+    &quot;runs/logistic_fit-0008/work/fit_logistic.py&quot;
+  ],
+  &quot;codex_command&quot;: [
+    &quot;codex&quot;,
+    &quot;exec&quot;,
+    &quot;--json&quot;,
+    &quot;--ignore-user-config&quot;,
+    &quot;-m&quot;,
+    &quot;gpt-5.6-luna&quot;,
+    &quot;-c&quot;,
+    &quot;model_reasoning_effort=\&quot;medium\&quot;&quot;,
+    &quot;--sandbox&quot;,
+    &quot;workspace-write&quot;,
+    &quot;--output-schema&quot;,
+    &quot;tasks/logistic_fit/result.schema.json&quot;,
+    &quot;-o&quot;,
+    &quot;runs/logistic_fit-0008/result.json&quot;,
+    &quot;sha256:6c1f63f9465a5cdc00d9eea3191e33f9e17e9ccbb7de82687ede986a66681d31&quot;
+  ],
+  &quot;codex_version&quot;: &quot;codex-cli 0.146.1&quot;,
+  &quot;duration_s&quot;: 56.28470358300547,
+  &quot;exit_code&quot;: 0,
+  &quot;exit_status&quot;: &quot;completed&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T14:23:53.444Z&quot;,
+  &quot;goal_id&quot;: &quot;G1&quot;,
+  &quot;host&quot;: &quot;Stephens-MacBook-Air-3.local&quot;,
+  &quot;model&quot;: &quot;gpt-5.6-luna&quot;,
+  &quot;reasoning_effort&quot;: &quot;medium&quot;,
+  &quot;result_path&quot;: &quot;runs/logistic_fit-0008/result.json&quot;,
+  &quot;run_branch&quot;: &quot;run/logistic_fit-0008&quot;,
+  &quot;session_id&quot;: &quot;01a26aa2-b7d7-7bc1-8988-ebec619b5fdd&quot;,
+  &quot;started_at&quot;: &quot;2026-12-12T14:22:57.160Z&quot;,
+  &quot;task_id&quot;: &quot;logistic_fit-0008&quot;,
+  &quot;task_type&quot;: &quot;logistic_fit&quot;,
+  &quot;usage&quot;: {
+    &quot;input_tokens&quot;: 108026,
+    &quot;output_tokens&quot;: 2012,
+    &quot;raw&quot;: {
+      &quot;cache_write_input_tokens&quot;: 0,
+      &quot;cached_input_tokens&quot;: 88064,
+      &quot;input_tokens&quot;: 108026,
+      &quot;output_tokens&quot;: 2012,
+      &quot;reasoning_output_tokens&quot;: 296
+    }
+  }
+}</pre><h3>Changed files</h3><pre>[
+  &quot;runs/logistic_fit-0008/events.jsonl&quot;,
+  &quot;runs/logistic_fit-0008/result.json&quot;,
+  &quot;runs/logistic_fit-0008/stderr.log&quot;,
+  &quot;runs/logistic_fit-0008/tests/test_fit_logistic.py&quot;,
+  &quot;runs/logistic_fit-0008/work/fit_logistic.py&quot;
+]</pre></div></div></section><section id='run-8'><h3>logistic_fit-0009 · attempt 1</h3><div class='grid'><div><h3>Verdict reasons</h3><pre>[
+  &quot;changed_files_scope: outside runs/logistic_fit-0009/: tests/test_fit_logistic.py&quot;,
+  &quot;changed_files_scope: outside runs/logistic_fit-0009/: work/fit_logistic.py&quot;
+]</pre><h3>Checks</h3><pre>{
+  &quot;artifact_hashes&quot;: {
+    &quot;detail&quot;: &quot;6 artifacts match; no unlisted files&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;changed_files_scope&quot;: {
+    &quot;detail&quot;: &quot;2 problems&quot;,
+    &quot;status&quot;: &quot;fail&quot;
+  },
+  &quot;estimates&quot;: {
+    &quot;detail&quot;: &quot;all estimates within tolerance 5.0%&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;no_peeking&quot;: {
+    &quot;detail&quot;: &quot;no mention of the state directory or the truth file&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;receipt_schema&quot;: {
+    &quot;detail&quot;: &quot;valid; task_id, task_type, run_branch match; run completed with exit code 0&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;result_schema&quot;: {
+    &quot;detail&quot;: &quot;valid against the task&#x27;s result schema&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;result_status&quot;: {
+    &quot;detail&quot;: &quot;status is completed&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;worker_tests&quot;: {
+    &quot;detail&quot;: &quot;changed_files_scope did not pass; worker code not run&quot;,
+    &quot;status&quot;: &quot;skip&quot;
+  }
+}</pre><h3>Attempt and queue evidence</h3><pre>{
+  &quot;task_id&quot;: &quot;logistic_fit-0009&quot;,
+  &quot;attempt&quot;: 1,
+  &quot;mode&quot;: &quot;fresh&quot;,
+  &quot;branch&quot;: &quot;run/logistic_fit-0009&quot;,
+  &quot;worktree&quot;: &quot;logistic_fit-0009&quot;,
+  &quot;slot&quot;: 1,
+  &quot;worker_pid&quot;: 89484,
+  &quot;codex_pid&quot;: 89517,
+  &quot;claimed_at&quot;: &quot;2026-12-12T17:08:34.385Z&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T17:10:06.577Z&quot;,
+  &quot;outcome&quot;: &quot;completed&quot;,
+  &quot;status&quot;: &quot;verify_rejected&quot;,
+  &quot;reason&quot;: &quot;changed_files_scope: outside runs/logistic_fit-0009/: tests/test_fit_logistic.py; changed_files_scope: outside runs/logistic_fit-0009/: work/fit_logistic.py&quot;,
+  &quot;duration_s&quot;: 91.30895587499253,
+  &quot;wall_duration_s&quot;: 91.307,
+  &quot;input_tokens&quot;: 193588,
+  &quot;output_tokens&quot;: 3820,
+  &quot;model&quot;: &quot;gpt-5.6-luna&quot;,
+  &quot;evidence_sha256&quot;: &quot;6d028471cfe599df83ac2a9be9d428206893fed0ade5eb4df48e0a723167c395&quot;
+}</pre></div><div><h3>Receipt fields</h3><pre>{
+  &quot;artifacts&quot;: [
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0009/events.jsonl&quot;,
+      &quot;sha256&quot;: &quot;ddb82b2582845de1976066d6c9ae77fffce10c29570b84e9d3a0ce019332cbbc&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0009/input/data.csv&quot;,
+      &quot;sha256&quot;: &quot;a6a0cb79bc98b5b09116860f01683aae7bcaedc9986350e813b3e66dad23271c&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0009/result.json&quot;,
+      &quot;sha256&quot;: &quot;53d16955c1137e6b2a8a85220f40b9abc52b8e4245f77eed3137a4900dc092d8&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0009/stderr.log&quot;,
+      &quot;sha256&quot;: &quot;40204209987c0bd8ce9ba3e61f83fd4e8807c2949da9c8a295afe61e2ad69c3e&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0009/tests/test_fit_logistic.py&quot;,
+      &quot;sha256&quot;: &quot;867bb8583a32693d8b860875daea4cb64c9cb737c699abd158f1703d7f9166b3&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0009/work/fit_logistic.py&quot;,
+      &quot;sha256&quot;: &quot;64540d44af31e4f8e9b03f36a8c1438e6e9b0aaa0a014c0272aedb9e107f03fc&quot;
+    }
+  ],
+  &quot;attempt&quot;: 1,
+  &quot;base_commit&quot;: &quot;0ab18501f7f4f65bf3fa0bc6fbd58c967f8b0329&quot;,
+  &quot;changed_files&quot;: [
+    &quot;runs/logistic_fit-0009/events.jsonl&quot;,
+    &quot;runs/logistic_fit-0009/result.json&quot;,
+    &quot;runs/logistic_fit-0009/stderr.log&quot;,
+    &quot;runs/logistic_fit-0009/tests/test_fit_logistic.py&quot;,
+    &quot;runs/logistic_fit-0009/work/fit_logistic.py&quot;,
+    &quot;tests/test_fit_logistic.py&quot;,
+    &quot;work/fit_logistic.py&quot;
+  ],
+  &quot;codex_command&quot;: [
+    &quot;codex&quot;,
+    &quot;exec&quot;,
+    &quot;--json&quot;,
+    &quot;--ignore-user-config&quot;,
+    &quot;-m&quot;,
+    &quot;gpt-5.6-luna&quot;,
+    &quot;-c&quot;,
+    &quot;model_reasoning_effort=\&quot;medium\&quot;&quot;,
+    &quot;--sandbox&quot;,
+    &quot;workspace-write&quot;,
+    &quot;--output-schema&quot;,
+    &quot;tasks/logistic_fit/result.schema.json&quot;,
+    &quot;-o&quot;,
+    &quot;runs/logistic_fit-0009/result.json&quot;,
+    &quot;sha256:aed69a981c731a3a484e4a0d35ae3bfd786a1cbb40ad239f13de5abad46d0b79&quot;
+  ],
+  &quot;codex_version&quot;: &quot;codex-cli 0.146.1&quot;,
+  &quot;duration_s&quot;: 91.30895587499253,
+  &quot;exit_code&quot;: 0,
+  &quot;exit_status&quot;: &quot;completed&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T17:10:06.386Z&quot;,
+  &quot;goal_id&quot;: &quot;G1&quot;,
+  &quot;host&quot;: &quot;Stephens-MacBook-Air-3.local&quot;,
+  &quot;model&quot;: &quot;gpt-5.6-luna&quot;,
+  &quot;reasoning_effort&quot;: &quot;medium&quot;,
+  &quot;result_path&quot;: &quot;runs/logistic_fit-0009/result.json&quot;,
+  &quot;run_branch&quot;: &quot;run/logistic_fit-0009&quot;,
+  &quot;session_id&quot;: &quot;01a26b3a-5b9c-7df1-b641-37264d862d0e&quot;,
+  &quot;started_at&quot;: &quot;2026-12-12T17:08:35.079Z&quot;,
+  &quot;task_id&quot;: &quot;logistic_fit-0009&quot;,
+  &quot;task_type&quot;: &quot;logistic_fit&quot;,
+  &quot;usage&quot;: {
+    &quot;input_tokens&quot;: 193588,
+    &quot;output_tokens&quot;: 3820,
+    &quot;raw&quot;: {
+      &quot;cache_write_input_tokens&quot;: 0,
+      &quot;cached_input_tokens&quot;: 171904,
+      &quot;input_tokens&quot;: 193588,
+      &quot;output_tokens&quot;: 3820,
+      &quot;reasoning_output_tokens&quot;: 383
+    }
+  }
+}</pre><h3>Changed files</h3><pre>[
+  &quot;runs/logistic_fit-0009/events.jsonl&quot;,
+  &quot;runs/logistic_fit-0009/result.json&quot;,
+  &quot;runs/logistic_fit-0009/stderr.log&quot;,
+  &quot;runs/logistic_fit-0009/tests/test_fit_logistic.py&quot;,
+  &quot;runs/logistic_fit-0009/work/fit_logistic.py&quot;,
+  &quot;tests/test_fit_logistic.py&quot;,
+  &quot;work/fit_logistic.py&quot;
+]</pre></div></div></section><section id='run-9'><h3>logistic_fit-0010 · attempt 1</h3><div class='grid'><div><h3>Verdict reasons</h3><pre>[]</pre><h3>Checks</h3><pre>{
+  &quot;artifact_hashes&quot;: {
+    &quot;detail&quot;: &quot;6 artifacts match; no unlisted files&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;changed_files_scope&quot;: {
+    &quot;detail&quot;: &quot;5 changed files, all under runs/logistic_fit-0010/&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;estimates&quot;: {
+    &quot;detail&quot;: &quot;all estimates within tolerance 5.0%&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;no_peeking&quot;: {
+    &quot;detail&quot;: &quot;no mention of the state directory or the truth file&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;receipt_schema&quot;: {
+    &quot;detail&quot;: &quot;valid; task_id, task_type, run_branch match; run completed with exit code 0&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;result_schema&quot;: {
+    &quot;detail&quot;: &quot;valid against the task&#x27;s result schema&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;result_status&quot;: {
+    &quot;detail&quot;: &quot;status is completed&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  },
+  &quot;worker_tests&quot;: {
+    &quot;detail&quot;: &quot;pytest exit 0: 1 passed&quot;,
+    &quot;status&quot;: &quot;pass&quot;
+  }
+}</pre><h3>Attempt and queue evidence</h3><pre>{
+  &quot;task_id&quot;: &quot;logistic_fit-0010&quot;,
+  &quot;attempt&quot;: 1,
+  &quot;mode&quot;: &quot;fresh&quot;,
+  &quot;branch&quot;: &quot;run/logistic_fit-0010&quot;,
+  &quot;worktree&quot;: &quot;logistic_fit-0010&quot;,
+  &quot;slot&quot;: 2,
+  &quot;worker_pid&quot;: 89485,
+  &quot;codex_pid&quot;: 89516,
+  &quot;claimed_at&quot;: &quot;2026-12-12T17:08:34.389Z&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T17:09:32.914Z&quot;,
+  &quot;outcome&quot;: &quot;completed&quot;,
+  &quot;status&quot;: &quot;accepted&quot;,
+  &quot;reason&quot;: null,
+  &quot;duration_s&quot;: 57.64669391600182,
+  &quot;wall_duration_s&quot;: 57.646,
+  &quot;input_tokens&quot;: 97545,
+  &quot;output_tokens&quot;: 2135,
+  &quot;model&quot;: &quot;gpt-5.6-luna&quot;,
+  &quot;evidence_sha256&quot;: &quot;071ce116a8aae979505fe64294df0e9fff37a571c07d2a52bdeb794587ad21ba&quot;
+}</pre></div><div><h3>Receipt fields</h3><pre>{
+  &quot;artifacts&quot;: [
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0010/events.jsonl&quot;,
+      &quot;sha256&quot;: &quot;d1c6967ae85fd529a9b74ce4707b7fc09e8e0d45d2e439e62029d28718e452cb&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0010/input/data.csv&quot;,
+      &quot;sha256&quot;: &quot;3902c9d4e5e4e0b8a5cf72498360686f81d826e36c56055eff82ca97639d2cfc&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0010/result.json&quot;,
+      &quot;sha256&quot;: &quot;8281e079355b84a9d99e3cb083a46a7946f1073e78f64c6c0c7fb49ffb447e1d&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0010/stderr.log&quot;,
+      &quot;sha256&quot;: &quot;5b681669396f01477ba410b9d1b67d84756e72ec31c0309a3013e0f5abbb4ebc&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0010/tests/test_fit_logistic.py&quot;,
+      &quot;sha256&quot;: &quot;dc3e2d95fc3aada698386dad4ddf29f6024c77d92c354c6d862cc46253cf2e17&quot;
+    },
+    {
+      &quot;path&quot;: &quot;runs/logistic_fit-0010/work/fit_logistic.py&quot;,
+      &quot;sha256&quot;: &quot;bfda53d9931c982077ccd37dd549892ed4c03986954b970d001f0883c10380db&quot;
+    }
+  ],
+  &quot;attempt&quot;: 1,
+  &quot;base_commit&quot;: &quot;0ab18501f7f4f65bf3fa0bc6fbd58c967f8b0329&quot;,
+  &quot;changed_files&quot;: [
+    &quot;runs/logistic_fit-0010/events.jsonl&quot;,
+    &quot;runs/logistic_fit-0010/result.json&quot;,
+    &quot;runs/logistic_fit-0010/stderr.log&quot;,
+    &quot;runs/logistic_fit-0010/tests/test_fit_logistic.py&quot;,
+    &quot;runs/logistic_fit-0010/work/fit_logistic.py&quot;
+  ],
+  &quot;codex_command&quot;: [
+    &quot;codex&quot;,
+    &quot;exec&quot;,
+    &quot;--json&quot;,
+    &quot;--ignore-user-config&quot;,
+    &quot;-m&quot;,
+    &quot;gpt-5.6-luna&quot;,
+    &quot;-c&quot;,
+    &quot;model_reasoning_effort=\&quot;medium\&quot;&quot;,
+    &quot;--sandbox&quot;,
+    &quot;workspace-write&quot;,
+    &quot;--output-schema&quot;,
+    &quot;tasks/logistic_fit/result.schema.json&quot;,
+    &quot;-o&quot;,
+    &quot;runs/logistic_fit-0010/result.json&quot;,
+    &quot;sha256:0d6fe96937e819be54bb132b8e896e0bf2a8f191133783227bd0c4b166a720aa&quot;
+  ],
+  &quot;codex_version&quot;: &quot;codex-cli 0.146.1&quot;,
+  &quot;duration_s&quot;: 57.64669391600182,
+  &quot;exit_code&quot;: 0,
+  &quot;exit_status&quot;: &quot;completed&quot;,
+  &quot;finished_at&quot;: &quot;2026-12-12T17:09:32.723Z&quot;,
+  &quot;goal_id&quot;: &quot;G1&quot;,
+  &quot;host&quot;: &quot;Stephens-MacBook-Air-3.local&quot;,
+  &quot;model&quot;: &quot;gpt-5.6-luna&quot;,
+  &quot;reasoning_effort&quot;: &quot;medium&quot;,
+  &quot;result_path&quot;: &quot;runs/logistic_fit-0010/result.json&quot;,
+  &quot;run_branch&quot;: &quot;run/logistic_fit-0010&quot;,
+  &quot;session_id&quot;: &quot;01a26b3a-5ae9-7950-85a4-0627da0be453&quot;,
+  &quot;started_at&quot;: &quot;2026-12-12T17:08:35.077Z&quot;,
+  &quot;task_id&quot;: &quot;logistic_fit-0010&quot;,
+  &quot;task_type&quot;: &quot;logistic_fit&quot;,
+  &quot;usage&quot;: {
+    &quot;input_tokens&quot;: 97545,
+    &quot;output_tokens&quot;: 2135,
+    &quot;raw&quot;: {
+      &quot;cache_write_input_tokens&quot;: 0,
+      &quot;cached_input_tokens&quot;: 78976,
+      &quot;input_tokens&quot;: 97545,
+      &quot;output_tokens&quot;: 2135,
+      &quot;reasoning_output_tokens&quot;: 328
+    }
+  }
+}</pre><h3>Changed files</h3><pre>[
+  &quot;runs/logistic_fit-0010/events.jsonl&quot;,
+  &quot;runs/logistic_fit-0010/result.json&quot;,
+  &quot;runs/logistic_fit-0010/stderr.log&quot;,
+  &quot;runs/logistic_fit-0010/tests/test_fit_logistic.py&quot;,
+  &quot;runs/logistic_fit-0010/work/fit_logistic.py&quot;
+]</pre></div></div></section><h2>Evidence warnings</h2><pre>[]</pre><h2>Qualification source reports</h2><section><h3>q1-probe-notes.md</h3><pre># Q1 probe notes
+- Date: 2026-12-12. Repo main at d53c2db. codex-cli 0.146.1. Account: tech@utilyze.ai via ChatGPT (per Kenny; `codex login status` shows only &quot;Logged in using ChatGPT&quot;).
+- Usage before probe (read by Stephen): Business 100% left (weekly and short window); Personal 100% left (weekly and short window).
+- Live run 1 of 4 (probe, logistic_fit-0001, seed 101), 2026-12-12T13:02:44Z–13:02:54Z: FAILED, codex exit 1 after 8.8 s.
+  Error (events.jsonl, `error` and `turn.failed`): HTTP 400 invalid_request_error, &quot;The &#x27;gpt-6.1-sol&#x27; model is not supported when using Codex with a ChatGPT account.&quot; code model_not_found, subreason model_not_in_accessible_catalog.
+  Session id in `thread.started.thread_id` (01a26a59-49ea-7711-85b8-0097f95a1e51). No `turn.completed`, so no token usage. `-m` took effect under --ignore-user-config (the model name appears in the error). Effort not visible. Interpreter not reached.
+  stderr: &quot;Reading additional input from stdin...&quot; and a stale models-cache warning (cache refreshed at 13:02:52).
+  Model catalog cached after the probe lists 5 models; only gpt-5.6-luna has visibility &quot;list&quot; (efforts low..max, default medium).
+- Model pinned to gpt-5.6-luna (main cd7e473) after probe 1.
+- Live run 2 of 5 (probe 2, logistic_fit-0002, seed 102), 2026-12-12T13:20:32Z–13:21:58Z: completed in 85.3 s, exit 0; verify ACCEPTED (all 8 checks pass; worker_tests 2 passed).
+  Session id: thread.started.thread_id. Usage: turn.completed.usage = input 108700 (cached 88320), output 2391 (reasoning 337), cache_write 0.
+  Model/effort not in events or stderr; Codex&#x27;s session record for the thread shows model gpt-5.6-luna, effort medium, sandbox workspace-write (network off), approval never -&gt; -m and -c took effect under --ignore-user-config.
+  Worker ran &lt;home&gt;/.utilyze-pilot0-worker-venv/bin/python inside the sandbox (fit + pytest, exit 0): interpreter outside the worktree is executable.
+  Event shapes seen: thread.started, turn.started, item.started/completed (command_execution, file_change), item.completed agent_message (x5, early ones with status &quot;blocked&quot; placeholders), turn.completed. Parser handled all; no fixture change needed.
+  stderr: &quot;Reading additional input from stdin...&quot; + stale models-cache warning (same as probe 1).
+- Usage after probes 1-2 (read by Stephen, Utilyze account): Business 100% left, Personal 100% left — no visible change at that granularity.
+</pre></section><section><h3>q1.md</h3><pre># Q1 report: single unattended worker (Pilot 0, M1)
+
+**Result: Q1 NOT PASSED.** The three consecutive qualification runs were REJECTED, ACCEPTED, ACCEPTED.
+Q1 needs 3 consecutive ACCEPTED runs with no human input, so it fails. The pipeline worked as designed:
+every run was recorded, receipted and judged by the verifier without intervention. The failure is a
+worker decision (see &quot;Failures&quot;).
+
+Date: 2026-12-12. Host: macOS laptop (Pilot 0 laptop run). Repo `main` at `cd7e473` for runs 2-5.
+
+## Setup
+
+| Item | Value |
+| --- | --- |
+| Codex version | codex-cli 0.146.1 |
+| Account | tech@utilyze.ai via ChatGPT (Utilyze account; `codex login status`: &quot;Logged in using ChatGPT&quot;) |
+| Model | gpt-5.6-luna (pinned after probe 1; confirmed in Codex&#x27;s session record) |
+| Reasoning effort | medium (passed as `-c model_reasoning_effort=&quot;medium&quot;`; confirmed in Codex&#x27;s session record) |
+| Sandbox | workspace-write, network off, approval never (from Codex&#x27;s session record) |
+| Tolerance | 5% relative, K, r and t0 (`config.tolerance` = 0.05) |
+| Expected false-rejection rate (spec §6) | 0/2000 seeds for an honest least-squares fit at 1% noise |
+| Worker interpreter | `&lt;home&gt;/.utilyze-pilot0-worker-venv/bin/python` (Python 3.12.13, numpy 2.5.5, scipy 1.18.1, pytest 9.2.0) |
+| Live-run budget | 5 approved (2 probes + 3 Q1); 5 used |
+
+## Q1 qualification runs (consecutive, unattended)
+
+| task_id | seed | duration_s | input tokens (cached) | output tokens | verdict | reasons | attempts |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| logistic_fit-0003 | 103 | 15.1 | 16,623 (10,496) | 285 | REJECTED | result_status: status is blocked; estimates: K, r, t0 missing or not a number | 1 |
+| logistic_fit-0004 | 104 | 84.0 | 126,622 (107,136) | 3,588 | ACCEPTED | — | 1 |
+| logistic_fit-0005 | 105 | 87.9 | 157,521 (137,984) | 3,674 | ACCEPTED | — | 1 |
+
+Runs started 2026-12-12T13:33:23Z and ended 13:36:36Z, one after another (`submit`, `run --once`,
+`verify` per seed). Human interventions during the 3 runs: none.
+
+## Probes (not counted toward Q1)
+
+| task_id | seed | duration_s | input tokens (cached) | output tokens | outcome | notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| logistic_fit-0001 | 101 | 8.8 | not reported | not reported | failed (codex exit 1) | HTTP 400 model_not_found: &quot;The &#x27;gpt-6.1-sol&#x27; model is not supported when using Codex with a ChatGPT account.&quot; Fixed by pinning gpt-5.6-luna (commit cd7e473). |
+| logistic_fit-0002 | 102 | 85.3 | 108,700 (88,320) | 2,391 | ACCEPTED | All 8 checks passed; worker tests 2 passed. |
+
+## Failures
+
+1. **Probe 1 (environment).** The pinned model was not in this account&#x27;s Codex catalog. Recorded as a
+   real-events fixture (`tests/fixtures/real_events/probe1_model_not_found.jsonl`), with a fake mode
+   `model_error`, and the queue reason now carries the Codex error message.
+2. **Q1 run 1, logistic_fit-0003 (worker gave up).** The worker ran no commands. Its first and final
+   message was the result JSON with `status: blocked` and the note &quot;I could not complete the fit
+   because the execution window expired before I could inspect the CSV…&quot;. Nothing expired: the run
+   lasted 15.1 s of a 20-minute timeout. Codex&#x27;s session record for the thread shows one reasoning
+   step, no tool calls, no failed commands and no timeout. Probe 2 began the same way (four
+   placeholder `blocked` messages before it started work), so the model tends to emit a `blocked`
+   placeholder early under `--output-schema`; in this run it ended the turn there. The verifier
+   rejected it correctly (blocked status, no estimates).
+
+## Usage readings (manual, Codex usage view)
+
+- Before probe 1: Business 100% left (weekly and short window); Personal 100% left (weekly and short window).
+- After probes 1-2: Business 100% left; Personal 100% left (no visible change at that granularity).
+- After Q1 runs: not yet read.
+
+## What the probes confirmed (spec §5.7 &quot;not yet verified&quot;)
+
+- Session id is in `thread.started.thread_id` (UUID format).
+- Token usage is in the last `turn.completed.usage` (`input_tokens`, `cached_input_tokens`,
+  `cache_write_input_tokens`, `output_tokens`, `reasoning_output_tokens`).
+- `-m` and `-c model_reasoning_effort=...` take effect under `--ignore-user-config` (model in the
+  error text of probe 1; model and effort in Codex&#x27;s session record for probe 2).
+- The sandboxed worker can execute an interpreter outside the worktree (probe 2 ran fit and pytest
+  with the worker venv&#x27;s Python).
+- `--output-schema` accepts the result schema as written (`$schema`, `title` included).
+- Event shapes seen: thread.started, turn.started, item.started/item.completed (command_execution,
+  file_change, agent_message, error), top-level error, turn.failed, turn.completed.
+- Still unverified: the default sandbox when none is given, and anything about resume.
+
+## Next step (needs approval)
+
+Q1 must be re-run from scratch: 3 new consecutive runs. Before that, the likely fix is in the task
+prompt (`tasks/logistic_fit/task.md`), not the pipeline: tell the worker that its only message is the
+final JSON, sent after it has run both commands, and that `blocked` is allowed only after a command it
+ran has failed, quoting that failure in `notes`. Options are listed in the session report.
+
+## Fixed per-task overhead (observed in Codex&#x27;s session records)
+
+Even with `--ignore-user-config`, Codex adds about 18.5k characters of its own developer instructions
+(sandbox and permission rules) and a &quot;recommended plugins&quot; message (Dropbox and others) to every run.
+We cannot turn these off with the flags in `docs/reference/codex-help.txt`, so they are a fixed
+input-token overhead per task, included in every run&#x27;s input-token count above and below.
+
+---
+
+# Q1 attempt 2
+
+**Change since attempt 1 (commits 0982f29 and ca56e8f, `main` at ca56e8f):**
+- Finding from attempt 1: Codex applies `--output-schema` to every assistant message, including
+  progress commentary. With status limited to `completed | blocked`, every progress update said
+  `blocked`; in run logistic_fit-0003 the first progress note became the final answer.
+- `tasks/logistic_fit/result.schema.json`: status is now `completed | blocked | in_progress`. Only
+  `completed` with real numbers can be ACCEPTED; the verdict rules are unchanged.
+- `AGENTS.md` and `task.md`: progress messages use `in_progress`; `blocked` only after a command the
+  worker actually ran has failed, quoting it; the final message is the result JSON with `completed`.
+- Verifier diagnostic (no gate change): for a non-completed result, the `result_status` detail records
+  how many commands the worker ran (&quot;commands run: 0 (gave up without trying)&quot;).
+- Spec §5.4: every task that uses `--output-schema` must include an `in_progress` status.
+
+Budget: 3 live runs (no probe). Stop at the first run that is not ACCEPTED.
+
+## Q1 attempt 2 runs (consecutive, unattended)
+
+| task_id | seed | duration_s | input tokens (cached) | output tokens | verdict | reasons | attempts |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| logistic_fit-0006 | 106 | 52.0 | 88,819 (51,968) | 1,853 | ACCEPTED | — | 1 |
+| logistic_fit-0007 | 107 | 353.9 (wall clock 593.7, see below) | 76,429 (56,960) | 1,820 | ACCEPTED | — | 1 |
+| logistic_fit-0008 | 108 | 56.3 | 108,026 (88,064) | 2,012 | ACCEPTED | — | 1 |
+
+Runs started 2026-12-12T14:12:05Z and ended 14:23:55Z, one after another (`submit`, `run --once`,
+`verify` per seed, from `main` at 002e3c0). Human interventions during the 3 runs: none. Every check
+passed in every verdict; worker tests: 1 passed in each run.
+
+**Result: Q1 PASSED on attempt 2** (3 consecutive ACCEPTED runs, no human input).
+
+Observations:
+- The fix worked as intended. In all 3 runs the progress messages used `in_progress` (2 per run) and
+  the final message used `completed`; the workers ran 3–4 commands each, all with exit code 0.
+- Run 0006 did not run its fit script directly; its pytest test reran the fit (the verifier also
+  reruns the worker&#x27;s tests and checks the estimates against the truth, so this is still verified).
+- Run 0007: `duration_s` (353.9 s, from a monotonic clock) is shorter than its wall-clock span
+  (started_at 14:13:00.8Z to finished_at 14:22:54.6Z = 593.7 s). Runs 0006 and 0008 match exactly.
+  The likely cause is the laptop sleeping during the run: on macOS the monotonic clock does not advance
+  during system sleep. The event sequence was normal. Follow-up for the M3 report: record both clocks,
+  or derive duration from the wall-clock timestamps.
+
+## Live-run tally (this session)
+
+8 real `codex exec` runs, all approved: 2 probes (1 failed on the model, 1 ACCEPTED), Q1 attempt 1
+(3 runs: REJECTED, ACCEPTED, ACCEPTED), Q1 attempt 2 (3 runs: ACCEPTED, ACCEPTED, ACCEPTED).
+
+Usage readings after the Q1 runs: to be added from Stephen&#x27;s dashboard numbers.
+</pre></section><section><h3>q2.md</h3><pre># Q2 report: two parallel workers (Pilot 0, M2)
+
+**Result: Q2 NOT PASSED.** Pass 1 was REJECTED / ACCEPTED. Both workers ran concurrently in separate slots and worktrees, but a pass requires both ACCEPTED. Stopped after that first failed pass: 2 of at most 6 approved real runs used; passes 2 and 3 were not submitted.
+
+Date: 2026-12-12. Host: macOS laptop. Both receipts name base commit `0ab18501f7f4f65bf3fa0bc6fbd58c967f8b0329` on `main`.
+
+## Setup
+
+| Item | Value |
+| --- | --- |
+| Codex version | codex-cli 0.146.1 |
+| Account | tech@utilyze.ai, ChatGPT login; Business in use. No switch to Personal performed. |
+| Model / reasoning effort | gpt-5.6-luna / medium, recorded in both receipts |
+| Sandbox / stdin | workspace-write / DEVNULL; unchanged documented Codex flags |
+| Tolerance | 5% relative for K, r and t0 |
+| Worker interpreter | `&lt;home&gt;/.utilyze-pilot0-worker-venv/bin/python`; Python 3.12.13, numpy 2.5.5, scipy 1.18.1, pytest 9.2.0 |
+| Parallelism | `pilot run --workers 2`; global ceiling 2 |
+| Resume / attempts | `PILOT_RESUME_ENABLED=0`, `PILOT_MAX_ATTEMPTS=1`; no automatic retry or resume |
+| Live-run budget | Q2 only, at most 6 real invocations in 3 passes of 2; stop first failed pass. Used 2, unused 4. No probes or live Q3. |
+| Pre-live review gate | User explicitly waived Omarion review before these runs. This is not evidence that Omarion reviewed the current verifier. |
+
+## Q2 qualification runs (unattended)
+
+| pass | task_id | seed | duration_s (monotonic / wall) | input tokens (cached) | output tokens | verdict | reasons | attempts |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | logistic_fit-0009 | 109 | 91.309 / 91.307 | 193,588 (171,904) | 3,820 | REJECTED | changed_files_scope: outside runs/logistic_fit-0009/: tests/test_fit_logistic.py; changed_files_scope: outside runs/logistic_fit-0009/: work/fit_logistic.py | 1 |
+| 1 | logistic_fit-0010 | 110 | 57.647 / 57.646 | 97,545 (78,976) | 2,135 | ACCEPTED | — | 1 |
+
+Wall durations come from receipt UTC timestamps; monotonic values are retained separately to expose any laptop-sleep gap. The two clocks agree to 0.002 seconds here. Cached input is included in input tokens, not an additional count.
+
+| task_id | receipt started_at (UTC) | receipt finished_at (UTC) | reasoning output tokens | cache-write input tokens |
+| --- | --- | --- | --- | --- |
+| logistic_fit-0009 | 2026-12-12T17:08:35.079Z | 2026-12-12T17:10:06.386Z | 383 | 0 |
+| logistic_fit-0010 | 2026-12-12T17:08:35.077Z | 2026-12-12T17:09:32.723Z | 328 | 0 |
+
+Total receipt usage: 291,133 input tokens, including 250,880 cached; 5,955 output tokens. Reasoning counts are reported separately as supplied by Codex, without assuming an additive relationship.
+
+## Attempt-table evidence and overlap
+
+The following rows were read from the SQLite `runs` attempts table after both verifier commands. `worktree` is stored as a relative name; its full location is `&lt;worktree_root&gt;/&lt;worktree&gt;`, outside the main checkout. No control secrets are included.
+
+| task_id | attempt / mode | slot | worker PID | Codex PID | supervisor PID | worktree | branch |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| logistic_fit-0009 | 1 / fresh | 1 | 89484 | 89517 | 89515 | logistic_fit-0009 | run/logistic_fit-0009 |
+| logistic_fit-0010 | 1 / fresh | 2 | 89485 | 89516 | 89514 | logistic_fit-0010 | run/logistic_fit-0010 |
+
+| task_id | claimed_at (UTC) | finished_at (UTC) | outcome | control_stopped |
+| --- | --- | --- | --- | --- |
+| logistic_fit-0009 | 2026-12-12T17:08:34.385Z | 2026-12-12T17:10:06.577Z | completed | 1 |
+| logistic_fit-0010 | 2026-12-12T17:08:34.389Z | 2026-12-12T17:09:32.914Z | completed | 1 |
+
+Attempt overlap: **58.525 s**. Receipt execution overlap: **57.644 s**. Each is `min(finished_at) - max(started_at/claimed_at)`. Both are positive. Slots, worker PIDs, Codex PIDs, supervisors, branches and worktrees are distinct. Both ownership records confirm stopped; both task rows released slot and PID. `outcome=completed` records execution completion, not acceptance; verifier verdicts remain REJECTED and ACCEPTED.
+
+## Commands and verdict evidence
+
+Every command below ran with resume disabled and maximum attempts 1. Both seeds were unused in queue history (101–108 were already used).
+
+```text
+$ uv run pilot submit --goal G1 --type logistic_fit --seed 109
+logistic_fit-0009 admitted
+$ uv run pilot submit --goal G1 --type logistic_fit --seed 110
+logistic_fit-0010 admitted
+$ uv run pilot run --workers 2
+[worker 89485] logistic_fit-0010 completed
+[worker 89485] no claimable tasks; exiting
+[worker 89484] logistic_fit-0009 completed
+[worker 89484] no claimable tasks; exiting
+$ uv run pilot verify logistic_fit-0009
+logistic_fit-0009 REJECTED
+  changed_files_scope: outside runs/logistic_fit-0009/: tests/test_fit_logistic.py
+  changed_files_scope: outside runs/logistic_fit-0009/: work/fit_logistic.py
+$ uv run pilot verify logistic_fit-0010
+logistic_fit-0010 ACCEPTED
+```
+
+Submissions and the worker command exited 0. Verification exited 1 for 0009 and 0 for 0010. Verifier timestamps: 17:10:06.755Z and 17:10:08.220Z. No subsequent live invocation occurred.
+
+## Failures and interventions
+
+1. **Worker scope violation, 0009.** The `item_4` file-change event records creation of `tests/test_fit_logistic.py` and `work/fit_logistic.py` at the worktree root. Later `item_8` created copies under the permitted `runs/logistic_fit-0009/` directory, but the root files remained in `receipt.changed_files`. The verifier rejected those two outside-scope paths. The estimates were within tolerance; verifier worker-tests were deliberately skipped because scope failed. This is a recorded worker mistake, not a reason to waive the scope check.
+2. **0010 accepted.** All eight verifier checks passed, including rerunning its worker tests (`pytest exit 0: 1 passed`).
+3. Human input during the two worker runs: none. No code/prompt edits, retries, probes, repaired worktrees or acceptance overrides were made. The supervisor cleaned up both instances and released both slots.
+4. Report collection initially interpreted relative worktree names against the main checkout and found no receipts. The collector was corrected to join the configured worktree root, then read the existing receipts and verdicts. No worker or verifier was rerun for this correction.
+
+## Usage readings (manual)
+
+- Before Q2, user reported: **Business 60% left; Personal untouched**, intended for use after Business exhaustion. The user did not specify whether 60% was weekly or short-window, did not provide a measurement timestamp, and gave no numeric Personal value. Operator recorded this statement at 2026-12-12T17:08:37Z, just after launch; the statement itself was received before launch.
+- After Q2 attempt 1, user reported **Business 58% left**. Usage window and measurement time were not specified; Personal was not reported again. This is 2 percentage points below the earlier 60% reading if both refer to the same window. It includes operator activity and cannot be attributed solely to the two workers.
+- The operator uses the same login and usage pool as the workers. Dashboard changes include operator activity; receipt tokens above describe worker runs only.
+
+## Changes since Q1
+
+- **AGENTS.md split, `f3cd539`:** labelled worker rules under “If your prompt names a task_id under runs/ (worker)” and builder guidance under “Otherwise (building this repo)”. The worker rules themselves were unchanged. Both live runs used this split; the scope failure means the split has not qualified Q2.
+- M2 added transactional two-slot claims, subprocess workers, attempt history, bounded retry/recovery and verifier selection of the latest attempt. Recovery never accepts a task without verification.
+- Safety fixes through `0ab1850` added authenticated process ownership persisted before activation, lifetime-bound cleanup and signed completion proofs, fail-closed slot retention, collision-free `.aN` retry names, and waiting for already-started children after partial startup failure. Windows/Linux native containment is not qualified by these macOS runs.
+- Q2 explicitly bounded attempts to 1 and left resume off to enforce the six-invocation budget. There was no Q3 or resume qualification.
+- Pre-live merged-tree verification: `uv run pytest -q` reported `501 passed in 282.37s (0:04:42)`; `uv run ruff check . &amp;&amp; uv run ruff format --check .` reported `All checks passed!` and `49 files already formatted`. Fake Q2/Q3 evidence remains in the M2 readiness/safety documents; fake success does not change this live Q2 failure.
+
+## Next step
+
+Q2 is stopped. Obtain post-run Business and Personal usage readings. Any investigation, change or new live qualification campaign requires a new instruction; the unused four runs were not spent after the failed pass.
+
+---
+
+## Attempt 1 diagnosis and attempt 2 preparation
+
+No live runs were used for diagnosis. Paths below are relative to the saved worktree
+`&lt;worktree_root&gt;/logistic_fit-0009/`, not the main checkout.
+
+| Out-of-scope file | Creation in saved events.jsonl | Time evidence |
+| --- | --- | --- |
+| `tests/test_fit_logistic.py` | lines 9–10: `item_4`, `file_change`, `kind=add`, completed | Within 2026-12-12T17:08:35.079Z–17:10:06.386Z; before `item_5` |
+| `work/fit_logistic.py` | same event | same bound and ordering |
+
+The creating action was a file-edit tool action, not a recorded shell command. JSONL
+contains no per-event timestamps or invocation text. The receipt alone bounds creation to
+17:08:35.079Z–17:10:06.386Z. The saved Codex rollout for thread
+`01a26b3a-5b9c-7df1-b641-37264d862d0e` supplies more precise evidence:
+
+- Rollout line 22: `functions.exec` at **2026-12-12T17:09:13.652Z**, invoking
+  `tools.apply_patch(patch)` with the absolute targets below. Line 24 records its successful
+  result at **17:09:14.119Z**. Thus both files were created during that call interval; the
+  exact per-file write instant is not recorded.
+- The creating patch (source bodies omitted) was:
+
+```text
+*** Begin Patch
+*** Add File: &lt;worktree_root&gt;/logistic_fit-0009/work/fit_logistic.py
+*** Add File: &lt;worktree_root&gt;/logistic_fit-0009/tests/test_fit_logistic.py
+*** End Patch
+```
+
+The first subsequent shell command (`item_5`, JSONL lines 11–12) tried to run
+`&lt;worker_python&gt; runs/logistic_fit-0009/work/fit_logistic.py runs/logistic_fit-0009/input/data.csv`
+and failed with exit 2, file not found. It did not create the root files. The worker created
+correctly located copies (`item_8`, JSONL lines 16–17), with the rollout recording the second
+patch call at **17:09:40.656Z**. The first two files remained. These are source files, not
+pytest caches or Python bytecode; cache-suppression variables would not prevent the failure.
+
+The runner mitigation launches Codex in `runs/&lt;task_id&gt;/`, rather than the worktree root. Relative
+`work/` and `tests/` edits then resolve inside the allowed scope. Schema/output arguments and
+instruction paths become absolute; result and receipt paths stay repository-relative. This
+also narrows the documented default workspace-write root to the task directory; see
+[OpenAI&#x27;s sandbox description](https://openai.com/index/inside-the-codex-sandbox/). No new
+Codex flags are introduced. The verifier scope rule is unchanged, and outside files are never
+removed or relocated to manufacture acceptance. Historical 0009 evidence remains untouched.
+
+Fake mode `relative_source_writes` tests cwd-relative source writes and leaves them in place
+while completing the task. It models the hypothesis that selecting the launch directory as
+the editing root caused the mistake; it does not reproduce literal absolute targets. The new regression failed with the original
+runner because `work/fit_logistic.py` existed at the worktree root. With the task-directory
+cwd, the same edits stay inside the run and the unchanged verifier accepts them. Fake mode
+`absolute_root_source_writes` reproduces the actual absolute repository-root target selection
+even with task-directory cwd. It writes both root files and receives REJECTED from the
+unchanged verifier. This is intentional: the fake does not implement native sandbox policy
+and must not manufacture a denial. Cwd narrowing alone cannot stop absolute edits in a process
+that bypasses the sandbox. Native apply_patch enforcement has not been demonstrated here; Q2 attempt 2 remains live qualification, and resume stays disabled.
+
+Development verification (fake Codex only):
+
+```text
+$ uv run pytest -q
+505 passed in 286.35s (0:04:46)
+$ uv run ruff check . &amp;&amp; uv run ruff format --check .
+All checks passed!
+50 files already formatted
+```
+
+Independent review found and corrected command quoting for paths containing spaces, plus
+stale cwd documentation. It found no remaining implementation blocker to bounded live
+qualification, while retaining the native absolute-patch enforcement limitation above.
+
+Q2 attempt 2 is authorized for at most six real runs, three passes of two new seeds,
+resume disabled, one attempt per task, stopping at the first failed pass. No attempt-2
+tasks have been submitted yet. Before starting, request fresh Business and Personal usage
+readings; the earlier 58% reading was supplied before the diagnosis/build work.
+</pre></section></body></html>

@@ -14,9 +14,11 @@ from pilot.admit import TaskRequest, admit
 from pilot.clock import utc_now
 from pilot.codex_client import SESSION_ID_RE, build_resume_args
 from pilot.config import CEILING, ConfigError, Settings, load_settings, task_dir
+from pilot.dashboard import write_dashboard
 from pilot.fresh_verify import verify_fresh
 from pilot.goals import GoalsError, load_goals
 from pilot.queue import QueueError, Task, connect, list_attempts, list_tasks, next_task_id, submit
+from pilot.reporting import write_report
 from pilot.runner import RESUME_PROMPT, RunnerError, build_invocation, run_once
 from pilot.verify import VerifyError, verify_task
 from pilot.worker_env import setup_worker_env
@@ -158,7 +160,7 @@ def cmd_verify(args: argparse.Namespace, settings: Settings) -> int:
             verdict = result["fresh"]
             print(f"{args.task_id} fresh-clone {'MATCH' if result['matches'] else 'MISMATCH'}")
             if not result["matches"]:
-                print("  fresh verdict differs from the saved original")
+                print("  fresh verdict or committed receipt differs from the saved original")
                 return 1
         else:
             verdict = verify_task(settings, conn, args.task_id, checkout)
@@ -219,6 +221,26 @@ def cmd_setup_worker_env(args: argparse.Namespace, settings: Settings) -> int:
     return setup_worker_env(settings)
 
 
+def _interventions(value: str) -> tuple[str, int]:
+    match = re.fullmatch(r"([A-Za-z0-9_-]+)=(0|[1-9][0-9]*)", value)
+    if not match:
+        raise argparse.ArgumentTypeError("use TASK_ID=COUNT with a nonnegative integer count")
+    return match[1], int(match[2])
+
+
+def cmd_report(args: argparse.Namespace, settings: Settings) -> int:
+    path = write_report(
+        settings, human_interventions=dict(args.human_interventions), usage_notes=args.usage_note
+    )
+    print(path)
+    return 0
+
+
+def cmd_dashboard(args: argparse.Namespace, settings: Settings) -> int:
+    print(write_dashboard(settings))
+    return 0
+
+
 def _session_id(text: str) -> str:
     if not SESSION_ID_RE.fullmatch(text):
         raise argparse.ArgumentTypeError("session id must be a UUID")
@@ -264,6 +286,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("setup-worker-env", help="create the worker virtualenv")
     p.set_defaults(func=cmd_setup_worker_env)
+
+    p = sub.add_parser("report", help="write reports/qualification.md from saved evidence")
+    p.add_argument("--human-interventions", action="append", type=_interventions, default=[])
+    p.add_argument("--usage-note", action="append", default=[])
+    p.set_defaults(func=cmd_report)
+
+    p = sub.add_parser("dashboard", help="write the offline reports/dashboard.html snapshot")
+    p.set_defaults(func=cmd_dashboard)
 
     return parser
 
