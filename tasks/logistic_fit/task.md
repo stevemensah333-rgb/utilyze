@@ -6,6 +6,9 @@ The data is a CSV file with columns `t` and `N`, at `{input_path}`. It follows
 N(t) = K / (1 + exp(-r * (t - t0))) plus Gaussian noise. Estimate K, r and t0
 by least squares, with a standard error for each.
 
+Fit with scipy.optimize.curve_fit, unweighted, with initial guess K0 = max(N), t0_0 = the t where N is closest to K0/2, r0 = 1.0, and maxfev ≥ 10000.
+Use no parameter bounds: max(N) is a noisy observed maximum, not a lower bound for K.
+
 1. Write a fitting script in `work/`. It reads the CSV and prints the estimates.
 2. Write a pytest test in `tests/` that reruns the fit on the same CSV
    and checks that the estimates are finite and that the fitted curve describes the data.

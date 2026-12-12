@@ -672,3 +672,13 @@ def test_worker_follows_cwd_local_instructions_literally(settings, conn, monkeyp
     assert verify_task(settings, conn, TID)["verdict"] == "ACCEPTED"
     rec = receipt_of(result)
     assert all(p.startswith(f"runs/{TID}/") for p in rec["changed_files"])
+
+
+def test_worker_follows_prescribed_unbounded_fit_recipe(settings, conn, monkeypatch):
+    from pilot.verify import verify_task
+
+    monkeypatch.setenv("FAKE_CODEX_MODE", "prescribed_fit")
+    add_task(conn)
+    result = run_once(settings, conn)
+    assert result.status == "completed", result.reason
+    assert verify_task(settings, conn, TID)["verdict"] == "ACCEPTED"

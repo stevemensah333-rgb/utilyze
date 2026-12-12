@@ -5,7 +5,7 @@ the final message written to the `-o` file, and the exit codes in the Task 7 bri
 Behaviour is selected with FAKE_CODEX_MODE (default: success).
 Modes: success, wrong_answer, blocked, early_blocked, fail, hang, escape, symlink_escape, peek,
 scrub_events, hostile_test, model_error, relative_source_writes, absolute_root_source_writes,
-literal_cwd.
+literal_cwd, prescribed_fit.
 relative_source_writes: work/tests source edits relative to launch cwd, followed by success.
 absolute_root_source_writes: 0009's literal absolute repository-root edits, regardless of cwd.
 Neither mode implements native sandbox policy; the absolute mode must remain rejected.
@@ -303,8 +303,23 @@ def literal_cwd_task(ns, em: Emitter, task_id: str, out_path: Path) -> None:
     python = re.search(r'Run the script with `"([^"]+)"`', ns.prompt)[1]
     if not Path(input_path).is_file():
         fail(2, "given input does not exist from cwd")
+    fit_source = FIT_SOURCE
+    if os.environ.get("FAKE_CODEX_MODE") == "prescribed_fit":
+        required = (
+            "Fit with scipy.optimize.curve_fit, unweighted",
+            "K0 = max(N)",
+            "t0_0 = the t where N is closest to K0/2",
+            "r0 = 1.0",
+            "maxfev ≥ 10000",
+            "Use no parameter bounds",
+        )
+        if not all(part in ns.prompt for part in required):
+            fail(2, "missing unweighted, unbounded reference-fit recipe")
+        fit_source = FIT_SOURCE.replace(
+            "float(np.median(t))", "float(t[np.argmin(np.abs(n - n.max() / 2))])"
+        )
     script, test = Path(script_dir) / "fit.py", Path(tests_dir) / "test_fit.py"
-    for path, source in ((script, FIT_SOURCE), (test, TEST_SOURCE)):
+    for path, source in ((script, fit_source), (test, TEST_SOURCE)):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(source)
     fitted = subprocess.run([python, str(script)], capture_output=True, text=True)
@@ -404,7 +419,7 @@ def main() -> None:
         sys.exit(1)
     em.emit({"type": "turn.started"})
 
-    if mode == "literal_cwd":
+    if mode in ("literal_cwd", "prescribed_fit"):
         literal_cwd_task(ns, em, task_id, out_path)
         return
 
