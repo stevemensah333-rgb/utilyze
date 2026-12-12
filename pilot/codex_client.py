@@ -179,8 +179,12 @@ def run_codex(
         except subprocess.TimeoutExpired:
             timed_out = True
             _kill_tree(proc)
-        except BaseException:
-            _kill_tree(proc)  # never leave a detached Codex tree behind (e.g. Ctrl-C)
+        except BaseException as e:
+            # Never leave a detached Codex tree behind (e.g. Ctrl-C), but keep the original error.
+            try:
+                _kill_tree(proc)
+            except CodexError as kill_err:
+                e.add_note(f"while cleaning up: {kill_err}")
             raise
     duration_s = time.monotonic() - t0
     return RunOutcome(

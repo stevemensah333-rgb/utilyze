@@ -32,8 +32,20 @@ TASK_ID = "t1"
 
 def _settings(**overrides: str):
     env = dict(os.environ)
+    env["PILOT_REPO_ROOT"] = str(REPO)  # no git subprocess, so no_spawn tests can build settings
     env.update(overrides)
     return load_settings(env, cwd=REPO)
+
+
+@pytest.fixture
+def no_spawn(monkeypatch):
+    """Make spawning impossible, so a tripwire regression fails loudly instead of running codex."""
+
+    def refuse(*args, **kwargs):
+        raise AssertionError(f"would spawn: {args[0] if args else kwargs.get('args')}")
+
+    monkeypatch.setattr("pilot.codex_client.subprocess.Popen", refuse)
+    monkeypatch.setattr("pilot.codex_client.subprocess.run", refuse)
 
 
 @pytest.fixture
@@ -320,6 +332,7 @@ def test_parse_events_missing_file(tmp_path):
 # --- tripwire and version ------------------------------------------------------------
 
 
+@pytest.mark.usefixtures("no_spawn")
 def test_tripwire_blocks_real_codex(tmp_path):
     marker = tmp_path / "spawned"
     with pytest.raises(CodexError, match="real codex called under pytest"):
@@ -332,6 +345,10 @@ def test_tripwire_blocks_real_codex(tmp_path):
             env={},
         )
     assert not marker.exists()  # raised before opening files or spawning
+
+
+@pytest.mark.usefixtures("no_spawn")
+def test_tripwire_blocks_real_codex_version():
     for cmd in ('["codex"]', '["/usr/local/bin/codex"]', '["C:/x/Codex.cmd"]'):
         with pytest.raises(CodexError, match="real codex called under pytest"):
             codex_version(_settings(PILOT_CODEX_CMD=cmd))
@@ -385,6 +402,7 @@ def test_popen_oserror_becomes_codex_error(tmp_path):
         )
 
 
+@pytest.mark.usefixtures("no_spawn")
 @pytest.mark.parametrize(
     "args",
     [
@@ -393,7 +411,6 @@ def test_popen_oserror_becomes_codex_error(tmp_path):
     ],
 )
 def test_tripwire_catches_wrapped_codex(tmp_path, args):
-    # env={} (no PATH) keeps `env` from finding a real codex even if the tripwire regresses.
     with pytest.raises(CodexError, match="real codex called under pytest"):
         run_codex(
             args,
@@ -443,3 +460,31 @@ def test_codex_version_uses_child_env(tmp_path):
     s = _settings(PILOT_CODEX_CMD=json.dumps([sys.executable, "-c", script]))
     assert codex_version(s) == "v1"
     assert not any(k.startswith("PILOT_") for k in json.loads(log.read_text()))
+
+
+def test_interrupt_keeps_original_exception_if_kill_fails(tmp_path, monkeypatch):
+    import pilot.codex_client as cc
+
+    real_wait = subprocess.Popen.wait
+
+    def interrupted_wait(self, timeout=None):
+        if timeout is None:
+            return real_wait(self)
+        real_wait(self)  # let the trivial child finish so nothing is left running
+        raise KeyboardInterrupt
+
+    def failing_kill(proc):
+        raise CodexError("could not kill codex process tree 1: access denied")
+
+    monkeypatch.setattr(subprocess.Popen, "wait", interrupted_wait)
+    monkeypatch.setattr(cc, "_kill_tree", failing_kill)
+    with pytest.raises(KeyboardInterrupt) as info:
+        run_codex(
+            [sys.executable, "-c", "pass"],
+            cwd=tmp_path,
+            stdout_path=tmp_path / "o",
+            stderr_path=tmp_path / "e",
+            timeout_s=30,
+            env=child_env(os.environ),
+        )
+    assert any("access denied" in n for n in getattr(info.value, "__notes__", []))
