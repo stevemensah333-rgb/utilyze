@@ -8,6 +8,8 @@ import time
 from contextlib import closing
 from pathlib import Path
 
+import pytest
+
 from pilot import queue
 from tests.test_e2e import _cli, _msg
 
@@ -95,4 +97,153 @@ def test_q2_two_workers_in_parallel(temp_repo, tmp_path):
     assert peak_concurrency(rows) == 2
     print(
         f"Q2: overlap_s={overlap:.3f}, run_wall_s={wall_s:.3f}, accepted={len(ids)}, peak_fakes=2"
+    )
+
+
+def background(env: dict[str, str]):
+    import subprocess
+    import sys
+
+    fake = json.loads(env["PILOT_CODEX_CMD"])
+    assert fake[0] == sys.executable and Path(fake[1]).name == "fake_codex.py"
+    return subprocess.Popen(
+        [sys.executable, "-m", "pilot.cli", "run", "--workers", "2"],
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+
+
+def wait_for(read, predicate, timeout=20):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        value = read()
+        if predicate(value):
+            return value
+        time.sleep(0.2)
+    raise AssertionError(f"timed out waiting; last observation: {value!r}")
+
+
+def parent_result(parent, expected):
+    stdout, stderr = parent.communicate(timeout=40)
+    assert parent.returncode == expected, (parent.returncode, stdout, stderr)
+    return stdout
+
+
+def cleanup_background(env, *parents):
+    import signal
+
+    from pilot.codex_client import kill_orphan
+
+    # Only rows still running in this test's temporary queue need crash cleanup.
+    with closing(queue.connect(Path(env["PILOT_STATE_DIR"]) / "pilot.sqlite3")) as c:
+        for task in queue.running_rows(c):
+            if task.pid:
+                try:
+                    os.kill(task.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            attempt = queue.latest_attempt(c, task.task_id)
+            if attempt and attempt.codex_pid:
+                kill_orphan(attempt.codex_pid)
+    for parent in parents:
+        if parent.poll() is None:
+            parent.kill()
+        parent.communicate(timeout=5)
+
+
+def assert_distinct_overlapping_attempts(rows):
+    assert len({a.worktree for a in rows}) == len(rows)
+    for a in rows:
+        assert a.finished_at is not None
+        for b in rows:
+            if a is not b and a.claimed_at < b.finished_at and b.claimed_at < a.finished_at:
+                assert a.slot != b.slot and a.worktree != b.worktree
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX signals for killed-worker recovery")
+def test_q3_third_task_waits_and_killed_run_recovers(temp_repo, tmp_path):
+    import signal
+
+    from tests.test_codex_client import _alive
+
+    timeline = tmp_path / "timeline.jsonl"
+    env = environment(FAKE_CODEX_SLEEP_S="4", FAKE_CODEX_TIMELINE=str(timeline))
+    a, b, c = ids = submit_tasks(env, [31, 32, 33])
+    parent = background(env)
+    try:
+        waiting = wait_for(
+            lambda: tasks(env),
+            lambda rows: (
+                rows[a]["status"] == "running"
+                and rows[b]["status"] == "running"
+                and rows[c]["status"] == "admitted"
+            ),
+        )
+        worker_pid = waiting[a]["pid"]
+        started = wait_for(
+            lambda: timeline_rows(timeline),
+            lambda rows: any(r["task_id"] == a and r["end"] is None for r in rows),
+        )
+        orphan = next(r for r in started if r["task_id"] == a and r["end"] is None)
+        orphan_pid = orphan["pid"]
+        # Without this stop, A's four-second fake finishes before serial B+C. Keep a
+        # real orphan alive so the recovery assertion proves kill, not natural exit.
+        os.killpg(orphan_pid, signal.SIGSTOP)
+        os.kill(worker_pid, signal.SIGKILL)
+        parent_result(parent, 1)
+        after = tasks(env)
+        assert after[a]["status"] == "running"
+        assert after[b]["status"] == after[c]["status"] == "completed"
+        assert _alive(orphan_pid)
+        assert not any(
+            r["pid"] == orphan_pid and r["end"] is not None for r in timeline_rows(timeline)
+        )
+        recovery_start = time.monotonic()
+        second = _cli({**env, "FAKE_CODEX_SLEEP_S": "0"}, "run", "--workers", "2")
+        recovery_s = time.monotonic() - recovery_start
+        assert second.returncode == 0, _msg("recovery run", second)
+        assert f"recovered {a} interrupted" in second.stdout
+        assert not _alive(orphan_pid)
+        killed_by = time.time()  # observed upper bound on the orphan's lifetime
+        verify_all(env, ids)
+        rows = attempts(env)
+        aa, ab, ac = ([r for r in rows if r.task_id == tid] for tid in ids)
+        assert len(aa) == 2 and len(ab) == len(ac) == 1
+        assert aa[0].outcome == "interrupted" and aa[1].mode == "fresh"
+        assert ac[0].claimed_at >= ab[0].finished_at
+        assert_distinct_overlapping_attempts(rows)
+        rec_path = Path(env["PILOT_WORKTREE_ROOT"]) / aa[1].worktree / "runs" / a / "receipt.json"
+        rec = json.loads(rec_path.read_text())
+        assert rec["attempt"] == 2 and rec["run_branch"] == f"run/{a}-a2"
+        peak = peak_concurrency(timeline_rows(timeline), {orphan_pid: killed_by})
+        assert peak <= 2
+        print(
+            f"Q3: third_waited={waiting[c]['status'] == 'admitted'}, accepted={len(ids)}, "
+            f"recovered_attempt={rec['attempt']}, orphan_gone={not _alive(orphan_pid)}, "
+            f"peak_fakes={peak}, recovery_run_s={recovery_s:.3f}"
+        )
+    finally:
+        cleanup_background(env, parent)
+
+
+def test_q3_max_attempts_then_failed(temp_repo):
+    env = environment(FAKE_CODEX_MODE="hang", PILOT_TIMEOUT_S="2")
+    (tid,) = submit_tasks(env, [34])
+    first = _cli(env, "run", "--once")
+    assert first.returncode == 1, _msg("attempt 1", first)
+    assert tasks(env)[tid]["status"] == "interrupted"
+    second = _cli(env, "run", "--once")
+    assert second.returncode == 1, _msg("attempt 2", second)
+    row = tasks(env)[tid]
+    assert row["status"] == "failed" and row["attempts"] == 2
+    assert row["reason"].startswith("attempt 2 of 2 interrupted:")
+    third = _cli(env, "run", "--once")
+    assert third.returncode == 0 and "no admitted tasks" in third.stdout
+    assert len(attempts(env)) == 2 and tasks(env)[tid]["status"] == "failed"
+    print(
+        f"Q3 exhaustion: attempts={row['attempts']}, final_status={row['status']}, "
+        "third_claimed=False"
     )
