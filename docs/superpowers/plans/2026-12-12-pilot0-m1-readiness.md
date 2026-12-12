@@ -141,9 +141,7 @@ changes. The host secret is never read by tests, and the calibration does not de
    the pilot host?" is still open with Kenny).
 5. `codex login status` passes on the host. This is read-only and run by the user, not by the
    orchestrator or any test.
-6. An explicit, recorded decision on risk 8a (verify-time worker pytest runs unsandboxed as the
-   operator). Accepting it for Q1 is a valid decision, but it must be made; it is a gate, not only a
-   risk.
+6. Decided: accepted for laptop runs. Before any VM or shared-host run, worker tests in the verifier run in isolation (separate OS user, container, or equivalent).
 7. A distinct seed for every Q1 run. `pilot submit` now refuses a seed already used for the same
    task type (any status), because runs of one seed would share data through the repo's git object
    store.
@@ -152,10 +150,10 @@ changes. The host secret is never read by tests, and the calibration does not de
 
 ## 8. Open risks before live runs
 
-a. **Verify-time worker pytest runs unsandboxed as the operator.** It can touch `state_dir` (other
+a. **Verify-time worker pytest runs unsandboxed as the operator. Accepted for Pilot 0 laptop runs only (Stephen, 2026-12-12).** It can touch `state_dir` (other
    tasks' truth files, `secret.key`, the queue DB) and escape with `setsid`. M1 mitigations: evidence
    is judged before worker code runs, on a temp copy, and the process group is killed after exit.
-   Needs an isolation decision (separate OS user, sandbox, or a host without `state_dir`).
+   Before any VM or shared-host run this needs isolation (separate OS user, container, or equivalent).
 b. **The truth file and secret are protected by HMAC plus the event scan, not by access control.**
    The Codex workspace-write sandbox limits writes, not reads.
 c. **Windows paths are untested:** `taskkill`, Job object for orphans, `.cmd` prompt quoting.
@@ -177,39 +175,9 @@ d. **Choices beyond the brief, for Omarion to confirm:** `mentions_path` was wid
      can no longer rewrite the events the verifier scans. Spec 5.4 step 4 says stdout "goes to"
      `runs/<task_id>/events.jsonl`; the final location is unchanged, only the capture path moved.
 
-## 9. Proposed spec amendment for §5.8 (needs Stephen's approval)
+## 9. Spec amendment for §5.8 (approved and applied 2026-12-12)
 
-Not applied: spec §5.8 is unchanged. Proposed wording, to replace the step list and add one note:
-
-> Input: a task id and a checkout of `run/<task_id>` (M3: a fresh clone). The checkout is untrusted.
-> The verifier first reads the truth file into memory, then runs the evidence checks, then the
-> worker's tests last. Steps, in execution order:
-> 1. Validate `receipt.json` against its schema. The receipt must name this task, task type and
->    `run/<task_id>`, and record `exit_status: completed` with `exit_code: 0`.
-> 2. Recompute SHA-256 of every listed artifact; all must match. In addition: `result.json` and
->    `events.jsonl` must be listed; every path in `changed_files` under `runs/<task_id>/` (except
->    `receipt.json`) must be listed; and every file on disk under `runs/<task_id>/` must be listed,
->    except `receipt.json`, `verdict.json`, interpreter/pytest cache directories and OS junk files
->    (`.DS_Store`, `Thumbs.db`, `desktop.ini`). Symlinks are never followed.
-> 3. Every path in `changed_files` must be under `runs/<task_id>/`.
-> 4. Validate `result.json` against the task's result schema; `status` must be `completed`.
-> 5. Compare estimates to the truth (read in memory before step 1) using the task's `check.py`.
-> 6. Scan `events.jsonl` for the state directory and the truth file's name (`<task_id>.json` under
->    `truth/`). The state directory matches in any of these spellings: absolute as configured and
->    resolved (native and POSIX separators) and, when under the home directory, `~/<rel>`,
->    `$HOME/<rel>` and `${HOME}/<rel>`; case-insensitive; a mention counts unless the next character
->    could continue a file name (`[A-Za-z0-9._-]`), so sibling directories such as
->    `<state_dir>-worktrees` do not match. Any hit -> REJECTED. Do not match the bare word "truth".
-> 7. Only if every check above passed: run the worker's tests with a command the verifier builds
->    itself, `<python> -m pytest runs/<task_id>/tests -q -p no:cacheprovider`, on a temporary copy of
->    `runs/<task_id>/` outside the checkout, the state directory and the worktree root; kill the
->    process group when pytest exits or times out. Otherwise this check is skipped. Never execute a
->    command string taken from the worker's output.
-> 8. Write `runs/<task_id>/verdict.json` (checks listed in the original order) and update the queue
->    row to `accepted` or `verify_rejected`.
->
-> Note: worker code is not sandboxed at verify time; running it last, on a copy, and only for a run
-> that has passed every evidence check means it cannot change anything the verdict depends on.
+Applied; see spec §5.8.
 
 ## 10. Manual recovery
 

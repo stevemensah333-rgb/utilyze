@@ -57,7 +57,7 @@ Locations (defaults in `config.py`, overridable by env vars `PILOT_STATE_DIR`, `
 - `worktree_root` = `~/.utilyze-pilot0-worktrees/` — one worktree per task.
 - `worker_venv` = `~/.utilyze-pilot0-worker-venv/` — the worker's Python (5.6). It is deliberately not
   under `state_dir`: its path is in the prompt and so appears in the events, and the verifier rejects
-  any run whose events mention the state directory (5.8 step 7). The scan matches the state directory
+  any run whose events mention the state directory (5.8 step 6). The scan matches the state directory
   as a whole path, so the sibling directories `~/.utilyze-pilot0-worktrees/` and
   `~/.utilyze-pilot0-worker-venv/` do not match it.
 Tests always point both at temporary directories.
@@ -211,28 +211,42 @@ stores the raw events and treats these fields as optional.
 
 ### 5.8 Verifier (`verify.py`, separate process)
 
-Input: a task id and a checkout of `run/<task_id>` (M3: a fresh clone). Steps:
-1. Validate `receipt.json` against its schema.
-2. Recompute SHA-256 of every listed artifact; all must match.
+Input: a task id and a checkout of `run/<task_id>` (M3: a fresh clone). The checkout is untrusted.
+The verifier first reads the truth file into memory, then runs the evidence checks, then the
+worker's tests last. Steps, in execution order:
+1. Validate `receipt.json` against its schema. The receipt must name this task, task type and
+   `run/<task_id>`, and record `exit_status: completed` with `exit_code: 0`.
+2. Recompute SHA-256 of every listed artifact; all must match. In addition: `result.json` and
+   `events.jsonl` must be listed; every path in `changed_files` under `runs/<task_id>/` (except
+   `receipt.json`) must be listed; and every file on disk under `runs/<task_id>/` must be listed,
+   except `receipt.json`, `verdict.json`, interpreter/pytest cache directories and OS junk files
+   (`.DS_Store`, `Thumbs.db`, `desktop.ini`). Symlinks are never followed.
 3. Every path in `changed_files` must be under `runs/<task_id>/`.
 4. Validate `result.json` against the task's result schema; `status` must be `completed`.
-5. Run the worker's tests with a command the verifier builds itself:
-   `<python> -m pytest runs/<task_id>/tests -q`. Never execute a command string taken from the
-   worker's output.
-6. Compare estimates to `<state_dir>/truth/<task_id>.json` using the task's `check.py`.
-7. Scan `events.jsonl` for the absolute state directory path and the truth file's name
-   (`<task_id>.json` under `truth/`). Any hit -> REJECTED (the worker looked for the answer). Do not
-   match the bare word "truth": AGENTS.md contains it, and a worker quoting AGENTS.md must not be rejected.
-8. Write `runs/<task_id>/verdict.json`: `{task_id, verdict, reasons[], checks{...}, verified_at, verifier_version}`
-   and update the queue row to `accepted` or `verify_rejected`.
+5. Compare estimates to the truth (read in memory before step 1) using the task's `check.py`.
+6. Scan `events.jsonl` for the state directory and the truth file's name (`<task_id>.json` under
+   `truth/`). The state directory matches in any of these spellings: absolute as configured and
+   resolved (native and POSIX separators) and, when under the home directory, `~/<rel>`,
+   `$HOME/<rel>` and `${HOME}/<rel>`; case-insensitive; a mention counts unless the next character
+   could continue a file name (`[A-Za-z0-9._-]`), so sibling directories such as
+   `<state_dir>-worktrees` do not match. Any hit -> REJECTED. Do not match the bare word "truth".
+7. Only if every check above passed: run the worker's tests with a command the verifier builds
+   itself, `<python> -m pytest runs/<task_id>/tests -q -p no:cacheprovider`, on a temporary copy of
+   `runs/<task_id>/` outside the checkout, the state directory and the worktree root; kill the
+   process group when pytest exits or times out. Otherwise this check is skipped. Never execute a
+   command string taken from the worker's output.
+8. Write `runs/<task_id>/verdict.json` (checks listed in the original order) and update the queue
+   row to `accepted` or `verify_rejected`.
 Exit code 0 only for ACCEPTED.
+
+Note: worker code is not sandboxed at verify time. Running it last, on a copy, and only for a run that has passed every evidence check means it cannot change the verdict it is judged by. It can still reach the operator's files (including the state directory) while it runs; this is accepted for Pilot 0 laptop runs only (see §10).
 
 Threat notes (what stops a worker from reporting the answer without doing the work):
 - The truth file lives under `state_dir`, outside the repo and the worktree; reading it shows up in
-  the events and step 7 rejects the run.
+  the events and step 6 rejects the run.
 - `data_gen.py` is in the worktree, so the worker can read and run it. The true parameters (and the
   noise) are derived from a per-host secret, not from the seed alone (see 6), so regenerating data for
-  candidate seeds does not reveal them. Reading `secret.key` is reading the state directory: step 7.
+  candidate seeds does not reveal them. Reading `secret.key` is reading the state directory: step 6.
 - The runner removes `PILOT_*` variables from the worker's environment, so the state directory's
   location is not handed to the worker.
 - Step 7 sees only what the events record. A read that leaves no trace in the events is not caught;
@@ -299,6 +313,7 @@ manually from the Codex usage view before and after each live session.
 - Which VM comes first, and when?
 - GitHub org/repo name for this code.
 - Pause the hourly automations during live runs, if they share the usage pool?
+- Verifier isolation (M3 / VM phase): before any VM or shared-host run, worker tests in the verifier run in isolation (separate OS user, container, or equivalent). Pilot 0 laptop runs accept the risk (decided 2026-12-12).
 - Optional Q5 (question qualification from Method Qualification 05): not in Pilot 0 unless Stephen adds it.
 
 ## 11. Left to the builder
