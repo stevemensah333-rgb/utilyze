@@ -135,7 +135,7 @@ changes. The host secret is never read by tests, and the calibration does not de
 ## 7. Live-run gates (all required; M1 stops here)
 
 1. Omarion's sign-off on `pilot/verify.py` and `tasks/logistic_fit/check.py`.
-   **Done: Omarion reviewed and approved both, 2026-12-12 (relayed by Stephen).**
+   **Done: Omarion reviewed and approved both, 2026-12-12, at commit 96a2956 (relayed by Stephen).**
 2. A user message containing "live run approved".
 3. The user runs `pilot setup-worker-env` (it uses the network).
 4. The Codex account for live runs is confirmed (spec §3 and §10: "Which account signs Codex in on
