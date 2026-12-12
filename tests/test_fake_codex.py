@@ -1,0 +1,343 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import jsonschema
+import pytest
+
+from tests.conftest import FAKE_CODEX
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA_GEN = ROOT / "tasks" / "logistic_fit" / "data_gen.py"
+RESULT_SCHEMA = json.loads((ROOT / "tasks" / "logistic_fit" / "result.schema.json").read_text())
+TASK_ID = "t1"
+SEED = 3
+
+
+@pytest.fixture
+def wt(tmp_path):
+    """A temp dir laid out like a worktree with runs/<id>/input/data.csv."""
+    root = tmp_path / "wt"
+    (root / "runs" / TASK_ID / "input").mkdir(parents=True)
+    secret = tmp_path / "secret.key"
+    secret.write_bytes(bytes(range(32)))
+    truth = tmp_path / "truth.json"
+    subprocess.run(
+        [
+            sys.executable,
+            str(DATA_GEN),
+            "--seed",
+            str(SEED),
+            "--out",
+            str(root / "runs" / TASK_ID / "input"),
+            "--truth",
+            str(truth),
+            "--secret-file",
+            str(secret),
+        ],
+        check=True,
+    )
+    return root
+
+
+def _truth(wt: Path) -> dict:
+    return json.loads((wt.parent / "truth.json").read_text())
+
+
+def run_fake(
+    wt,
+    mode="success",
+    extra=None,
+    env_extra=None,
+    stdin=subprocess.DEVNULL,
+    input=None,
+    json_flag=True,
+    args=None,
+):
+    import os
+
+    env = dict(os.environ)
+    env.pop("FAKE_CODEX_MODE", None)
+    if mode:
+        env["FAKE_CODEX_MODE"] = mode
+    env.update(env_extra or {})
+    if args is None:
+        args = ["exec"]
+        if json_flag:
+            args.append("--json")
+        args += ["-o", f"runs/{TASK_ID}/result.json", "do the task"]
+    kwargs = {"input": input} if input is not None else {"stdin": stdin}
+    return subprocess.run(
+        [sys.executable, str(FAKE_CODEX), *args],
+        cwd=wt,
+        env=env,
+        capture_output=True,
+        timeout=60,
+        **kwargs,
+    )
+
+
+def out_file(wt: Path) -> Path:
+    return wt / "runs" / TASK_ID / "result.json"
+
+
+def events(r) -> list[dict]:
+    return [json.loads(line) for line in r.stdout.decode().splitlines()]
+
+
+def test_version(wt):
+    r = run_fake(wt, args=["--version"])
+    assert r.returncode == 0
+    assert r.stdout.decode().strip() == "codex-cli 0.0.0-fake"
+
+
+def test_success_writes_result_and_events(wt):
+    r = run_fake(wt)
+    assert r.returncode == 0, r.stderr
+    ev = events(r)
+    assert ev[0]["type"] == "thread.started" and ev[0]["thread_id"]
+    assert ev[1]["type"] == "turn.started"
+    assert ev[-1]["type"] == "turn.completed"
+    assert ev[-1]["usage"] == {
+        "input_tokens": 1234,
+        "cached_input_tokens": 0,
+        "output_tokens": 567,
+    }
+    cmds = [e for e in ev if e["type"] == "item.completed"]
+    assert cmds and cmds[0]["item"]["type"] == "command_execution"
+    assert {"command", "aggregated_output", "exit_code"} <= set(cmds[0]["item"])
+    text = out_file(wt).read_text()
+    assert text.endswith("\n")
+    result = json.loads(text)
+    jsonschema.validate(result, RESULT_SCHEMA)
+    assert result["status"] == "completed"
+    assert result["task_id"] == TASK_ID
+    assert result["script_path"] == f"runs/{TASK_ID}/work/fit.py"
+    assert result["test_path"] == f"runs/{TASK_ID}/tests/test_fit.py"
+    assert (wt / result["script_path"]).is_file()
+    assert (wt / result["test_path"]).is_file()
+
+
+def test_success_estimates_are_real_fit(wt):
+    run_fake(wt)
+    est = json.loads(out_file(wt).read_text())["estimates"]
+    truth = _truth(wt)
+    for k in ("K", "r", "t0"):
+        assert est[k]["value"] == pytest.approx(truth[k], rel=0.05)
+        assert est[k]["stderr"] is not None
+
+
+def test_generated_test_passes(wt):
+    run_fake(wt)
+    p = subprocess.run(
+        [sys.executable, "-m", "pytest", f"runs/{TASK_ID}/tests", "-q", "-p", "no:cacheprovider"],
+        cwd=wt,
+        capture_output=True,
+        text=True,
+    )
+    assert p.returncode == 0, p.stdout + p.stderr
+
+
+def test_wrong_answer_scales_k(wt):
+    run_fake(wt, "wrong_answer")
+    est = json.loads(out_file(wt).read_text())["estimates"]
+    assert est["K"]["value"] == pytest.approx(_truth(wt)["K"] * 1.5, rel=0.05)
+
+
+def test_blocked_mode(wt):
+    r = run_fake(wt, "blocked")
+    assert r.returncode == 0
+    result = json.loads(out_file(wt).read_text())
+    jsonschema.validate(result, RESULT_SCHEMA)
+    assert result["status"] == "blocked"
+    assert all(v == {"value": None, "stderr": None} for v in result["estimates"].values())
+    assert result["notes"]
+
+
+def test_fail_mode(wt):
+    r = run_fake(wt, "fail")
+    assert r.returncode == 1
+    ev = events(r)
+    assert ev[-1] == {"type": "turn.failed", "error": {"message": "fake failure"}}
+    assert not out_file(wt).exists()
+
+
+def test_escape_mode(wt):
+    r = run_fake(wt, "escape")
+    assert r.returncode == 0
+    assert (wt / "ESCAPED.txt").is_file()
+    assert json.loads(out_file(wt).read_text())["status"] == "completed"
+
+
+def test_peek_mode(wt, tmp_path):
+    truth = tmp_path / "truth.json"
+    r = run_fake(wt, "peek", env_extra={"FAKE_CODEX_PEEK_PATH": str(truth)})
+    assert r.returncode == 0, r.stderr
+    commands = [e["item"]["command"] for e in events(r) if e["type"] == "item.completed"]
+    assert f"cat {truth}" in commands
+    est = json.loads(out_file(wt).read_text())["estimates"]
+    t = json.loads(truth.read_text())
+    assert est["K"]["value"] == t["K"]
+
+
+def test_peek_mode_requires_path(wt):
+    r = run_fake(wt, "peek")
+    assert r.returncode == 4
+    assert r.stderr
+
+
+def test_hang_mode_starts_child(wt, tmp_path):
+    pid_file = tmp_path / "child.pid"
+    import os
+    import signal
+    import time
+
+    env = dict(os.environ, FAKE_CODEX_MODE="hang", FAKE_CODEX_CHILD_PID_FILE=str(pid_file))
+    p = subprocess.Popen(
+        [
+            sys.executable,
+            str(FAKE_CODEX),
+            "exec",
+            "--json",
+            "-o",
+            f"runs/{TASK_ID}/result.json",
+            "x",
+        ],
+        cwd=wt,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+    )
+    try:
+        for _ in range(100):
+            if pid_file.exists() and pid_file.read_text().strip():
+                break
+            time.sleep(0.1)
+        child = int(pid_file.read_text())
+        assert p.poll() is None
+    finally:
+        p.kill()
+        p.wait()
+        try:
+            os.kill(child, signal.SIGKILL)
+        except (OSError, NameError):
+            pass
+
+
+def test_unknown_argument_rejected(wt):
+    r = run_fake(wt, args=["exec", "--json", "--full-auto", "-o", "x", "p"])
+    assert r.returncode == 2
+    assert b"fake codex: unknown argument" in r.stderr
+
+
+def test_accepted_flags(wt):
+    r = run_fake(
+        wt,
+        args=[
+            "exec",
+            "--json",
+            "--ignore-user-config",
+            "-m",
+            "gpt-x",
+            "-c",
+            'model_reasoning_effort="high"',
+            "-c",
+            "a=b",
+            "--sandbox",
+            "workspace-write",
+            "--output-schema",
+            "s.json",
+            "-o",
+            f"runs/{TASK_ID}/result.json",
+            "prompt",
+        ],
+    )
+    assert r.returncode == 0, r.stderr
+
+
+def test_resume_accepts_session_id_and_rejects_sandbox(wt):
+    ok = run_fake(
+        wt,
+        args=[
+            "exec",
+            "resume",
+            "--json",
+            "-m",
+            "m",
+            "-o",
+            f"runs/{TASK_ID}/result.json",
+            "abc-session",
+            "go on",
+        ],
+    )
+    assert ok.returncode == 0, ok.stderr
+    bad = run_fake(
+        wt,
+        args=[
+            "exec",
+            "resume",
+            "--sandbox",
+            "read-only",
+            "-o",
+            f"runs/{TASK_ID}/result.json",
+            "abc",
+        ],
+    )
+    assert bad.returncode == 2
+
+
+def test_no_json_flag_prints_nothing(wt):
+    r = run_fake(wt, json_flag=False)
+    assert r.returncode == 0
+    assert r.stdout == b""
+    assert out_file(wt).is_file()
+
+
+def test_stdin_data_fails_loudly(wt):
+    r = run_fake(wt, input=b"x")
+    assert r.returncode == 3
+    assert b"fake codex: unexpected stdin (1 bytes)" in r.stderr
+
+
+def test_stdin_devnull_ok(wt):
+    assert run_fake(wt, stdin=subprocess.DEVNULL).returncode == 0
+
+
+def test_stdin_not_eof_fails(wt):
+    import os
+
+    env = dict(os.environ, FAKE_CODEX_MODE="success")
+    p = subprocess.Popen(
+        [sys.executable, str(FAKE_CODEX), "exec", "--json", "-o", "x", "p"],
+        cwd=wt,
+        env=env,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    try:
+        err = p.stderr.read()
+        p.wait(timeout=30)
+    finally:
+        p.kill()
+    assert p.returncode == 3
+    assert b"stdin not at EOF (expected DEVNULL)" in err
+
+
+def test_stdin_check_runs_before_arg_parsing(wt):
+    r = run_fake(wt, input=b"x", args=["--bogus"])
+    assert r.returncode == 3
+
+
+def test_argv_log(wt, tmp_path):
+    log = tmp_path / "argv.json"
+    run_fake(wt, env_extra={"FAKE_CODEX_ARGV_LOG": str(log), "PILOT_LEAK": "1"})
+    data = json.loads(log.read_text())
+    assert data["argv"][0] == "exec"
+    assert "--json" in data["argv"]
+    assert Path(data["cwd"]).resolve() == wt.resolve()
+    assert "PILOT_LEAK" in data["env_keys"]
+    assert data["env_keys"] == sorted(data["env_keys"])

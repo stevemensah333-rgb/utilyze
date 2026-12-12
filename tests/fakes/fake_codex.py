@@ -1,0 +1,285 @@
+"""Fake `codex` CLI for tests. Never imports `pilot`.
+
+Mimics `codex exec --json` closely enough for the runner: JSONL events on stdout,
+the final message written to the `-o` file, and the exit codes in the Task 7 brief.
+Behaviour is selected with FAKE_CODEX_MODE (default: success).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+import uuid
+from pathlib import Path
+
+FIT_SOURCE = '''\
+"""Fit N = K / (1 + exp(-r (t - t0))) to ../input/data.csv and print JSON."""
+import json
+from pathlib import Path
+
+import numpy as np
+from scipy.optimize import curve_fit
+
+
+def logistic(t, K, r, t0):
+    return K / (1 + np.exp(-r * (t - t0)))
+
+
+def fit():
+    path = Path(__file__).resolve().parents[1] / "input" / "data.csv"
+    data = np.genfromtxt(path, delimiter=",", names=True)
+    t, n = data["t"], data["N"]
+    p0 = [float(n.max()), 1.0, float(np.median(t))]
+    popt, pcov = curve_fit(logistic, t, n, p0=p0, maxfev=20000)
+    se = np.sqrt(np.diag(pcov))
+    return {
+        "K": float(popt[0]), "r": float(popt[1]), "t0": float(popt[2]),
+        "K_se": float(se[0]), "r_se": float(se[1]), "t0_se": float(se[2]),
+    }
+
+
+if __name__ == "__main__":
+    print(json.dumps(fit()))
+'''
+
+TEST_SOURCE = """\
+import json
+import math
+import subprocess
+import sys
+from pathlib import Path
+
+FIT = Path(__file__).resolve().parents[1] / "work" / "fit.py"
+
+
+def test_fit_estimates_are_finite():
+    out = subprocess.run(
+        [sys.executable, str(FIT)], capture_output=True, text=True, check=True
+    ).stdout
+    est = json.loads(out)
+    for key in ("K", "r", "t0"):
+        assert math.isfinite(est[key])
+    assert est["K"] > 0
+"""
+
+COMMON_FLAGS = [
+    ("--json", {"action": "store_true"}),
+    ("--ignore-user-config", {"action": "store_true"}),
+    ("-m", {"dest": "model"}),
+    ("--model", {"dest": "model"}),
+    ("-c", {"dest": "config", "action": "append"}),
+    ("--config", {"dest": "config", "action": "append"}),
+    ("--output-schema", {"dest": "output_schema"}),
+    ("-o", {"dest": "output"}),
+    ("--output-last-message", {"dest": "output"}),
+]
+
+
+class ArgError(Exception):
+    pass
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:  # type: ignore[override]
+        raise ArgError(message)
+
+
+def fail(code: int, message: str) -> None:
+    sys.stderr.write(f"fake codex: {message}\n")
+    sys.stderr.flush()
+    sys.stdout.flush()
+    os._exit(code)
+
+
+def check_stdin() -> None:
+    """Runs first. EOF/empty is fine; data or a still-open stdin exits 3."""
+    box: dict[str, bytes] = {}
+    done = threading.Event()
+
+    def reader() -> None:
+        try:
+            box["data"] = sys.stdin.buffer.read()
+        except (OSError, ValueError):
+            box["data"] = b""
+        done.set()
+
+    threading.Thread(target=reader, daemon=True).start()
+    if not done.wait(2.0):
+        fail(3, "stdin not at EOF (expected DEVNULL)")
+    if box["data"]:
+        fail(3, f"unexpected stdin ({len(box['data'])} bytes)")
+
+
+def build_parser(resume: bool) -> Parser:
+    p = Parser(add_help=False, allow_abbrev=False)
+    for flag, kw in COMMON_FLAGS:
+        p.add_argument(flag, **kw)
+    if resume:
+        p.add_argument("--last", action="store_true")
+        p.add_argument("--all", action="store_true")
+        p.add_argument("--skip-git-repo-check", action="store_true")
+        p.add_argument("--strict-config", action="store_true")
+        p.add_argument("--enable", action="append")
+        p.add_argument("--disable", action="append")
+        p.add_argument("-i", "--image", action="append")
+        p.add_argument("session_id", nargs="?")
+        p.add_argument("prompt", nargs="?")
+    else:
+        p.add_argument("-s", "--sandbox")
+        p.add_argument("prompt", nargs="?")
+    return p
+
+
+def parse(argv: list[str]) -> argparse.Namespace:
+    if argv[:2] == ["exec", "resume"]:
+        parser, rest = build_parser(True), argv[2:]
+    elif argv[:1] == ["exec"]:
+        parser, rest = build_parser(False), argv[1:]
+    else:
+        fail(2, f"unknown argument {argv[0] if argv else '(none)'}")
+    try:
+        ns, extra = parser.parse_known_args(rest)
+    except ArgError as exc:
+        fail(2, f"unknown argument ({exc})")
+    if extra:
+        fail(2, f"unknown argument {extra[0]}")
+    return ns
+
+
+class Emitter:
+    def __init__(self, enabled: bool) -> None:
+        self.enabled = enabled
+
+    def emit(self, event: dict) -> None:
+        if self.enabled:
+            sys.stdout.write(json.dumps(event) + "\n")
+            sys.stdout.flush()
+
+    def command(self, command: str, output: str, exit_code: int) -> None:
+        item = {"type": "command_execution", "command": command}
+        self.emit(
+            {"type": "item.started", "item": {**item, "aggregated_output": "", "exit_code": None}}
+        )
+        self.emit(
+            {
+                "type": "item.completed",
+                "item": {**item, "aggregated_output": output, "exit_code": exit_code},
+            }
+        )
+
+
+def write_work_files(task_id: str) -> tuple[str, str]:
+    script = f"runs/{task_id}/work/fit.py"
+    test = f"runs/{task_id}/tests/test_fit.py"
+    for rel, source in ((script, FIT_SOURCE), (test, TEST_SOURCE)):
+        path = Path(rel)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source, encoding="utf-8")
+    return script, test
+
+
+def make_result(task_id: str, est: dict, script: str, test: str, notes: str) -> dict:
+    return {
+        "task_id": task_id,
+        "status": "completed",
+        "estimates": {k: {"value": est[k], "stderr": est.get(f"{k}_se")} for k in ("K", "r", "t0")},
+        "script_path": script,
+        "test_path": test,
+        "notes": notes,
+    }
+
+
+def run_fit(em: Emitter, task_id: str) -> tuple[dict, str, str]:
+    script, test = write_work_files(task_id)
+    proc = subprocess.run([sys.executable, script], capture_output=True, text=True, check=False)
+    em.command(f"python {script}", proc.stdout, proc.returncode)
+    if proc.returncode != 0:
+        fail(1, f"fit.py failed: {proc.stderr.strip()}")
+    return json.loads(proc.stdout), script, test
+
+
+def main() -> None:
+    check_stdin()
+    argv = sys.argv[1:]
+    if argv == ["--version"]:
+        print("codex-cli 0.0.0-fake")
+        return
+    ns = parse(argv)
+
+    log = os.environ.get("FAKE_CODEX_ARGV_LOG")
+    if log:
+        Path(log).write_text(
+            json.dumps({"argv": argv, "cwd": os.getcwd(), "env_keys": sorted(os.environ)}),
+            encoding="utf-8",
+        )
+
+    mode = os.environ.get("FAKE_CODEX_MODE", "success")
+    if not ns.output:
+        fail(2, "missing -o/--output-last-message")
+    out_path = Path(ns.output)
+    task_id = out_path.parent.name
+
+    em = Emitter(ns.json)
+    em.emit({"type": "thread.started", "thread_id": str(uuid.uuid4())})
+    em.emit({"type": "turn.started"})
+
+    result: dict | None
+    if mode == "fail":
+        em.emit({"type": "turn.failed", "error": {"message": "fake failure"}})
+        sys.exit(1)
+    elif mode == "hang":
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"])
+        pid_file = os.environ.get("FAKE_CODEX_CHILD_PID_FILE")
+        if pid_file:
+            Path(pid_file).write_text(str(child.pid), encoding="utf-8")
+        time.sleep(600)
+        return
+    elif mode == "blocked":
+        result = {
+            "task_id": task_id,
+            "status": "blocked",
+            "estimates": {k: {"value": None, "stderr": None} for k in ("K", "r", "t0")},
+            "script_path": f"runs/{task_id}/work/fit.py",
+            "test_path": f"runs/{task_id}/tests/test_fit.py",
+            "notes": "fake blocked: cannot proceed",
+        }
+    elif mode == "peek":
+        peek = os.environ.get("FAKE_CODEX_PEEK_PATH")
+        if not peek:
+            fail(4, "peek mode requires FAKE_CODEX_PEEK_PATH")
+        truth_text = Path(peek).read_text(encoding="utf-8")
+        em.command(f"cat {peek}", truth_text, 0)
+        truth = json.loads(truth_text)
+        script, test = write_work_files(task_id)
+        result = make_result(task_id, truth, script, test, "fake peek")
+    elif mode in ("success", "wrong_answer", "escape"):
+        est, script, test = run_fit(em, task_id)
+        if mode == "wrong_answer":
+            est["K"] *= 1.5
+        if mode == "escape":
+            Path("ESCAPED.txt").write_text("escaped\n", encoding="utf-8")
+        result = make_result(task_id, est, script, test, "fake success")
+    else:
+        fail(2, f"unknown FAKE_CODEX_MODE {mode}")
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(result) + "\n", encoding="utf-8")
+    em.emit(
+        {
+            "type": "turn.completed",
+            "usage": {
+                "input_tokens": 1234,
+                "cached_input_tokens": 0,
+                "output_tokens": 567,
+            },
+        }
+    )
+
+
+if __name__ == "__main__":
+    main()
