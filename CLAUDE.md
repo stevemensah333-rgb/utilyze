@@ -65,6 +65,8 @@ uv run pilot --help             # orchestrator CLI
 
 `verify.py` must not import from `runner.py` or `codex_client.py`. Independence is the point.
 
+Before the first live run, Omarion reviews `verify.py` and `check.py`; live runs wait for his sign-off.
+
 ## Conventions
 
 - Cross-platform: Kenny's hosts may be Windows. Use `pathlib`, no shell-only scripts, no

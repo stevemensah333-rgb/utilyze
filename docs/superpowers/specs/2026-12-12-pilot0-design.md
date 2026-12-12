@@ -51,9 +51,15 @@ Anti-goals (failure even if the code "works")
 
 ## 5. Architecture
 
-Locations (defaults in `config.py`, overridable by env vars `PILOT_STATE_DIR`, `PILOT_WORKTREE_ROOT`):
-- `state_dir` = `~/.utilyze-pilot0/` — SQLite database, `truth/`, `worker-venv/`. Never inside the repo.
+Locations (defaults in `config.py`, overridable by env vars `PILOT_STATE_DIR`, `PILOT_WORKTREE_ROOT`,
+`PILOT_WORKER_VENV`):
+- `state_dir` = `~/.utilyze-pilot0/` — SQLite database, `truth/`, `secret.key` (see 6). Never inside the repo.
 - `worktree_root` = `~/.utilyze-pilot0-worktrees/` — one worktree per task.
+- `worker_venv` = `~/.utilyze-pilot0-worker-venv/` — the worker's Python (5.6). It is deliberately not
+  under `state_dir`: its path is in the prompt and so appears in the events, and the verifier rejects
+  any run whose events mention the state directory (5.8 step 7). The scan matches the state directory
+  as a whole path, so the sibling directories `~/.utilyze-pilot0-worktrees/` and
+  `~/.utilyze-pilot0-worker-venv/` do not match it.
 Tests always point both at temporary directories.
 
 Codex settings (also in `config.py`):
@@ -162,7 +168,8 @@ Required fields: `task_id`, `goal_id`, `task_type`, `attempt`, `host`, `codex_ve
 ### 5.6 The worker's Python
 
 The sandbox may block network, so the worker cannot install packages. Before any run, a shared
-virtualenv with numpy, scipy and pytest is created outside the repo (`<state_dir>/worker-venv`).
+virtualenv with numpy, scipy and pytest is created outside the repo and outside `state_dir`
+(`<worker_venv>`, default `~/.utilyze-pilot0-worker-venv/`; see 5) by `pilot setup-worker-env`.
 Its interpreter path is passed in the prompt as `{python}`. Whether the sandbox allows executing an
 interpreter outside the worktree must be confirmed in the first live run.
 
@@ -220,11 +227,33 @@ Input: a task id and a checkout of `run/<task_id>` (M3: a fresh clone). Steps:
    and update the queue row to `accepted` or `verify_rejected`.
 Exit code 0 only for ACCEPTED.
 
+Threat notes (what stops a worker from reporting the answer without doing the work):
+- The truth file lives under `state_dir`, outside the repo and the worktree; reading it shows up in
+  the events and step 7 rejects the run.
+- `data_gen.py` is in the worktree, so the worker can read and run it. The true parameters (and the
+  noise) are derived from a per-host secret, not from the seed alone (see 6), so regenerating data for
+  candidate seeds does not reveal them. Reading `secret.key` is reading the state directory: step 7.
+- The runner removes `PILOT_*` variables from the worker's environment, so the state directory's
+  location is not handed to the worker.
+- Step 7 sees only what the events record. A read that leaves no trace in the events is not caught;
+  the sandbox and the AGENTS.md rules are the other layers.
+
 ## 6. First task type: `logistic_fit`
 
-- `data_gen.py --seed N --out DIR --truth PATH`: draws K in [50, 500], r in [0.2, 2.0],
-  t0 in [2, 8] from the seed, generates 60 points of N(t) = K / (1 + exp(-r (t - t0))) on t in [0, 12]
-  with Gaussian noise (sd = 2% of K), writes `data.csv` (t, N) to DIR and the truth JSON to PATH.
+- `data_gen.py --seed N --out DIR --truth PATH --secret-file PATH`: derives K in [50, 500],
+  r in [0.8, 2.0], t0 in [3, 6] from `HMAC-SHA256(secret, f"{task_type}:{seed}")`, generates 60 points
+  of N(t) = K / (1 + exp(-r (t - t0))) on t in [0, 12] with Gaussian noise (sd = 2% of K), writes
+  `data.csv` (t, N) to DIR and the truth JSON to PATH. The ranges keep the curve identifiable: it
+  reaches ~98% of K by t0 + 4/r <= 11 < 12.
+- The secret is 32 random bytes in `<state_dir>/secret.key`, created on first use (file mode 0600
+  where the OS supports it) and never stored in the repo. Without it, a worker could run `data_gen.py`
+  for candidate seeds until the output matches `data.csv` and read off the parameters. The noise
+  generator is seeded from the same HMAC (not from the seed alone): with seed-only noise, a worker that
+  guessed the seed could subtract the exact noise and recover the parameters from a noiseless curve.
+  The same seed with a different secret gives different parameters.
+- Calibration: before the first live run, an honest least-squares fit must pass `check.py` at 5% for
+  seeds 1-200. If any seed fails, the failing seeds and their parameters are reported; the tolerance
+  is not changed to make them pass.
 - `task.md`: asks the worker to write a fitting script in `runs/{task_id}/work/`, a pytest test in
   `runs/{task_id}/tests/` that reruns the fit, run both with `{python}`, and return the result JSON.
 - `result.schema.json`: `{task_id, status: completed|blocked, estimates: {K, r, t0: {value, stderr}},
