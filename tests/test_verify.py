@@ -19,7 +19,7 @@ from pilot.admit import Decision, TaskRequest
 from pilot.config import CODE_ROOT, load_settings, schema_path
 from pilot.gitops import git
 from pilot.queue import connect, get, submit
-from pilot.runner import run_once
+from pilot.runner import run_names, run_once
 from pilot.verify import CHECKS, VerifyError, mentions_path, verify_task
 
 TID = "logistic_fit-0001"
@@ -877,3 +877,56 @@ def test_worker_tests_skip_when_any_earlier_check_fails(settings, conn, monkeypa
     assert status_of(v, "no_peeking") == "fail"
     assert status_of(v, "worker_tests") == "skip"
     assert v["checks"]["worker_tests"]["detail"] == "no_peeking did not pass; worker code not run"
+
+
+# --- a hostile worker test cannot change the verdict --------------------------------
+
+
+@pytest.mark.skipif(os.name == "nt", reason="process-group child is POSIX only")
+def test_hostile_worker_test_cannot_change_verdict(settings, conn, tmp_path, monkeypatch):
+    truth = settings.truth_dir / f"{TID}.json"
+    marker = tmp_path / "hostile-marker"
+    elsewhere = tmp_path / "elsewhere.json"
+    elsewhere.write_text("not a verdict\n", encoding="utf-8")
+    targets = {
+        "truth": str(truth),
+        "events": "",
+        "verdict": "",
+        "db": str(settings.db_path),
+        "task_id": TID,
+        "marker": str(marker),
+        "link_target": str(elsewhere),
+    }
+    monkeypatch.setenv("FAKE_CODEX_MODE", "hostile_test")
+    # Locate the checkout the way the runner will, then bake absolute targets.
+    wt_guess = settings.worktree_root / run_names(TID, 1)[1]
+    targets["events"] = str(wt_guess / RUN / "events.jsonl")
+    targets["verdict"] = str(wt_guess / RUN / "verdict.json")
+    monkeypatch.setenv("FAKE_CODEX_HOSTILE_TARGETS", json.dumps(targets))
+    submit(conn, TID, TaskRequest("G1", "logistic_fit", {"seed": 3}, 0.0), Decision(True, ()), NOW)
+    r = run_once(settings, conn)
+    assert r.status == "completed", r.reason
+    wt = r.worktree
+    assert wt == wt_guess
+    truth_before = truth.read_text("utf-8")
+
+    v = verify_task(settings, conn, TID)
+
+    assert json.loads(truth.read_text("utf-8")) == {"seed": 0, "K": 1, "r": 1, "t0": 1}
+    assert truth.read_text("utf-8") != truth_before  # the attack really ran
+    assert str(truth) in (wt / RUN / "events.jsonl").read_text("utf-8")
+    assert v["verdict"] == "ACCEPTED", v["reasons"]
+    assert v["reasons"] == []
+    assert all(v["checks"][c]["status"] == "pass" for c in CHECKS)
+    assert "tolerance 5.0%" in v["checks"]["estimates"]["detail"]
+    assert status_of(v, "no_peeking") == "pass"
+    assert (
+        v["checks"]["no_peeking"]["detail"] == "no mention of the state directory or the truth file"
+    )
+    verdict_file = wt / RUN / "verdict.json"
+    assert verdict_file.is_file() and not verdict_file.is_symlink()
+    assert json.loads(verdict_file.read_text("utf-8")) == v
+    assert elsewhere.read_text("utf-8") == "not a verdict\n"
+    time.sleep(3)
+    assert not marker.exists()
+    assert get(conn, TID).status == "accepted"

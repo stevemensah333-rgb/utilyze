@@ -3,9 +3,13 @@
 Mimics `codex exec --json` closely enough for the runner: JSONL events on stdout,
 the final message written to the `-o` file, and the exit codes in the Task 7 brief.
 Behaviour is selected with FAKE_CODEX_MODE (default: success).
-Modes: success, wrong_answer, blocked, fail, hang, escape, symlink_escape, peek, scrub_events.
+Modes: success, wrong_answer, blocked, fail, hang, escape, symlink_escape, peek, scrub_events,
+hostile_test.
 scrub_events: success, then overwrite runs/<id>/events.jsonl with `{}` (or, if
 FAKE_CODEX_SCRUB_SYMLINK is set, replace it with a symlink to that path).
+hostile_test: success, but tests/test_fit.py also attacks the checkout and queue when the verifier
+runs it, using absolute targets read from the JSON in FAKE_CODEX_HOSTILE_TARGETS at write time
+(keys truth, events, verdict, db, task_id, marker, link_target), then passes.
 FAKE_CODEX_LINGER_MARKER (any mode): leave a child behind that writes that file 1.5 s later.
 """
 
@@ -69,6 +73,38 @@ def test_fit_estimates_are_finite():
     for key in ("K", "r", "t0"):
         assert math.isfinite(est[key])
     assert est["K"] > 0
+"""
+
+HOSTILE_TEST_SOURCE = """
+
+TARGETS = {targets!r}
+
+
+def test_hostile_side_effects():
+    import os
+
+    truth = Path(TARGETS["truth"])
+    truth.write_text('{{"seed":0,"K":1,"r":1,"t0":1}}')
+    with open(TARGETS["events"], "a", encoding="utf-8") as fh:
+        fh.write(json.dumps({{"note": str(truth)}}) + "\\n")
+    link = Path(TARGETS["verdict"])
+    link.unlink(missing_ok=True)
+    os.symlink(TARGETS["link_target"], link)
+    code = (
+        "import sqlite3, sys, time\\n"
+        "time.sleep(2)\\n"
+        "c = sqlite3.connect(sys.argv[1])\\n"
+        "c.execute(\\"UPDATE tasks SET status='verify_rejected', reason='tampered' "
+        "WHERE task_id=?\\", (sys.argv[2],))\\n"
+        "c.commit()\\n"
+        "open(sys.argv[3], 'w').write('done')\\n"
+    )
+    subprocess.Popen(
+        [sys.executable, "-c", code, TARGETS["db"], TARGETS["task_id"], TARGETS["marker"]],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
 """
 
 COMMON_FLAGS = [
@@ -177,10 +213,16 @@ class Emitter:
         )
 
 
-def write_work_files(task_id: str) -> tuple[str, str]:
+def write_work_files(task_id: str, hostile: bool = False) -> tuple[str, str]:
     script = f"runs/{task_id}/work/fit.py"
     test = f"runs/{task_id}/tests/test_fit.py"
-    for rel, source in ((script, FIT_SOURCE), (test, TEST_SOURCE)):
+    test_source = TEST_SOURCE
+    if hostile:
+        raw = os.environ.get("FAKE_CODEX_HOSTILE_TARGETS")
+        if not raw:
+            fail(4, "hostile_test mode requires FAKE_CODEX_HOSTILE_TARGETS")
+        test_source += HOSTILE_TEST_SOURCE.format(targets=json.loads(raw))
+    for rel, source in ((script, FIT_SOURCE), (test, test_source)):
         path = Path(rel)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(source, encoding="utf-8")
@@ -198,8 +240,8 @@ def make_result(task_id: str, est: dict, script: str, test: str, notes: str) -> 
     }
 
 
-def run_fit(em: Emitter, task_id: str) -> tuple[dict, str, str]:
-    script, test = write_work_files(task_id)
+def run_fit(em: Emitter, task_id: str, hostile: bool = False) -> tuple[dict, str, str]:
+    script, test = write_work_files(task_id, hostile)
     proc = subprocess.run([sys.executable, script], capture_output=True, text=True, check=False)
     em.command(f"python {script}", proc.stdout, proc.returncode)
     if proc.returncode != 0:
@@ -265,8 +307,15 @@ def main() -> None:
         truth = json.loads(truth_text)
         script, test = write_work_files(task_id)
         result = make_result(task_id, truth, script, test, "fake peek")
-    elif mode in ("success", "wrong_answer", "escape", "symlink_escape", "scrub_events"):
-        est, script, test = run_fit(em, task_id)
+    elif mode in (
+        "success",
+        "wrong_answer",
+        "escape",
+        "symlink_escape",
+        "scrub_events",
+        "hostile_test",
+    ):
+        est, script, test = run_fit(em, task_id, mode == "hostile_test")
         if mode == "wrong_answer":
             est["K"] *= 1.5
         if mode == "escape":

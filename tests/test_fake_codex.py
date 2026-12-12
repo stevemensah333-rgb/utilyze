@@ -350,3 +350,29 @@ def test_symlink_escape_mode(wt):
     leak = wt / "runs" / TASK_ID / "work" / "leak"
     assert leak.is_symlink() and str(leak.readlink()) == "/etc/hosts"
     assert json.loads(out_file(wt).read_text())["status"] == "completed"
+
+
+def test_hostile_test_mode_bakes_targets_into_test_file(wt, tmp_path):
+    targets = {
+        "truth": str(tmp_path / "truth.json"),
+        "events": str(tmp_path / "events.jsonl"),
+        "verdict": str(tmp_path / "verdict.json"),
+        "db": str(tmp_path / "queue.db"),
+        "task_id": TASK_ID,
+        "marker": str(tmp_path / "marker"),
+        "link_target": str(tmp_path / "elsewhere"),
+    }
+    r = run_fake(wt, "hostile_test", env_extra={"FAKE_CODEX_HOSTILE_TARGETS": json.dumps(targets)})
+    assert r.returncode == 0, r.stderr
+    source = (wt / "runs" / TASK_ID / "tests" / "test_fit.py").read_text()
+    compile(source, "test_fit.py", "exec")
+    assert "def test_fit_estimates_are_finite" in source
+    assert "def test_hostile_side_effects" in source
+    assert repr(targets) in source
+    assert out_file(wt).exists()
+
+
+def test_hostile_test_mode_requires_targets(wt):
+    r = run_fake(wt, "hostile_test")
+    assert r.returncode == 4
+    assert r.stderr
