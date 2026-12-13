@@ -314,6 +314,51 @@ def _write_completion(control: Control, payload: dict) -> None:
         raise
 
 
+def _serve_supervision_request(conn, token, child, finish, is_done, cleanup_error):
+    with conn:
+        conn.settimeout(3)
+        try:
+            with conn.makefile("rwb", buffering=0) as stream:
+                request = _verified(json.loads(_read_line(stream)), token)
+                if set(request) != {"op", "nonce"} or request["op"] not in (
+                    "status",
+                    "stop",
+                ):
+                    raise OwnershipError("invalid supervision request")
+                if request["op"] == "stop":
+                    try:
+                        finish()
+                    except Exception as exc:
+                        cleanup_error = f"{type(exc).__name__}: {exc}"
+                reply = {
+                    "nonce": request["nonce"],
+                    "state": "stopped"
+                    if is_done()
+                    else ("pending" if cleanup_error else "running"),
+                    "codex_pid": child.proc.pid if child.proc else None,
+                    "error": cleanup_error,
+                }
+                stream.write(canonical(_signed(reply, token)) + b"\n")
+        except (OwnershipError, OSError, ValueError, TypeError):
+            pass  # unauthenticated clients never affect this child or its reservation
+    return cleanup_error
+
+
+def _start_supervised_child(config: dict):
+    child, error = None, None
+    try:
+        with open(config["stdout"], "wb") as out, open(config["stderr"], "wb") as err:
+            child = _ContainedChild(
+                config["args"], cwd=Path(config["cwd"]), out=out, err=err, env=config["env"]
+            )
+            _test_tripwire(config["args"], has_prompt=config["has_prompt"])
+            child.start()
+    except Exception as exc:
+        error = f"process failed to start: {type(exc).__name__}: {exc}"
+
+    return child, error
+
+
 def _supervise() -> None:
     _require_supported_platform()
     signal.signal(signal.SIGCHLD, signal.SIG_DFL)
@@ -331,15 +376,7 @@ def _supervise() -> None:
         activated = sys.stdin.buffer.readline(16) == b"GO\n"
         if activated:
             started_at, mono, wall = _now(), time.monotonic(), time.time()
-            try:
-                with open(config["stdout"], "wb") as out, open(config["stderr"], "wb") as err:
-                    child = _ContainedChild(
-                        config["args"], cwd=Path(config["cwd"]), out=out, err=err, env=config["env"]
-                    )
-                    _test_tripwire(config["args"], has_prompt=config["has_prompt"])
-                    child.start()
-            except Exception as exc:
-                error = f"process failed to start: {type(exc).__name__}: {exc}"
+            child, error = _start_supervised_child(config)
 
         def finish():
             nonlocal done
@@ -378,32 +415,9 @@ def _supervise() -> None:
                 conn, _ = server.accept()
             except TimeoutError:
                 continue
-            with conn:
-                conn.settimeout(3)
-                try:
-                    with conn.makefile("rwb", buffering=0) as stream:
-                        request = _verified(json.loads(_read_line(stream)), token)
-                        if set(request) != {"op", "nonce"} or request["op"] not in (
-                            "status",
-                            "stop",
-                        ):
-                            raise OwnershipError("invalid supervision request")
-                        if request["op"] == "stop":
-                            try:
-                                finish()
-                            except Exception as exc:
-                                cleanup_error = f"{type(exc).__name__}: {exc}"
-                        reply = {
-                            "nonce": request["nonce"],
-                            "state": "stopped"
-                            if done
-                            else ("pending" if cleanup_error else "running"),
-                            "codex_pid": child.proc.pid if child.proc else None,
-                            "error": cleanup_error,
-                        }
-                        stream.write(canonical(_signed(reply, token)) + b"\n")
-                except (OwnershipError, OSError, ValueError, TypeError):
-                    pass  # unauthenticated clients never affect this child or its reservation
+            cleanup_error = _serve_supervision_request(
+                conn, token, child, finish, lambda: done, cleanup_error
+            )
 
 
 def _read_supervisor_ready(proc, diagnostic) -> dict:
