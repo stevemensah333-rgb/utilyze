@@ -126,13 +126,9 @@ def _worker_python(venv: Path) -> Path:
     return venv / "bin" / "python"
 
 
-def load_settings(environ: Mapping[str, str] | None = None, cwd: Path | None = None) -> Settings:
-    env = os.environ if environ is None else environ
-    repo_root = _repo_root(env, cwd)
-    home = Path.home()
-    state_dir = _path(env.get("PILOT_STATE_DIR") or home / ".utilyze-pilot0")
-    worktree_root = _path(env.get("PILOT_WORKTREE_ROOT") or home / ".utilyze-pilot0-worktrees")
-    worker_venv = _path(env.get("PILOT_WORKER_VENV") or home / ".utilyze-pilot0-worker-venv")
+def _validate_directories(
+    repo_root: Path, state_dir: Path, worktree_root: Path, worker_venv: Path
+) -> None:
     for label, p in (
         ("state_dir", state_dir),
         ("worktree_root", worktree_root),
@@ -148,18 +144,9 @@ def load_settings(environ: Mapping[str, str] | None = None, cwd: Path | None = N
         raise ConfigError(
             f"worker_venv {worker_venv} and state_dir {state_dir} must not contain each other"
         )
-    if env.get("PILOT_WORKER_PYTHON"):
-        worker_python = _interpreter_path(env["PILOT_WORKER_PYTHON"])
-    else:
-        worker_python = _worker_python(worker_venv)
-    reasoning_effort = _optional_str(env, "PILOT_REASONING_EFFORT", "medium")
-    if reasoning_effort is not None and not re.fullmatch(r"[a-z]+", reasoning_effort):
-        raise ConfigError(
-            f"PILOT_REASONING_EFFORT must be lowercase letters only, got {reasoning_effort!r}"
-        )
-    sandbox = env.get("PILOT_SANDBOX", "workspace-write")
-    if sandbox not in ALLOWED_SANDBOXES:
-        raise ConfigError(f"PILOT_SANDBOX {sandbox!r} not allowed; use one of {ALLOWED_SANDBOXES}")
+
+
+def _settings_limits(env: Mapping[str, str]) -> tuple[float, float, float, str, str]:
     timeout_s = _float(env, "PILOT_TIMEOUT_S", 1200.0)
     verify_timeout_s = _float(env, "PILOT_VERIFY_TIMEOUT_S", 300.0)
     tolerance = _float(env, "PILOT_TOLERANCE", 0.05)
@@ -175,6 +162,30 @@ def load_settings(environ: Mapping[str, str] | None = None, cwd: Path | None = N
     resume_raw = env.get("PILOT_RESUME_ENABLED", "0")
     if resume_raw not in ("0", "1", "true", "false"):
         raise ConfigError("PILOT_RESUME_ENABLED must be 1, true, 0 or false")
+    return timeout_s, verify_timeout_s, tolerance, attempts_raw, resume_raw
+
+
+def load_settings(environ: Mapping[str, str] | None = None, cwd: Path | None = None) -> Settings:
+    env = os.environ if environ is None else environ
+    repo_root = _repo_root(env, cwd)
+    home = Path.home()
+    state_dir = _path(env.get("PILOT_STATE_DIR") or home / ".utilyze-pilot0")
+    worktree_root = _path(env.get("PILOT_WORKTREE_ROOT") or home / ".utilyze-pilot0-worktrees")
+    worker_venv = _path(env.get("PILOT_WORKER_VENV") or home / ".utilyze-pilot0-worker-venv")
+    _validate_directories(repo_root, state_dir, worktree_root, worker_venv)
+    if env.get("PILOT_WORKER_PYTHON"):
+        worker_python = _interpreter_path(env["PILOT_WORKER_PYTHON"])
+    else:
+        worker_python = _worker_python(worker_venv)
+    reasoning_effort = _optional_str(env, "PILOT_REASONING_EFFORT", "medium")
+    if reasoning_effort is not None and not re.fullmatch(r"[a-z]+", reasoning_effort):
+        raise ConfigError(
+            f"PILOT_REASONING_EFFORT must be lowercase letters only, got {reasoning_effort!r}"
+        )
+    sandbox = env.get("PILOT_SANDBOX", "workspace-write")
+    if sandbox not in ALLOWED_SANDBOXES:
+        raise ConfigError(f"PILOT_SANDBOX {sandbox!r} not allowed; use one of {ALLOWED_SANDBOXES}")
+    timeout_s, verify_timeout_s, tolerance, attempts_raw, resume_raw = _settings_limits(env)
     return Settings(
         repo_root=repo_root,
         state_dir=state_dir,
