@@ -1,7 +1,7 @@
 """Instance-authenticated containment for a subprocess, independent of stale numeric PIDs.
 
 This file is also launched by absolute trusted path. It imports no code from the child's
-worktree. Only the supervisor signals its own unreaped child/group or its Windows Job handle.
+worktree. Only the supervisor signals its own unreaped child/group.
 """
 
 from __future__ import annotations
@@ -238,157 +238,9 @@ class _ExitMonitor:
             self.kq.close()
 
 
-class _WindowsChild:
-    """Create suspended, assign to a kill-on-close Job, then resume using owned handles."""
-
-    def __init__(self):
-        import _winapi
-        import ctypes
-        from ctypes import wintypes as w
-
-        self.ctypes, self.winapi = ctypes, _winapi
-        k = self.kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-
-        class Limits(ctypes.Structure):
-            _fields_ = [
-                ("process_time", ctypes.c_int64),
-                ("job_time", ctypes.c_int64),
-                ("flags", w.DWORD),
-                ("min_ws", ctypes.c_size_t),
-                ("max_ws", ctypes.c_size_t),
-                ("active_limit", w.DWORD),
-                ("affinity", ctypes.c_size_t),
-                ("priority", w.DWORD),
-                ("scheduling", w.DWORD),
-            ]
-
-        class IO(ctypes.Structure):
-            _fields_ = [
-                (n, ctypes.c_uint64)
-                for n in (
-                    "read_ops",
-                    "write_ops",
-                    "other_ops",
-                    "read_bytes",
-                    "write_bytes",
-                    "other_bytes",
-                )
-            ]
-
-        class Extended(ctypes.Structure):
-            _fields_ = [
-                ("limits", Limits),
-                ("io", IO),
-                ("process_memory", ctypes.c_size_t),
-                ("job_memory", ctypes.c_size_t),
-                ("peak_process", ctypes.c_size_t),
-                ("peak_job", ctypes.c_size_t),
-            ]
-
-        class Accounting(ctypes.Structure):
-            _fields_ = [
-                (n, ctypes.c_int64) for n in ("user", "kernel", "period_user", "period_kernel")
-            ] + [(n, w.DWORD) for n in ("faults", "total", "active", "terminated")]
-
-        self.Accounting = Accounting
-        for name, argspec, result in [
-            ("CreateJobObjectW", [ctypes.c_void_p, w.LPCWSTR], w.HANDLE),
-            ("SetInformationJobObject", [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD], w.BOOL),
-            ("AssignProcessToJobObject", [w.HANDLE, w.HANDLE], w.BOOL),
-            ("TerminateJobObject", [w.HANDLE, w.UINT], w.BOOL),
-            (
-                "QueryInformationJobObject",
-                [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD, ctypes.c_void_p],
-                w.BOOL,
-            ),
-            ("ResumeThread", [w.HANDLE], w.DWORD),
-            ("CloseHandle", [w.HANDLE], w.BOOL),
-            ("WaitForSingleObject", [w.HANDLE, w.DWORD], w.DWORD),
-            ("GetExitCodeProcess", [w.HANDLE, ctypes.POINTER(w.DWORD)], w.BOOL),
-        ]:
-            fn = getattr(k, name)
-            fn.argtypes = argspec
-            fn.restype = result
-        self.job = k.CreateJobObjectW(None, None)
-        if not self.job:
-            raise ctypes.WinError(ctypes.get_last_error())
-        limits = Extended()
-        limits.limits.flags = 0x2000
-        if not k.SetInformationJobObject(self.job, 9, ctypes.byref(limits), ctypes.sizeof(limits)):
-            k.CloseHandle(self.job)
-            raise ctypes.WinError(ctypes.get_last_error())
-        self.handle, self.pid, self.returncode = None, None, None
-        self.assigned = False
-
-    def start(self, args, cwd, out, err, env):
-        import msvcrt
-
-        ctypes, _winapi, k = self.ctypes, self.winapi, self.kernel
-        with open(os.devnull, "rb") as inp:
-            handles = [msvcrt.get_osfhandle(f.fileno()) for f in (inp, out, err)]
-            previous = [os.get_handle_inheritable(h) for h in handles]
-            try:
-                for h in handles:
-                    os.set_handle_inheritable(h, True)
-                si = subprocess.STARTUPINFO()
-                si.dwFlags = subprocess.STARTF_USESTDHANDLES
-                si.hStdInput, si.hStdOutput, si.hStdError = handles
-                si.lpAttributeList = {"handle_list": handles}
-                hp, ht, pid, _ = _winapi.CreateProcess(
-                    args[0],
-                    subprocess.list2cmdline(args),
-                    None,
-                    None,
-                    True,
-                    0x4 | 0x200 | 0x400 | 0x80000,
-                    dict(env),
-                    str(cwd),
-                    si,
-                )
-                self.handle, self.pid = hp, pid
-            finally:
-                for h, inheritable in zip(handles, previous, strict=True):
-                    os.set_handle_inheritable(h, inheritable)
-        try:
-            if not k.AssignProcessToJobObject(self.job, hp):
-                raise ctypes.WinError(ctypes.get_last_error())
-            self.assigned = True
-            if k.ResumeThread(ht) == 0xFFFFFFFF:
-                raise ctypes.WinError(ctypes.get_last_error())
-        finally:
-            _winapi.CloseHandle(ht)
-
-    def exited(self):
-        return self.kernel.WaitForSingleObject(self.handle, 0) == 0
-
-    def stop(self):
-        c, k = self.ctypes, self.kernel
-        if self.handle is None:
-            k.CloseHandle(self.job)
-            return None
-        if not self.assigned:
-            self.winapi.TerminateProcess(self.handle, 1)
-        if not k.TerminateJobObject(self.job, 1):
-            raise c.WinError(c.get_last_error())
-        deadline = time.monotonic() + 5
-        while True:
-            info = self.Accounting()
-            if not k.QueryInformationJobObject(self.job, 1, c.byref(info), c.sizeof(info), None):
-                raise c.WinError(c.get_last_error())
-            if info.active == 0:
-                break
-            if time.monotonic() > deadline:
-                raise OwnershipError("Windows job still has active processes")
-            time.sleep(0.01)
-        if k.WaitForSingleObject(self.handle, 5000) != 0:
-            raise OwnershipError("Windows child termination unconfirmed")
-        code = self.ctypes.c_ulong()
-        if not k.GetExitCodeProcess(self.handle, c.byref(code)):
-            raise c.WinError(c.get_last_error())
-        self.returncode = code.value
-        self.winapi.CloseHandle(self.handle)
-        k.CloseHandle(self.job)
-        return self.returncode
+def _require_supported_platform() -> None:
+    if os.name == "nt":
+        raise OwnershipError("unsupported platform: Windows process supervision")
 
 
 class _ContainedChild:
@@ -397,27 +249,24 @@ class _ContainedChild:
         self.proc, self.monitor, self.stopped = None, None, False
 
     def start(self):
-        if os.name == "nt":
-            self.proc = _WindowsChild()
-            self.proc.start(self.args, self.cwd, self.out, self.err, self.env)
-        else:
-            if not hasattr(os, "waitid") and not hasattr(select, "kqueue"):
-                raise OwnershipError("safe process containment is unavailable")
-            self.proc = subprocess.Popen(
-                self.args,
-                cwd=self.cwd,
-                stdin=subprocess.DEVNULL,
-                stdout=self.out,
-                stderr=self.err,
-                env=dict(self.env),
-                start_new_session=True,
-            )
-            self.monitor = _ExitMonitor(self.proc.pid)
+        _require_supported_platform()
+        if not hasattr(os, "waitid") and not hasattr(select, "kqueue"):
+            raise OwnershipError("safe process containment is unavailable")
+        self.proc = subprocess.Popen(
+            self.args,
+            cwd=self.cwd,
+            stdin=subprocess.DEVNULL,
+            stdout=self.out,
+            stderr=self.err,
+            env=dict(self.env),
+            start_new_session=True,
+        )
+        self.monitor = _ExitMonitor(self.proc.pid)
 
     def exited(self):
         if self.proc is None:
             return True
-        return self.proc.exited() if os.name == "nt" else self.monitor.exited()
+        return self.monitor.exited()
 
     def stop(self) -> int | None:
         if self.stopped:
@@ -425,25 +274,22 @@ class _ContainedChild:
         if self.proc is None:
             self.stopped = True
             return None
-        if os.name == "nt":
-            code = self.proc.stop()
-        else:
-            # No poll/wait before this signal: our unreaped child reserves this group ID.
-            try:
-                os.killpg(self.proc.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            except PermissionError:
-                if _group_has_live_members(self.proc.pid):
-                    raise
-            deadline = time.monotonic() + 5
-            while _group_has_live_members(self.proc.pid):
-                if time.monotonic() > deadline:
-                    raise OwnershipError("owned group still has live processes")
-                time.sleep(0.01)
-            code = self.proc.wait(timeout=5)
-            if self.monitor is not None:
-                self.monitor.close()
+        # No poll/wait before this signal: our unreaped child reserves this group ID.
+        try:
+            os.killpg(self.proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        except PermissionError:
+            if _group_has_live_members(self.proc.pid):
+                raise
+        deadline = time.monotonic() + 5
+        while _group_has_live_members(self.proc.pid):
+            if time.monotonic() > deadline:
+                raise OwnershipError("owned group still has live processes")
+            time.sleep(0.01)
+        code = self.proc.wait(timeout=5)
+        if self.monitor is not None:
+            self.monitor.close()
         self.stopped = True
         return code
 
@@ -469,8 +315,8 @@ def _write_completion(control: Control, payload: dict) -> None:
 
 
 def _supervise() -> None:
-    if os.name != "nt":
-        signal.signal(signal.SIGCHLD, signal.SIG_DFL)
+    _require_supported_platform()
+    signal.signal(signal.SIGCHLD, signal.SIG_DFL)
     config = json.loads(_read_line(sys.stdin.buffer))
     token = config["token"]
     started_at, mono, wall = _now(), time.monotonic(), time.time()
@@ -574,6 +420,7 @@ def launch(
     has_prompt: bool = False,
 ) -> Completion:
     """Persist ownership in on_owned BEFORE GO; crash before it cannot start the child."""
+    _require_supported_platform()
     _test_tripwire(args, has_prompt=has_prompt)
     token = secrets.token_hex(32)
     instance = hashlib.sha256(bytes.fromhex(token)).hexdigest()
@@ -601,11 +448,7 @@ def launch(
                 stdout=subprocess.PIPE,
                 stderr=diagnostic,
                 env=dict(env),
-                **(
-                    {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
-                    if os.name == "nt"
-                    else {"start_new_session": True}
-                ),
+                start_new_session=True,
             )
         except OSError as exc:
             raise OSError(f"process failed to start: {exc}") from exc

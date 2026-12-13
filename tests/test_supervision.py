@@ -288,3 +288,10 @@ def test_supervisor_survives_runner_foreground_signal_group(tmp_path):
 
     result = start(tmp_path, command(tmp_path, "pass"), on_owned=owned)
     assert result.stopped
+
+
+def test_windows_supervision_is_unsupported(tmp_path):
+    with patch("pilot.supervision.os") as operating_system:
+        operating_system.name = "nt"
+        with pytest.raises(OwnershipError, match="unsupported platform: Windows"):
+            start(tmp_path, [sys.executable, "-c", "raise SystemExit('must not run')"])

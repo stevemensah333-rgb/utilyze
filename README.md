@@ -372,9 +372,9 @@ Current limits:
 
 - One task type: `logistic_fit`, estimating `K`, `r`, `t0` and standard errors from
   generated noisy data. No arbitrary user task interface.
-- One host, at most two workers. macOS/Linux terminal workflow; Windows is not
-  supported by these instructions. Only the macOS laptop configuration has live
-  qualification evidence.
+- One host, at most two workers. Process supervision supports macOS/Linux; Windows
+  raises an "unsupported platform" error. Only the macOS laptop configuration has
+  live qualification evidence.
 - **Fresh-clone verifier isolation is laptop-local and currently macOS-only**
   (`sandbox-exec` required). Linux fresh-clone verification fails closed. This is
   not VM/container isolation or a remote verification service; regular verification
