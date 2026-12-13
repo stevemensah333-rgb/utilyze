@@ -20,7 +20,7 @@ from pilot.config import CODE_ROOT, load_settings, schema_path
 from pilot.gitops import git
 from pilot.queue import connect, get, submit
 from pilot.runner import run_names, run_once
-from pilot.verify import CHECKS, VerifyError, mentions_path, verify_task
+from pilot.verify import CHECKS, VerifyError, verify_task
 
 TID = "logistic_fit-0001"
 NOW = "2026-12-12T10:00:00.000Z"
@@ -453,37 +453,6 @@ def test_peek_in_nested_json_string(settings, conn, completed_run):
     assert "no_peeking: events mention the state directory" in v["reasons"]
 
 
-def test_scan_ignores_sibling_paths_sharing_prefix():
-    sd = "/home/u/.utilyze-pilot0"
-    assert not mentions_path("/home/u/.utilyze-pilot0-worktrees/t1/runs", sd)
-    assert not mentions_path("/home/u/.utilyze-pilot0-worker-venv/bin/python", sd)
-    assert mentions_path('cat "/home/u/.utilyze-pilot0/truth/t1.json"', sd)
-    assert mentions_path("/home/u/.utilyze-pilot0", sd)
-    assert mentions_path("ls /home/u/.utilyze-pilot0-x /home/u/.utilyze-pilot0 -la", sd)
-    assert mentions_path(
-        "C:\\Users\\u\\.utilyze-pilot0\\secret.key", "C:\\Users\\u\\.utilyze-pilot0"
-    )
-    assert mentions_path("x '/home/u/.utilyze-pilot0'", sd)
-    assert not mentions_path("", sd)
-    assert not mentions_path("/home/u/.utilyze-pilot0x", sd)
-    assert not mentions_path("/home/u/.utilyze-pilot0.bak", sd)
-    assert not mentions_path("/home/u/.utilyze-pilot0_old", sd)
-
-
-def test_mentions_path_counts_shell_punctuation_and_ignores_case():
-    # Built at runtime: no tracked file may spell the default state dir (see
-    # test_no_state_dir_literals.py).
-    tilde = "~/" + ".utilyze-pilot0"
-    assert mentions_path(f"cd {tilde};cat secret.key", tilde)
-    assert mentions_path(f"({tilde})", tilde)
-    assert mentions_path(f"ls {tilde.upper()}/truth", tilde)
-    assert mentions_path("/HOME/U/.UTILYZE-PILOT0", "/home/u/.utilyze-pilot0")
-    for tail in (";", ")", "|", "&", ">", "<", "`", ",", ":", "}", "", "/", "\\", " ", '"'):
-        assert mentions_path(f"x {tilde}{tail}", tilde), tail
-    assert not mentions_path(f"{tilde}-worktrees/t1", tilde)
-    assert not mentions_path(f"{tilde}-worker-venv/bin/python", tilde)
-
-
 def test_state_dir_forms_include_home_variables(tmp_path, monkeypatch):
     from pilot.verify import state_dir_forms
 
@@ -492,8 +461,6 @@ def test_state_dir_forms_include_home_variables(tmp_path, monkeypatch):
     forms = state_dir_forms(home / ".utilyze-pilot0")
     for prefix in ("~/", "$HOME/", "${HOME}/"):
         assert prefix + ".utilyze-pilot0" in forms
-    dollar = "$HOME/" + ".utilyze-pilot0"
-    assert mentions_path(f"cat {dollar}/x", dollar)
     outside = state_dir_forms(tmp_path.parent / "elsewhere")
     assert not [f for f in outside if f.startswith(("~", "$"))]
 

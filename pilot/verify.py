@@ -95,13 +95,6 @@ def path_pattern(paths: list[str] | tuple[str, ...]) -> re.Pattern[str] | None:
     return re.compile(f"(?:{body})(?!{_NAME_CHAR})", re.IGNORECASE)
 
 
-def mentions_path(text: str, path: str) -> bool:
-    """True if `path` occurs in `text` (any case) and the next character is not one of
-    [A-Za-z0-9._-]. A sibling sharing the prefix (`<path>-worktrees`) is not a hit."""
-    pattern = path_pattern((path,))
-    return pattern is not None and pattern.search(text) is not None
-
-
 def safe_run_path(path: object, task_id: str) -> str | None:
     """The normalised POSIX form of `path` if it is relative, has no `..`, no drive and lies
     under runs/<task_id>/; else None. Backslashes count as separators (Windows hosts)."""
