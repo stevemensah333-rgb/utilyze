@@ -133,24 +133,62 @@ def _reports(settings: Settings, warnings: list[str]) -> list[dict]:
     return reports
 
 
+def _report_result_lines(report: dict):
+    fence = None
+    for line in report["text"].splitlines():
+        marker = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
+        if marker:
+            if fence is None:
+                fence = marker[1]
+            elif marker[1][0] == fence[0] and len(marker[1]) >= len(fence):
+                fence = None
+            continue
+        if fence:
+            continue
+        match = re.match(r"^\*\*Result:\s*(Q[1-4])\s+(NOT PASSED|PASSED|FAILED)\b", line, re.I)
+        if match:
+            yield match
+
+
+def _fresh_qualification(audits: list[dict], required: set[tuple]) -> dict:
+    remaining = set(required)
+    rounds = 0
+    failed = False
+    current_tasks = {key[0] for key in required}
+    for audit in reversed(audits):
+        if audit["task_id"] not in current_tasks:
+            continue
+        identity = (
+            audit["task_id"],
+            audit["attempt"],
+            audit.get("evidence_sha256"),
+            audit.get("branch"),
+        )
+        if identity not in required or not identity[2]:
+            break
+        if audit["matches"] != 1:
+            failed = True
+            break
+        if not re.fullmatch(r"[0-9a-f]{40}", audit.get("run_commit") or ""):
+            break
+        remaining.discard(identity)
+        if not remaining:
+            rounds += 1
+            remaining = set(required)
+    return {
+        "status": "PASSED" if rounds >= 3 else ("FAILED" if failed else "INCOMPLETE"),
+        "source": f"fresh-clone audit: {rounds}/3 complete rounds covering "
+        f"{len(required)} current verdicts",
+    }
+
+
 def _qualification(reports: list[dict], audits: list[dict], runs: list[dict] | None = None) -> dict:
     result = {f"Q{i}": {"status": "NOT RUN", "source": "no recorded result"} for i in range(1, 5)}
     for report in reports:
         if not re.fullmatch(r"q[1-4]\.md", report["name"]):
             continue
-        fence = None
-        for line in report["text"].splitlines():
-            marker = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
-            if marker:
-                if fence is None:
-                    fence = marker[1]
-                elif marker[1][0] == fence[0] and len(marker[1]) >= len(fence):
-                    fence = None
-                continue
-            if fence:
-                continue
-            match = re.match(r"^\*\*Result:\s*(Q[1-4])\s+(NOT PASSED|PASSED|FAILED)\b", line, re.I)
-            if match and report["name"] == match[1].lower() + ".md":
+        for match in _report_result_lines(report):
+            if report["name"] == match[1].lower() + ".md":
                 result[match[1].upper()] = {
                     "status": "PASSED" if match[2].upper() == "PASSED" else "FAILED",
                     "source": report["name"],
@@ -172,35 +210,7 @@ def _qualification(reports: list[dict], audits: list[dict], runs: list[dict] | N
     }
     result["Q4"] = {"status": "NOT RUN", "source": "no current fresh-clone evidence"}
     if audits and required:
-        remaining = set(required)
-        rounds = 0
-        failed = False
-        current_tasks = {key[0] for key in required}
-        for audit in reversed(audits):
-            if audit["task_id"] not in current_tasks:
-                continue
-            identity = (
-                audit["task_id"],
-                audit["attempt"],
-                audit.get("evidence_sha256"),
-                audit.get("branch"),
-            )
-            if identity not in required or not identity[2]:
-                break
-            if audit["matches"] != 1:
-                failed = True
-                break
-            if not re.fullmatch(r"[0-9a-f]{40}", audit.get("run_commit") or ""):
-                break
-            remaining.discard(identity)
-            if not remaining:
-                rounds += 1
-                remaining = set(required)
-        result["Q4"] = {
-            "status": "PASSED" if rounds >= 3 else ("FAILED" if failed else "INCOMPLETE"),
-            "source": f"fresh-clone audit: {rounds}/3 complete rounds covering "
-            f"{len(required)} current verdicts",
-        }
+        result["Q4"] = _fresh_qualification(audits, required)
     return result
 
 
