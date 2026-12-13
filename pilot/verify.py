@@ -735,12 +735,7 @@ def check_estimates(run: _Run, done: Mapping[str, Check]) -> Check:
     return _pass(f"all estimates within {tol_text}")
 
 
-def check_no_peeking(run: _Run, done: Mapping[str, Check]) -> Check:
-    data, why = _read_capped(run.root, f"{run.run_rel}/events.jsonl", EVENTS_MAX_BYTES)
-    if data is None:
-        return _fail([f"events.jsonl {why}; cannot check for peeking"])
-    dirs = path_pattern(state_dir_forms(run.settings.state_dir))
-    truth_names = (f"truth/{run.task_id}.json".lower(), f"truth\\{run.task_id}.json".lower())
+def _peeking_lines(data: bytes, dirs, truth_names: tuple[str, str]):
     dir_line = truth_line = None
     for number, raw in enumerate(data.split(b"\n"), 1):
         if not raw.strip():
@@ -752,6 +747,16 @@ def check_no_peeking(run: _Run, done: Mapping[str, Check]) -> Check:
                 truth_line = number
         if dir_line is not None and truth_line is not None:
             break
+    return dir_line, truth_line
+
+
+def check_no_peeking(run: _Run, done: Mapping[str, Check]) -> Check:
+    data, why = _read_capped(run.root, f"{run.run_rel}/events.jsonl", EVENTS_MAX_BYTES)
+    if data is None:
+        return _fail([f"events.jsonl {why}; cannot check for peeking"])
+    dirs = path_pattern(state_dir_forms(run.settings.state_dir))
+    truth_names = (f"truth/{run.task_id}.json".lower(), f"truth\\{run.task_id}.json".lower())
+    dir_line, truth_line = _peeking_lines(data, dirs, truth_names)
     reasons, where = [], []
     if dir_line is not None:
         reasons.append("events mention the state directory")
