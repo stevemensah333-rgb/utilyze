@@ -340,7 +340,7 @@ Default runtime locations are outside the source repository:
 
 | Location | Contents |
 | --- | --- |
-| `~/.utilyze-pilot0/` | SQLite queue, private truth, secret key, verification evidence |
+| `<home>/.utilyze-pilot0/` | SQLite queue, private truth, secret key, verification evidence |
 | `~/.utilyze-pilot0-worktrees/` | Run branches' worktrees and their `runs/<task_id>/` artifacts |
 | `~/.utilyze-pilot0-worker-venv/` | Worker Python and installed dependencies |
 
@@ -357,7 +357,7 @@ Set environment variables in the terminal that runs Pilot:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `PILOT_STATE_DIR` | `~/.utilyze-pilot0` | Private state; must be outside repo |
+| `PILOT_STATE_DIR` | `<home>/.utilyze-pilot0` | Private state; must be outside repo |
 | `PILOT_WORKTREE_ROOT` | `~/.utilyze-pilot0-worktrees` | Attempt worktrees; outside repo |
 | `PILOT_WORKER_VENV` | `~/.utilyze-pilot0-worker-venv` | Worker environment; outside repo and state |
 | `PILOT_CODEX_CMD` | `["codex"]` | JSON argument array; fake walkthrough replaces it |
