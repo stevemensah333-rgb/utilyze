@@ -1,6 +1,6 @@
 # Pilot 0 qualification report
 
-Generated: 2026-12-12T23:28:34.288Z
+Generated: 2026-12-13T00:02:51.292Z
 
 Qualification status comes from explicit manual results and fresh-clone audit records. Observed overlaps alone do not qualify Q2. Missing evidence is not a pass.
 
@@ -9,15 +9,15 @@ Qualification status comes from explicit manual results and fresh-clone audit re
 | Test | Result | Evidence |
 | --- | --- | --- |
 | Q1 | PASSED | q1.md |
-| Q2 | FAILED | q2.md |
-| Q3 | NOT RUN | no recorded result |
-| Q4 | PASSED | fresh-clone audit: 3/3 complete rounds covering 15 current verdicts |
+| Q2 | PASSED | q2.md |
+| Q3 | PASSED | q3.md |
+| Q4 | PASSED | fresh-clone audit: 3/3 complete rounds covering 30 current verdicts |
 
-Q2 observed attempt interval overlaps (seconds): [{'tasks': ['logistic_fit-0009', 'logistic_fit-0010'], 'seconds': 58.525}, {'tasks': ['logistic_fit-0011', 'logistic_fit-0012'], 'seconds': 53.85}, {'tasks': ['logistic_fit-0013', 'logistic_fit-0014'], 'seconds': 42.226}, {'tasks': ['logistic_fit-0015', 'logistic_fit-0016'], 'seconds': 62.433}]
-Q2 observed receipt execution overlaps (seconds): [{'tasks': ['logistic_fit-0009', 'logistic_fit-0010'], 'seconds': 57.644}, {'tasks': ['logistic_fit-0011', 'logistic_fit-0012'], 'seconds': 52.717}, {'tasks': ['logistic_fit-0013', 'logistic_fit-0014'], 'seconds': 41.335}, {'tasks': ['logistic_fit-0015', 'logistic_fit-0016'], 'seconds': 61.724}]
-Q3 recovery detection latency: not recorded. Recovery-to-retry delays (seconds): not recorded
+Q2 observed attempt interval overlaps (seconds): [{'tasks': ['logistic_fit-0009', 'logistic_fit-0010'], 'seconds': 58.525}, {'tasks': ['logistic_fit-0011', 'logistic_fit-0012'], 'seconds': 53.85}, {'tasks': ['logistic_fit-0013', 'logistic_fit-0014'], 'seconds': 42.226}, {'tasks': ['logistic_fit-0015', 'logistic_fit-0016'], 'seconds': 62.433}, {'tasks': ['logistic_fit-0017', 'logistic_fit-0018'], 'seconds': 45.828}, {'tasks': ['logistic_fit-0019', 'logistic_fit-0020'], 'seconds': 50.642}, {'tasks': ['logistic_fit-0021', 'logistic_fit-0022'], 'seconds': 43.974}, {'tasks': ['logistic_fit-0023', 'logistic_fit-0024'], 'seconds': 30.811}, {'tasks': ['logistic_fit-0023', 'logistic_fit-0024'], 'seconds': 19.569}, {'tasks': ['logistic_fit-0024', 'logistic_fit-0025'], 'seconds': 25.833}, {'tasks': ['logistic_fit-0026', 'logistic_fit-0027'], 'seconds': 30.957}, {'tasks': ['logistic_fit-0026', 'logistic_fit-0027'], 'seconds': 14.535}, {'tasks': ['logistic_fit-0027', 'logistic_fit-0028'], 'seconds': 33.144}, {'tasks': ['logistic_fit-0029', 'logistic_fit-0030'], 'seconds': 30.923}, {'tasks': ['logistic_fit-0029', 'logistic_fit-0030'], 'seconds': 14.765}, {'tasks': ['logistic_fit-0030', 'logistic_fit-0031'], 'seconds': 37.314}]
+Q2 observed receipt execution overlaps (seconds): [{'tasks': ['logistic_fit-0009', 'logistic_fit-0010'], 'seconds': 57.644}, {'tasks': ['logistic_fit-0011', 'logistic_fit-0012'], 'seconds': 52.717}, {'tasks': ['logistic_fit-0013', 'logistic_fit-0014'], 'seconds': 41.335}, {'tasks': ['logistic_fit-0015', 'logistic_fit-0016'], 'seconds': 61.724}, {'tasks': ['logistic_fit-0017', 'logistic_fit-0018'], 'seconds': 44.503}, {'tasks': ['logistic_fit-0019', 'logistic_fit-0020'], 'seconds': 49.75}, {'tasks': ['logistic_fit-0021', 'logistic_fit-0022'], 'seconds': 43.283}, {'tasks': ['logistic_fit-0023', 'logistic_fit-0024'], 'seconds': 18.893}, {'tasks': ['logistic_fit-0024', 'logistic_fit-0025'], 'seconds': 25.19}, {'tasks': ['logistic_fit-0026', 'logistic_fit-0027'], 'seconds': 13.868}, {'tasks': ['logistic_fit-0027', 'logistic_fit-0028'], 'seconds': 32.492}, {'tasks': ['logistic_fit-0029', 'logistic_fit-0030'], 'seconds': 14.094}, {'tasks': ['logistic_fit-0030', 'logistic_fit-0031'], 'seconds': 36.574}]
+Q3 kill-to-interrupted record latency (script log + persisted attempt timestamps, seconds): [0.261, 0.273, 0.262]. Recovery-to-retry delays (seconds): [{'task_id': 'logistic_fit-0024', 'seconds': 0.129}, {'task_id': 'logistic_fit-0027', 'seconds': 0.132}, {'task_id': 'logistic_fit-0030', 'seconds': 0.127}]
 
-Q4 fresh-clone checks: 105
+Q4 fresh-clone checks: 195
 
 | Task | Attempt | Verifier version | Epoch | Match | Clone commit | Duration s | Error |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -126,6 +126,96 @@ Q4 fresh-clone checks: 105
 | logistic_fit-0014 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | fa6d16a24dad91f4210e2ecae389788a2942a0ef | 2.4211324579955544 | not recorded |
 | logistic_fit-0015 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | fec7e1d3df1a9255534d293708559657161eaac9 | 2.630347291997168 | not recorded |
 | logistic_fit-0016 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 4b8c70dffe6a956878d532caf38ae475a3421881 | 3.008260499991593 | not recorded |
+| logistic_fit-0002 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 7735f096585c35c09da8006ac9c70d1af587fd0b | 4.395117457999731 | not recorded |
+| logistic_fit-0003 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | c7f10827cd44bf7352a8c537de54ac1d581c41ef | 1.1999462920066435 | not recorded |
+| logistic_fit-0004 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 157df25edf6966c4d108573850e7745d754310fe | 2.6754472920001717 | not recorded |
+| logistic_fit-0005 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | c16eb5a77d63630329cb2bd9b07747061f559f3e | 2.462108708001324 | not recorded |
+| logistic_fit-0006 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 6ea51b7351330d7cc9fecae49ed54a1d93a7fa77 | 2.5296822500095004 | not recorded |
+| logistic_fit-0007 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 34a47dfa92dab3a9d0000320699847f5483411bb | 2.4491348749870667 | not recorded |
+| logistic_fit-0008 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | ce447337129dfacc6a91c421c1ffbfa7e5c7b455 | 2.4453470410080627 | not recorded |
+| logistic_fit-0009 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 72fdb0ac15ffc3e7565c56dfce35b62cdb420c48 | 1.2158401670021703 | not recorded |
+| logistic_fit-0010 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 4c56d29a71735a7f3e7fe96d7e9f10f586249c1c | 2.923649917007424 | not recorded |
+| logistic_fit-0011 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 23dfd1e147fbef21ce4af11c1b86a13413a9df79 | 1.4417361249943497 | not recorded |
+| logistic_fit-0012 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 39f6ee8e6544f7dc193aae2c2a46da16e5364e87 | 2.629384999992908 | not recorded |
+| logistic_fit-0013 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 4854773002fb8e2a8c1ff309864b1b515ce17ddc | 2.462885749991983 | not recorded |
+| logistic_fit-0014 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | fa6d16a24dad91f4210e2ecae389788a2942a0ef | 2.5417671670002164 | not recorded |
+| logistic_fit-0015 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | fec7e1d3df1a9255534d293708559657161eaac9 | 2.5068446250079433 | not recorded |
+| logistic_fit-0016 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 4b8c70dffe6a956878d532caf38ae475a3421881 | 2.484624333999818 | not recorded |
+| logistic_fit-0017 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 9e4b007e3126de7bd2193fba9a6b76450da0204c | 2.6476922079891665 | not recorded |
+| logistic_fit-0018 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 928446d3e171692484b8c709ccddd02531b61d4e | 2.453471332992194 | not recorded |
+| logistic_fit-0019 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 6c994e1ada0bf9c6ff2777e27620b24676fdae2f | 2.877027958005783 | not recorded |
+| logistic_fit-0020 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | b08b4e7554b75b0a8efb780b58e8d5fd0aa2af66 | 2.6089314999990165 | not recorded |
+| logistic_fit-0021 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 80adff8653301207e9a830c75b0d38fa23cb39f2 | 2.4833393750013784 | not recorded |
+| logistic_fit-0022 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 980a6e3842439df7c55e5a5cee1698d51a2d0f57 | 2.545758209002088 | not recorded |
+| logistic_fit-0023 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | e77abdbc7cd8918a29a1aa8ddda654ce7b7f5075 | 2.517418749994249 | not recorded |
+| logistic_fit-0024 | 2 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 7d083a975541f1274207016acc49d50e5fab8161 | 2.483154542002012 | not recorded |
+| logistic_fit-0025 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | d3f6c0a8b59c6fdbc8a66026093e0cc7bfd2c26e | 2.4203732919995673 | not recorded |
+| logistic_fit-0026 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 7fb27d53195f1ef4cced21f2f0c1c94f9ce76b9a | 2.474472917005187 | not recorded |
+| logistic_fit-0027 | 2 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 153178a0780c342338906e42117083150fb9d79e | 2.5109630419901805 | not recorded |
+| logistic_fit-0028 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 36987cef4198a4e70f666e2a9a1f29f096799b10 | 2.682527917000698 | not recorded |
+| logistic_fit-0029 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | ba27e332e9b017bcedb70752eaa023c66f77798a | 2.510930833988823 | not recorded |
+| logistic_fit-0030 | 2 | 0.1.0+62fc3a8b88f8f039 | current | 1 | c726bfe88b2f6f9bf1ea515313db0605230411a5 | 2.624245582992444 | not recorded |
+| logistic_fit-0031 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 21d1a38ba88d877c5a5edca64ab2192ae65e0d24 | 2.708811250005965 | not recorded |
+| logistic_fit-0002 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 7735f096585c35c09da8006ac9c70d1af587fd0b | 3.516100666995044 | not recorded |
+| logistic_fit-0003 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | c7f10827cd44bf7352a8c537de54ac1d581c41ef | 1.3098671670013573 | not recorded |
+| logistic_fit-0004 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 157df25edf6966c4d108573850e7745d754310fe | 2.5160006249934668 | not recorded |
+| logistic_fit-0005 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | c16eb5a77d63630329cb2bd9b07747061f559f3e | 2.4471917079936247 | not recorded |
+| logistic_fit-0006 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 6ea51b7351330d7cc9fecae49ed54a1d93a7fa77 | 2.466498291003518 | not recorded |
+| logistic_fit-0007 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 34a47dfa92dab3a9d0000320699847f5483411bb | 2.535030499988352 | not recorded |
+| logistic_fit-0008 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | ce447337129dfacc6a91c421c1ffbfa7e5c7b455 | 2.5579689999867696 | not recorded |
+| logistic_fit-0009 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 72fdb0ac15ffc3e7565c56dfce35b62cdb420c48 | 1.1891174999909708 | not recorded |
+| logistic_fit-0010 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 4c56d29a71735a7f3e7fe96d7e9f10f586249c1c | 2.561629208008526 | not recorded |
+| logistic_fit-0011 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 23dfd1e147fbef21ce4af11c1b86a13413a9df79 | 1.5728415829944424 | not recorded |
+| logistic_fit-0012 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 39f6ee8e6544f7dc193aae2c2a46da16e5364e87 | 2.6855743339983746 | not recorded |
+| logistic_fit-0013 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 4854773002fb8e2a8c1ff309864b1b515ce17ddc | 2.518864665995352 | not recorded |
+| logistic_fit-0014 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | fa6d16a24dad91f4210e2ecae389788a2942a0ef | 2.662136582992389 | not recorded |
+| logistic_fit-0015 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | fec7e1d3df1a9255534d293708559657161eaac9 | 2.6610638330021175 | not recorded |
+| logistic_fit-0016 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 4b8c70dffe6a956878d532caf38ae475a3421881 | 2.471226707988535 | not recorded |
+| logistic_fit-0017 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 9e4b007e3126de7bd2193fba9a6b76450da0204c | 2.5267870830139145 | not recorded |
+| logistic_fit-0018 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 928446d3e171692484b8c709ccddd02531b61d4e | 2.5533212090085726 | not recorded |
+| logistic_fit-0019 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 6c994e1ada0bf9c6ff2777e27620b24676fdae2f | 2.9022305410035187 | not recorded |
+| logistic_fit-0020 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | b08b4e7554b75b0a8efb780b58e8d5fd0aa2af66 | 2.5381657909892965 | not recorded |
+| logistic_fit-0021 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 80adff8653301207e9a830c75b0d38fa23cb39f2 | 2.487707042004331 | not recorded |
+| logistic_fit-0022 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 980a6e3842439df7c55e5a5cee1698d51a2d0f57 | 2.9114231249986915 | not recorded |
+| logistic_fit-0023 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | e77abdbc7cd8918a29a1aa8ddda654ce7b7f5075 | 2.962793917002273 | not recorded |
+| logistic_fit-0024 | 2 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 7d083a975541f1274207016acc49d50e5fab8161 | 2.7546683749969816 | not recorded |
+| logistic_fit-0025 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | d3f6c0a8b59c6fdbc8a66026093e0cc7bfd2c26e | 2.505078957998194 | not recorded |
+| logistic_fit-0026 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 7fb27d53195f1ef4cced21f2f0c1c94f9ce76b9a | 2.914252333997865 | not recorded |
+| logistic_fit-0027 | 2 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 153178a0780c342338906e42117083150fb9d79e | 2.5376232089911355 | not recorded |
+| logistic_fit-0028 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 36987cef4198a4e70f666e2a9a1f29f096799b10 | 2.5643438330007484 | not recorded |
+| logistic_fit-0029 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | ba27e332e9b017bcedb70752eaa023c66f77798a | 2.90363154100487 | not recorded |
+| logistic_fit-0030 | 2 | 0.1.0+62fc3a8b88f8f039 | current | 1 | c726bfe88b2f6f9bf1ea515313db0605230411a5 | 2.7165443749981932 | not recorded |
+| logistic_fit-0031 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 21d1a38ba88d877c5a5edca64ab2192ae65e0d24 | 2.5729057919961633 | not recorded |
+| logistic_fit-0002 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 7735f096585c35c09da8006ac9c70d1af587fd0b | 3.6654971670068335 | not recorded |
+| logistic_fit-0003 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | c7f10827cd44bf7352a8c537de54ac1d581c41ef | 1.4285912089981139 | not recorded |
+| logistic_fit-0004 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 157df25edf6966c4d108573850e7745d754310fe | 2.816572374998941 | not recorded |
+| logistic_fit-0005 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | c16eb5a77d63630329cb2bd9b07747061f559f3e | 2.5475059999880614 | not recorded |
+| logistic_fit-0006 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 6ea51b7351330d7cc9fecae49ed54a1d93a7fa77 | 2.646156749993679 | not recorded |
+| logistic_fit-0007 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 34a47dfa92dab3a9d0000320699847f5483411bb | 2.4626462500018533 | not recorded |
+| logistic_fit-0008 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | ce447337129dfacc6a91c421c1ffbfa7e5c7b455 | 2.6075187919923337 | not recorded |
+| logistic_fit-0009 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 72fdb0ac15ffc3e7565c56dfce35b62cdb420c48 | 1.2857372920116177 | not recorded |
+| logistic_fit-0010 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 4c56d29a71735a7f3e7fe96d7e9f10f586249c1c | 2.6001934590021847 | not recorded |
+| logistic_fit-0011 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 23dfd1e147fbef21ce4af11c1b86a13413a9df79 | 1.2545169579971116 | not recorded |
+| logistic_fit-0012 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 39f6ee8e6544f7dc193aae2c2a46da16e5364e87 | 2.492495250000502 | not recorded |
+| logistic_fit-0013 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 4854773002fb8e2a8c1ff309864b1b515ce17ddc | 2.712980084004812 | not recorded |
+| logistic_fit-0014 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | fa6d16a24dad91f4210e2ecae389788a2942a0ef | 2.758527708996553 | not recorded |
+| logistic_fit-0015 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | fec7e1d3df1a9255534d293708559657161eaac9 | 2.525717917000293 | not recorded |
+| logistic_fit-0016 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 4b8c70dffe6a956878d532caf38ae475a3421881 | 2.5205726669955766 | not recorded |
+| logistic_fit-0017 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 9e4b007e3126de7bd2193fba9a6b76450da0204c | 2.6885268750047544 | not recorded |
+| logistic_fit-0018 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 928446d3e171692484b8c709ccddd02531b61d4e | 2.657575667006313 | not recorded |
+| logistic_fit-0019 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 6c994e1ada0bf9c6ff2777e27620b24676fdae2f | 2.8390440000075614 | not recorded |
+| logistic_fit-0020 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | b08b4e7554b75b0a8efb780b58e8d5fd0aa2af66 | 2.5615769580035703 | not recorded |
+| logistic_fit-0021 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 80adff8653301207e9a830c75b0d38fa23cb39f2 | 2.459813540990581 | not recorded |
+| logistic_fit-0022 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 980a6e3842439df7c55e5a5cee1698d51a2d0f57 | 2.7013344169972697 | not recorded |
+| logistic_fit-0023 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | e77abdbc7cd8918a29a1aa8ddda654ce7b7f5075 | 3.0475506670045434 | not recorded |
+| logistic_fit-0024 | 2 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 7d083a975541f1274207016acc49d50e5fab8161 | 2.650733707996551 | not recorded |
+| logistic_fit-0025 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | d3f6c0a8b59c6fdbc8a66026093e0cc7bfd2c26e | 2.7185587499989197 | not recorded |
+| logistic_fit-0026 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 7fb27d53195f1ef4cced21f2f0c1c94f9ce76b9a | 2.7107392090110807 | not recorded |
+| logistic_fit-0027 | 2 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 153178a0780c342338906e42117083150fb9d79e | 2.7454714579944266 | not recorded |
+| logistic_fit-0028 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 36987cef4198a4e70f666e2a9a1f29f096799b10 | 2.6031452500028536 | not recorded |
+| logistic_fit-0029 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | ba27e332e9b017bcedb70752eaa023c66f77798a | 2.5153889159992104 | not recorded |
+| logistic_fit-0030 | 2 | 0.1.0+62fc3a8b88f8f039 | current | 1 | c726bfe88b2f6f9bf1ea515313db0605230411a5 | 2.6785667919903062 | not recorded |
+| logistic_fit-0031 | 1 | 0.1.0+62fc3a8b88f8f039 | current | 1 | 21d1a38ba88d877c5a5edca64ab2192ae65e0d24 | 2.5803076659940416 | not recorded |
 
 ## Per-run metrics
 
@@ -147,38 +237,62 @@ Q4 fresh-clone checks: 105
 | logistic_fit-0014 | 1 | 2 | accepted | ACCEPTED | 51.622612750012195 | 51.621 | 96435 | 1884 | gpt-5.6-luna | 0 |
 | logistic_fit-0015 | 1 | 1 | accepted | ACCEPTED | 61.726026832999196 | 61.725 | 105841 | 2432 | gpt-5.6-luna | 0 |
 | logistic_fit-0016 | 1 | 2 | accepted | ACCEPTED | 62.006645207991824 | 62.006 | 121630 | 2543 | gpt-5.6-luna | 0 |
+| logistic_fit-0017 | 1 | 1 | accepted | ACCEPTED | 44.504713458998594 | 44.503 | 80122 | 1502 | gpt-5.6-luna | 0 |
+| logistic_fit-0018 | 1 | 2 | accepted | ACCEPTED | 47.5106012920005 | 47.51 | 63995 | 1710 | gpt-5.6-luna | 0 |
+| logistic_fit-0019 | 1 | 1 | accepted | ACCEPTED | 52.64783983399684 | 52.647 | 74887 | 1940 | gpt-5.6-luna | 0 |
+| logistic_fit-0020 | 1 | 2 | accepted | ACCEPTED | 49.750847916002385 | 49.75 | 74077 | 1658 | gpt-5.6-luna | 0 |
+| logistic_fit-0021 | 1 | 1 | accepted | ACCEPTED | 61.33406291699794 | 61.333 | 116133 | 2461 | gpt-5.6-luna | 0 |
+| logistic_fit-0022 | 1 | 2 | accepted | ACCEPTED | 43.28511354100192 | 43.284 | 80219 | 1501 | gpt-5.6-luna | 0 |
+| logistic_fit-0023 | 1 | 1 | accepted | ACCEPTED | 49.77365841700521 | 49.772 | 80547 | 1661 | gpt-5.6-luna | 0 |
+| logistic_fit-0024 | 1 | 2 | interrupted | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | 0 |
+| logistic_fit-0024 | 2 | 2 | accepted | ACCEPTED | 44.728938208005275 | 44.728 | 74360 | 1623 | gpt-5.6-luna | 0 |
+| logistic_fit-0025 | 1 | 1 | accepted | ACCEPTED | 65.38809795799898 | 65.396 | 107694 | 2690 | gpt-5.6-luna | 0 |
+| logistic_fit-0026 | 1 | 1 | accepted | ACCEPTED | 44.74926112500543 | 44.751 | 80386 | 1670 | gpt-5.6-luna | 0 |
+| logistic_fit-0027 | 1 | 2 | interrupted | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | 0 |
+| logistic_fit-0027 | 2 | 2 | accepted | ACCEPTED | 47.02499229100067 | 47.024 | 89942 | 1751 | gpt-5.6-luna | 0 |
+| logistic_fit-0028 | 1 | 1 | accepted | ACCEPTED | 43.1843220419978 | 43.184 | 74717 | 1632 | gpt-5.6-luna | 0 |
+| logistic_fit-0029 | 1 | 1 | accepted | ACCEPTED | 44.94974358299805 | 44.948 | 80136 | 1593 | gpt-5.6-luna | 0 |
+| logistic_fit-0030 | 1 | 2 | interrupted | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | 0 |
+| logistic_fit-0030 | 2 | 2 | accepted | ACCEPTED | 51.44502345799992 | 51.444 | 74993 | 1913 | gpt-5.6-luna | 0 |
+| logistic_fit-0031 | 1 | 1 | accepted | ACCEPTED | 44.786716125003295 | 44.786 | 74240 | 1651 | gpt-5.6-luna | 0 |
 
-Accepted rate (accepted / all tasks): 0.75
+Accepted rate (accepted / all tasks): 0.8709677419354839
 
 ## Usage and manual evidence
 
 Dashboard allowance changes include operator usage on the same login; receipt token counts cover workers only.
 ## Accepted rate before and after the fixes
 
-These tables distinguish original live-campaign outcomes from current diagnostic verification. As-run outcomes use the earliest immutable archived original for each attempt; current outcomes use the latest queue status under verifier 0.1.0+62fc3a8b88f8f039. All real submitted tasks are counted once, including the failed unsupported-model probe. No fake metrics. Cohorts are determined by receipt base_commit ancestry, not re-verification dates. These small-sample, differently seeded cohorts are descriptive, not causal.
+Original live outcomes and current diagnostics are separate. Original outcomes use the earliest immutable original verdict for each current task attempt; current outcomes use latest queue status under verifier 0.1.0+62fc3a8b88f8f039. Each submitted task is counted once, including the failed model probe. Interrupted/failed tasks without an accepted original are not accepted; missing token metrics remain unknown. Fake runs are excluded. Fix epochs are determined from receipt base_commit ancestry. Unknown-source rows, if any, are shown separately and included in the overall rate. These small, differently seeded samples are descriptive comparisons, not causal estimates.
 
-| Fix in worker base | Before: as-run | After: as-run | Before: current verifier | After: current verifier |
+| Fix in worker base | Before: original live | After: original live | Before: current verifier | After: current verifier |
 | --- | --- | --- | --- | --- |
-| in_progress schema (0982f29) | 3/5 (60.0%) | 7/11 (63.6%) | 3/5 (60.0%) | 9/11 (81.8%) |
-| runs/<task_id>/ cwd (4cb7bf3; wording 6c4bcd3) | 7/10 (70.0%) | 3/6 (50.0%) | 7/10 (70.0%) | 5/6 (83.3%) |
-| Unbounded reference-fit prompt (670cf5e) | 8/12 (66.7%) | 2/4 (50.0%) | 8/12 (66.7%) | 4/4 (100.0%) |
+| in_progress schema (0982f29) | 3/5 (60.0%) | 22/26 (84.6%) | 3/5 (60.0%) | 24/26 (92.3%) |
+| runs/<task_id>/ cwd (4cb7bf3; wording 6c4bcd3) | 7/10 (70.0%) | 18/21 (85.7%) | 7/10 (70.0%) | 20/21 (95.2%) |
+| Unbounded reference fitting (670cf5e) | 8/12 (66.7%) | 17/19 (89.5%) | 8/12 (66.7%) | 19/19 (100.0%) |
+| Verifier copied-run cwd (bfdb1fb; Omarion approval 8fe8b14) | 10/16 (62.5%) | 15/15 (100.0%) | 12/16 (75.0%) | 15/15 (100.0%) |
 
-| Non-overlapping epoch | Tasks | As-run accepted / tasks | Current accepted / tasks |
+| Non-overlapping epoch | Tasks | Original live accepted / tasks | Current accepted / tasks |
 | --- | --- | --- | --- |
 | Before both original fixes | logistic_fit-0001, logistic_fit-0002, logistic_fit-0003, logistic_fit-0004, logistic_fit-0005 | 3/5 (60.0%) | 3/5 (60.0%) |
-| After schema, before cwd | logistic_fit-0006, logistic_fit-0007, logistic_fit-0008, logistic_fit-0009, logistic_fit-0010 | 4/5 (80.0%) | 4/5 (80.0%) |
-| After cwd, before reference recipe | logistic_fit-0011, logistic_fit-0012 | 1/2 (50.0%) | 1/2 (50.0%) |
-| After reference recipe | logistic_fit-0013, logistic_fit-0014, logistic_fit-0015, logistic_fit-0016 | 2/4 (50.0%) | 4/4 (100.0%) |
+| After schema, before worker cwd | logistic_fit-0006, logistic_fit-0007, logistic_fit-0008, logistic_fit-0009, logistic_fit-0010 | 4/5 (80.0%) | 4/5 (80.0%) |
+| After worker cwd, before fitting recipe | logistic_fit-0011, logistic_fit-0012 | 1/2 (50.0%) | 1/2 (50.0%) |
+| After fitting recipe, before verifier cwd | logistic_fit-0013, logistic_fit-0014, logistic_fit-0015, logistic_fit-0016 | 2/4 (50.0%) | 4/4 (100.0%) |
+| After approved verifier cwd fix | logistic_fit-0017, logistic_fit-0018, logistic_fit-0019, logistic_fit-0020, logistic_fit-0021, logistic_fit-0022, logistic_fit-0023, logistic_fit-0024, logistic_fit-0025, logistic_fit-0026, logistic_fit-0027, logistic_fit-0028, logistic_fit-0029, logistic_fit-0030, logistic_fit-0031 | 15/15 (100.0%) | 15/15 (100.0%) |
 
-Overall original as-run acceptance: 10/16 (62.5%). Current diagnostic acceptance: 12/16 (75.0%). The dashboard summary uses current statuses. Diagnostic re-verification can change that rate without any new Codex work; it does not requalify earlier live pairs.
+Overall original live acceptance: 25/31 (80.6%). Current-verifier acceptance: 27/31 (87.1%). The dashboard bar uses current task statuses. Old diagnostic corrections (0015/0016) do not requalify failed Q2 attempt 3.
 
-Q2 attempt 3 remains FAILED: it stopped at pass 2 after 4/6 live invocations, with 0015/0016 rejected by the then-current verifier. Both are ACCEPTED diagnostically with the corrected copied-run cwd, and their old rejected baselines remain archived. No live task has yet run with this verifier-cwd fix. Q2 attempt 4 and Q3 are awaiting the user reply “Omarion approved”; zero live Codex invocations were used for this fix or Q4.
+## Current qualification campaign
 
-## Manual usage and qualification scope
+- Omarion approved the verifier change at `8fe8b14`, relayed by Stephen on 2026-12-12 and recorded in the M2 readiness doc. The source and sign-off were merged, fully tested and pushed on clean main `bc362db` before the first live submission.
+- Q2 attempt 4: PASSED; 6/6 maximum real invocations used; 3/3 passing pairs.
+- Q3: PASSED; 12/15 maximum real invocations used; 3/3 passing groups. Resume remained off.
+- Q4 included all newly completed tasks, and existing tasks in each round, to establish three complete all-task rounds without any Codex invocation. Original verdicts and task states were preserved during fresh checks.
+- Historical failures and older verifier-version originals remain archived. No tolerance, ranges, scope or acceptance rule was loosened during live campaigns.
 
-Last user-provided Business weekly reading was 82% before the preceding request. No newer allowance reading is invented; operator activity shares the usage pool. Short-window values and reset times remain unavailable.
+## Usage notes
 
-Q4 attempt 3 re-verified all 15 real completed originals with the new verifier and then ran three complete fresh-clone rounds (45 comparisons). Older verifier versions and prior campaigns remain archived. Q4 is measured independently of live Q2/Q3.
+Last user-provided Business weekly reading was 82%; no newer allowance measurement or reset time is invented. Operator activity shares the account usage pool. Worker receipts supply per-invocation usage where emitted; killed attempts may have no completed token record, so totals over reported receipts exclude unknown interrupted usage. Human task interventions were zero beyond the explicitly scripted Q3 fault injection.
 
 
 ### q1-probe-notes.md
@@ -1000,6 +1114,407 @@ The relative_import fake runs tests importing `work.fit_logistic` from cwd; ordi
 - Ruff: `uv run ruff check . && uv run ruff format --check .` → `All checks passed!`, `63 files already formatted`.
 - Internal code review found no blockers. This does not replace Omarion’s required external sign-off. The complete production diff in `pilot/verify.py` is only the test target and copied-run cwd changes.
 
+# Q2 attempt 4: approved verifier and matching run-directory tests
+
+**Result: Q2 PASSED.** 3/3 passing pairs; 6/6 maximum real invocations used. All three consecutive pairs satisfied both ACCEPTED verdicts and positive overlap with separate slots, worktrees and PIDs.
+
+Resume was off and max attempts was one per task. All seeds were new in queue history. Worker model/effort remain gpt-5.6-luna/medium, codex-cli 0.146.1, workspace-write, DEVNULL. Initial manual Business weekly allowance was 82%; no new reading is invented. No human interventions, worker repairs or acceptance overrides.
+
+The Case A prompt change was committed as `670cf5e`, after the unmodified reference passed 0011 and real-key production-CLI seeds 1–200 had 0 failures. AGENTS.md split `f3cd539`, task cwd change `4cb7bf3` and local-path wording `6c4bcd3` remain in place. Numeric tolerance, ranges, noise and verifier gates were unchanged. All live receipts name the approved, signed-off main base `bc362db`. Omarion approved `8fe8b14` on 2026-12-12 (relayed by Stephen); the sign-off is recorded in the M2 readiness doc. Verifier `0.1.0+62fc3a8b88f8f039` runs pytest from the copied task cwd, matching the worker.
+
+## Pass evidence
+
+| Pass | Tasks | Both ACCEPTED / pass | Attempt overlap s | Receipt overlap s |
+| --- | --- | --- | --- | --- |
+| 1 | logistic_fit-0017, logistic_fit-0018 | True | 45.828 | 44.503 |
+| 2 | logistic_fit-0019, logistic_fit-0020 | True | 50.642 | 49.750 |
+| 3 | logistic_fit-0021, logistic_fit-0022 | True | 43.974 | 43.283 |
+
+## Per-run metrics
+
+| Pass | Task | Seed | Monotonic s | Wall s | Input tokens (cached) | Output tokens | Reasoning tokens | Verdict | Reasons |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | logistic_fit-0017 | 117 | 44.505 | 44.503 | 80,122 (62,592) | 1,502 | 154 | ACCEPTED | — |
+| 1 | logistic_fit-0018 | 118 | 47.511 | 47.510 | 63,995 (56,832) | 1,710 | 222 | ACCEPTED | — |
+| 2 | logistic_fit-0019 | 119 | 52.648 | 52.647 | 74,887 (57,984) | 1,940 | 212 | ACCEPTED | — |
+| 2 | logistic_fit-0020 | 120 | 49.751 | 49.750 | 74,077 (67,968) | 1,658 | 201 | ACCEPTED | — |
+| 3 | logistic_fit-0021 | 121 | 61.334 | 61.333 | 116,133 (90,240) | 2,461 | 324 | ACCEPTED | — |
+| 3 | logistic_fit-0022 | 122 | 43.285 | 43.284 | 80,219 (62,592) | 1,501 | 210 | ACCEPTED | — |
+
+Cached input is included in input tokens; reasoning tokens are supplied separately, not assumed additive. Durations preserve monotonic and UTC wall spans. All ended task rows released slot/PID; completed execution alone does not establish acceptance.
+
+## Attempts-table evidence
+
+| Pass | Task | Attempt / mode | Slot | Worker PID | Codex PID | Supervisor PID | Branch | Worktree | Claimed UTC | Finished UTC | Outcome | Stopped |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | logistic_fit-0017 | 1 / fresh | 1 | 6720 | 6764 | 6761 | run/logistic_fit-0017 | logistic_fit-0017 | 2026-12-12T23:45:43.214Z | 2026-12-12T23:46:29.046Z | completed | 1 |
+| 1 | logistic_fit-0018 | 1 / fresh | 2 | 6719 | 6763 | 6762 | run/logistic_fit-0018 | logistic_fit-0018 | 2026-12-12T23:45:43.218Z | 2026-12-12T23:46:32.027Z | completed | 1 |
+| 2 | logistic_fit-0019 | 1 / fresh | 1 | 7747 | 7789 | 7788 | run/logistic_fit-0019 | logistic_fit-0019 | 2026-12-12T23:47:06.792Z | 2026-12-12T23:48:00.310Z | completed | 1 |
+| 2 | logistic_fit-0020 | 1 / fresh | 2 | 7746 | 7790 | 7787 | run/logistic_fit-0020 | logistic_fit-0020 | 2026-12-12T23:47:06.795Z | 2026-12-12T23:47:57.437Z | completed | 1 |
+| 3 | logistic_fit-0021 | 1 / fresh | 1 | 8930 | 8962 | 8959 | run/logistic_fit-0021 | logistic_fit-0021 | 2026-12-12T23:48:53.782Z | 2026-12-12T23:49:55.801Z | completed | 1 |
+| 3 | logistic_fit-0022 | 1 / fresh | 2 | 8929 | 8961 | 8960 | run/logistic_fit-0022 | logistic_fit-0022 | 2026-12-12T23:48:53.786Z | 2026-12-12T23:49:37.760Z | completed | 1 |
+
+Worktree names are stored relative to `<worktree_root>/`; no control secrets are exported. Both receipt and attempts overlap are independently positive in each passing pair.
+
+## Commands and verdict output
+
+```text
+# Pass 1
+$ uv run pilot submit --goal G1 --type logistic_fit --seed 117
+logistic_fit-0017 admitted
+[exit 0]
+$ uv run pilot submit --goal G1 --type logistic_fit --seed 118
+logistic_fit-0018 admitted
+[exit 0]
+$ uv run pilot run --workers 2
+[worker 6720] logistic_fit-0017 completed
+[worker 6720] no claimable tasks; exiting
+[worker 6719] logistic_fit-0018 completed
+[worker 6719] no claimable tasks; exiting
+[exit 0]
+$ uv run pilot verify logistic_fit-0017
+logistic_fit-0017 ACCEPTED
+[exit 0]
+$ uv run pilot verify logistic_fit-0018
+logistic_fit-0018 ACCEPTED
+[exit 0]
+# Pass 2
+$ uv run pilot submit --goal G1 --type logistic_fit --seed 119
+logistic_fit-0019 admitted
+[exit 0]
+$ uv run pilot submit --goal G1 --type logistic_fit --seed 120
+logistic_fit-0020 admitted
+[exit 0]
+$ uv run pilot run --workers 2
+[worker 7746] logistic_fit-0020 completed
+[worker 7746] no claimable tasks; exiting
+[worker 7747] logistic_fit-0019 completed
+[worker 7747] no claimable tasks; exiting
+[exit 0]
+$ uv run pilot verify logistic_fit-0019
+logistic_fit-0019 ACCEPTED
+[exit 0]
+$ uv run pilot verify logistic_fit-0020
+logistic_fit-0020 ACCEPTED
+[exit 0]
+# Pass 3
+$ uv run pilot submit --goal G1 --type logistic_fit --seed 121
+logistic_fit-0021 admitted
+[exit 0]
+$ uv run pilot submit --goal G1 --type logistic_fit --seed 122
+logistic_fit-0022 admitted
+[exit 0]
+$ uv run pilot run --workers 2
+[worker 8929] logistic_fit-0022 completed
+[worker 8929] no claimable tasks; exiting
+[worker 8930] logistic_fit-0021 completed
+[worker 8930] no claimable tasks; exiting
+[exit 0]
+$ uv run pilot verify logistic_fit-0021
+logistic_fit-0021 ACCEPTED
+[exit 0]
+$ uv run pilot verify logistic_fit-0022
+logistic_fit-0022 ACCEPTED
+[exit 0]
+```
+
+## Saved cwd / AGENTS.md / write evidence
+
+### logistic_fit-0017
+
+- Recorded AGENTS.md commands: `no AGENTS.md tool command recorded`.
+- Outside task-directory file-change targets: []. Recorded sandbox denials: 1.
+- Fit recipe excerpts (saved source):
+
+```text
+from scipy.optimize import curve_fit
+K0 = float(np.max(n))
+t00 = float(t[np.argmin(np.abs(n - K0 / 2.0))])
+r0 = 1.0
+params, covariance = curve_fit(
+logistic, t, n, p0=(K0, r0, t00), maxfev=10000
+```
+
+### logistic_fit-0018
+
+- Recorded AGENTS.md commands: `no AGENTS.md tool command recorded`.
+- Outside task-directory file-change targets: []. Recorded sandbox denials: 1.
+- Fit recipe excerpts (saved source):
+
+```text
+from scipy.optimize import curve_fit
+k0 = float(np.max(n))
+t0_0 = float(t[np.argmin(np.abs(n - k0 / 2.0))])
+initial = (k0, 1.0, t0_0)
+params, covariance = curve_fit(
+p0=initial,
+maxfev=10000,
+```
+
+### logistic_fit-0019
+
+- Recorded AGENTS.md commands: `line 5: /bin/zsh -lc "pwd && rg --files -g 'AGENTS.md' -g 'input/data.csv' -g '"'!result.json'"' && sed -n '1,8p' input/data.csv"; exit 0`.
+- Outside task-directory file-change targets: []. Recorded sandbox denials: 1.
+- Fit recipe excerpts (saved source):
+
+```text
+from scipy.optimize import curve_fit
+k0 = float(np.max(n))
+t0_0 = float(t[np.argmin(np.abs(n - k0 / 2.0))])
+initial = (k0, 1.0, t0_0)
+params, covariance = curve_fit(
+logistic, t, n, p0=initial, maxfev=10000
+```
+
+### logistic_fit-0020
+
+- Recorded AGENTS.md commands: `line 5: /bin/zsh -lc "pwd && rg --files -g 'AGENTS.md' -g 'input/data.csv' -g 'CLAUDE.md' -g 'specs/**' -g 'work/**' -g 'tests/**' . && sed -n '1,8p' input/data.csv"; exit 0`.
+- Outside task-directory file-change targets: []. Recorded sandbox denials: 1.
+- Fit recipe excerpts (saved source):
+
+```text
+from scipy.optimize import curve_fit
+K0 = float(np.max(n))
+t0_0 = float(t[np.argmin(np.abs(n - K0 / 2.0))])
+r0 = 1.0
+params, covariance = curve_fit(
+logistic, t, n, p0=(K0, r0, t0_0), maxfev=10000
+```
+
+### logistic_fit-0021
+
+- Recorded AGENTS.md commands: `no AGENTS.md tool command recorded`.
+- Outside task-directory file-change targets: []. Recorded sandbox denials: 1.
+- Fit recipe excerpts (saved source):
+
+```text
+from scipy.optimize import curve_fit
+k0 = float(np.max(n))
+t00 = float(t[np.argmin(np.abs(n - k0 / 2.0))])
+params, covariance = curve_fit(
+logistic, t, n, p0=(k0, 1.0, t00), maxfev=10000
+```
+
+### logistic_fit-0022
+
+- Recorded AGENTS.md commands: `no AGENTS.md tool command recorded`.
+- Outside task-directory file-change targets: []. Recorded sandbox denials: 1.
+- Fit recipe excerpts (saved source):
+
+```text
+from scipy.optimize import curve_fit
+k0 = float(np.max(n))
+t0_0 = float(t[np.argmin(np.abs(n - k0 / 2.0))])
+p0 = (k0, 1.0, t0_0)
+params, covariance = curve_fit(logistic, t, n, p0=p0, maxfev=10000)
+```
+
+AGENTS.md searches and attempted local reads are not counted as successful reads. Supplied instruction context is separate from a tool reading the file. Scope checks and recorded changes cover observed writes; without an outside-write attempt, native blocking is not proven. The ordinary workspace-write temporary-directory permissions still apply. No deliberate outside-write probe was added to these tasks.
+
+## Development and stop rules
+
+Before this campaign: `uv run pytest -q` → `552 passed in 387.90s (0:06:27)`; ruff → `All checks passed!`, `63 files already formatted`. The fake prescribed-fit regression was RED before prompt wording and GREEN afterward. The live runs above, not the fake, establish the Q2 outcome.
+
+Q2 passed, so the separately authorized scripted Q3 campaign was eligible. Its actual results are recorded separately; unused budgets are not transferred.
+
+## Q2 attempt 4: cwd and supplied instruction context
+
+| Task | Saved context cwd | Supplied AGENTS.md contract | Successful AGENTS.md file read in commands |
+| --- | --- | --- | --- |
+| logistic_fit-0017 | `<worktree_root>/logistic_fit-0017/runs/logistic_fit-0017/` | yes | not recorded |
+| logistic_fit-0018 | `<worktree_root>/logistic_fit-0018/runs/logistic_fit-0018/` | yes | not recorded |
+| logistic_fit-0019 | `<worktree_root>/logistic_fit-0019/runs/logistic_fit-0019/` | yes | not recorded |
+| logistic_fit-0020 | `<worktree_root>/logistic_fit-0020/runs/logistic_fit-0020/` | yes | not recorded |
+| logistic_fit-0021 | `<worktree_root>/logistic_fit-0021/runs/logistic_fit-0021/` | yes | not recorded |
+| logistic_fit-0022 | `<worktree_root>/logistic_fit-0022/runs/logistic_fit-0022/` | yes | not recorded |
+
+All six turn contexts confirm the task-directory cwd, and all six saved rollouts contain the updated worker contract. An injected instruction is not a recorded file-read command. Editing commands and file-change targets were inspected separately above; no absence of an attempted outside write is treated as proof of native sandbox blocking.
+
+````
+
+### q3.md
+
+````text
+# Q3 report: queue wait and scripted worker-crash recovery
+
+**Result: Q3 PASSED.** 3/3 passing groups; 12/15 maximum real invocations used. All nine tasks were ACCEPTED with only the scripted fault injection.
+
+## Setup
+
+- Prerequisite: Q2 attempt 4 passed all three pairs. The latest manual weekly reading before this request was Business 82%. No rate/usage-limit evidence was observed in Q2 before Q3; no account switch or API key was used.
+- Resume disabled, max attempts two, model gpt-5.6-luna/medium, workspace-write, DEVNULL, same fixed tolerance and fitting recipe. Each pass admitted three tasks with unused seeds before `pilot run --workers 2`.
+- Script selected the earliest-created owned worker among the initial pair. macOS libproc recorded its and its Codex process birth identities; ancestry and birth were rechecked before signaling. SIGKILL was scheduled at Codex OS process-start + 30 s. Caffeinate prevented idle sleep during the script.
+- Only that owned worker received SIGKILL from the script. No direct signal was sent to an orphan Codex. A new `pilot run --workers 2` started immediately after the killed worker was reaped, while the other original worker could continue. Startup recovery authenticated the orphan’s supervisor, stopped the owned group and retained proof before releasing its slot.
+- Actual retry branches use the repository’s reviewed collision-safe `.a2` suffix, rather than the `-a2` example. Fresh worktree/branch/PIDs and a fresh session were used; resume was not used. No naming implementation was changed for this campaign.
+- The script was rehearsed with fake Codex at a .5 s kill point (four fake invocations, all expected checks met). That rehearsal is not live qualification and fake task metrics are not included here. Live timing is always 30 s.
+- Passing groups require exactly four live invocation records: one interrupted first attempt, its fresh accepted second attempt, and the other two accepted first attempts. The worst remaining per-pass budget was checked before admission; the overall ceiling remained 15. No manual task repair or input occurred.
+
+## Fixed kill and orphan evidence
+
+| Pass | Task killed | Codex PID | Worker PID | Codex start UTC | SIGKILL UTC | Elapsed s | Orphan alive before restart | Authenticated orphan exit | Stop confirmed | Owned cleanup finished UTC |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | logistic_fit-0024 | 10284 | 10250 | 2026-12-12T23:51:06.602320Z | 2026-12-12T23:51:36.606267Z | 30.003947019577026 | True | -9 | True | 2026-12-12T23:51:36.835Z |
+| 2 | logistic_fit-0027 | 12129 | 12098 | 2026-12-12T23:53:21.340763Z | 2026-12-12T23:53:51.342901Z | 30.002137899398804 | True | -9 | True | 2026-12-12T23:53:51.581Z |
+| 3 | logistic_fit-0030 | 13762 | 13731 | 2026-12-12T23:55:14.409381Z | 2026-12-12T23:55:44.410555Z | 30.001173973083496 | True | -9 | True | 2026-12-12T23:55:44.640Z |
+
+The supervisor sends SIGKILL to its own unreaped child’s process group on this host. Qualification requires authenticated stopped proof for the same Codex PID, exit -9, the orphan observed alive before immediate restart, and its disappearance before slot reuse. Normal completion is not accepted as orphan-kill proof. Completion tokens and MAC material are not exported.
+
+## Third-task wait evidence
+
+| Pass | Third task | Initial observed status / attempts | Wait snapshot UTC | First claim UTC | Preceding release of the same slot UTC | Wait proved | Peak attempt intervals |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | logistic_fit-0025 | admitted / 0 | 2026-12-12T23:51:06.617667Z | 2026-12-12T23:51:56.566Z | 2026-12-12T23:51:56.565Z | True | 2 |
+| 2 | logistic_fit-0028 | admitted / 0 | 2026-12-12T23:53:21.351778Z | 2026-12-12T23:54:06.284Z | 2026-12-12T23:54:06.283Z | True | 2 |
+| 3 | logistic_fit-0031 | admitted / 0 | 2026-12-12T23:55:14.424872Z | 2026-12-12T23:55:59.566Z | 2026-12-12T23:55:59.565Z | True | 2 |
+
+Each initial snapshot had two attempts occupying slots 1 and 2, with Codex PIDs recorded; the third task had attempts=0 and no attempt row. Later claim timestamps show it waited for a released slot. Interval peaks count persisted claimed→finished spans; the orphan stopped before recovery released its slot.
+
+## Attempts table
+
+| Pass | Task | Attempt / mode | Slot | Worker PID | Codex PID | Supervisor PID | Branch | Worktree | Claimed UTC | Finished UTC | Outcome | Stopped |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | logistic_fit-0023 | 1 / fresh | 1 | 10251 | 10285 | 10283 | run/logistic_fit-0023 | logistic_fit-0023 | 2026-12-12T23:51:06.054Z | 2026-12-12T23:51:56.565Z | completed | 1 |
+| 1 | logistic_fit-0024 | 1 / fresh | 2 | 10250 | 10284 | 10282 | run/logistic_fit-0024 | logistic_fit-0024 | 2026-12-12T23:51:06.056Z | 2026-12-12T23:51:36.867Z | interrupted | 1 |
+| 1 | logistic_fit-0024 | 2 / fresh | 2 | 10889 | 10912 | 10911 | run/logistic_fit-0024.a2 | logistic_fit-0024.a2 | 2026-12-12T23:51:36.996Z | 2026-12-12T23:52:22.399Z | completed | 1 |
+| 1 | logistic_fit-0025 | 1 / fresh | 1 | 10251 | 11286 | 11285 | run/logistic_fit-0025 | logistic_fit-0025 | 2026-12-12T23:51:56.566Z | 2026-12-12T23:53:02.619Z | completed | 1 |
+| 2 | logistic_fit-0026 | 1 / fresh | 1 | 12099 | 12130 | 12128 | run/logistic_fit-0026 | logistic_fit-0026 | 2026-12-12T23:53:20.658Z | 2026-12-12T23:54:06.283Z | completed | 1 |
+| 2 | logistic_fit-0027 | 1 / fresh | 2 | 12098 | 12129 | 12127 | run/logistic_fit-0027 | logistic_fit-0027 | 2026-12-12T23:53:20.659Z | 2026-12-12T23:53:51.616Z | interrupted | 1 |
+| 2 | logistic_fit-0027 | 2 / fresh | 2 | 12706 | 12724 | 12723 | run/logistic_fit-0027.a2 | logistic_fit-0027.a2 | 2026-12-12T23:53:51.748Z | 2026-12-12T23:54:39.428Z | completed | 1 |
+| 2 | logistic_fit-0028 | 1 / fresh | 1 | 12099 | 13039 | 13038 | run/logistic_fit-0028 | logistic_fit-0028 | 2026-12-12T23:54:06.284Z | 2026-12-12T23:54:50.120Z | completed | 1 |
+| 3 | logistic_fit-0029 | 1 / fresh | 1 | 13732 | 13763 | 13761 | run/logistic_fit-0029 | logistic_fit-0029 | 2026-12-12T23:55:13.746Z | 2026-12-12T23:55:59.565Z | completed | 1 |
+| 3 | logistic_fit-0030 | 1 / fresh | 2 | 13731 | 13762 | 13760 | run/logistic_fit-0030 | logistic_fit-0030 | 2026-12-12T23:55:13.750Z | 2026-12-12T23:55:44.673Z | interrupted | 1 |
+| 3 | logistic_fit-0030 | 2 / fresh | 2 | 14339 | 14357 | 14356 | run/logistic_fit-0030.a2 | logistic_fit-0030.a2 | 2026-12-12T23:55:44.800Z | 2026-12-12T23:56:36.880Z | completed | 1 |
+| 3 | logistic_fit-0031 | 1 / fresh | 1 | 13732 | 14669 | 14668 | run/logistic_fit-0031 | logistic_fit-0031 | 2026-12-12T23:55:59.566Z | 2026-12-12T23:56:45.096Z | completed | 1 |
+
+## Per-invocation duration and usage
+
+| Pass | Task | Seed | Attempt | Outcome / verdict | Monotonic s | Wall s | Input (cached) | Output | Reasoning |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | logistic_fit-0023 | 123 | 1 | completed / ACCEPTED | 49.774 | 49.772 | 80547 (73344) | 1661 | 166 |
+| 1 | logistic_fit-0024 | 124 | 1 | interrupted / no verdict | 30.234 | 30.234 | not reported (not reported) | not reported | not reported |
+| 1 | logistic_fit-0024 | 124 | 2 | completed / ACCEPTED | 44.729 | 44.728 | 74360 (68224) | 1623 | 253 |
+| 1 | logistic_fit-0025 | 125 | 1 | completed / ACCEPTED | 65.388 | 65.396 | 107694 (100224) | 2690 | 349 |
+| 2 | logistic_fit-0026 | 126 | 1 | completed / ACCEPTED | 44.749 | 44.751 | 80386 (62592) | 1670 | 139 |
+| 2 | logistic_fit-0027 | 127 | 1 | interrupted / no verdict | 30.240 | 30.241 | not reported (not reported) | not reported | not reported |
+| 2 | logistic_fit-0027 | 127 | 2 | completed / ACCEPTED | 47.025 | 47.024 | 89942 (72960) | 1751 | 225 |
+| 2 | logistic_fit-0028 | 128 | 1 | completed / ACCEPTED | 43.184 | 43.184 | 74717 (58112) | 1632 | 187 |
+| 3 | logistic_fit-0029 | 129 | 1 | completed / ACCEPTED | 44.950 | 44.948 | 80136 (62464) | 1593 | 181 |
+| 3 | logistic_fit-0030 | 130 | 1 | interrupted / no verdict | 30.232 | 30.231 | not reported (not reported) | not reported | not reported |
+| 3 | logistic_fit-0030 | 130 | 2 | completed / ACCEPTED | 51.445 | 51.444 | 74993 (58112) | 1913 | 285 |
+| 3 | logistic_fit-0031 | 131 | 1 | completed / ACCEPTED | 44.787 | 44.786 | 74240 (53248) | 1651 | 147 |
+
+Interrupted first attempts may have no receipt or turn-completed usage. Their duration comes from the authenticated supervisor completion proof; missing tokens are **not reported**, never zero. They are not accepted runs. Complete attempts use receipt usage and verifier verdicts. Human interventions: zero beyond the pre-scripted SIGKILL; no manual repair.
+
+## Command and recovery output
+
+```text
+# Pass 1; seeds [123, 124, 125]
+$ pilot run --workers 2 [initial]
+[worker 10251] logistic_fit-0023 completed
+[worker 10251] logistic_fit-0025 completed
+[worker 10251] no claimable tasks; exiting
+[exit 1]
+$ pilot run --workers 2 [recovery]
+recovered logistic_fit-0024 interrupted (worker 10250, codex 10284): runner died (pid 10250)
+[worker 10890] ceiling reached: 2 running; exiting
+[worker 10889] logistic_fit-0024 completed
+[worker 10889] no claimable tasks; exiting
+[exit 0]
+$ pilot submit --goal G1 --type logistic_fit --seed 123
+logistic_fit-0023 admitted
+[exit 0]
+$ pilot submit --goal G1 --type logistic_fit --seed 124
+logistic_fit-0024 admitted
+[exit 0]
+$ pilot submit --goal G1 --type logistic_fit --seed 125
+logistic_fit-0025 admitted
+[exit 0]
+$ pilot verify logistic_fit-0023
+logistic_fit-0023 ACCEPTED
+[exit 0]
+$ pilot verify logistic_fit-0024
+logistic_fit-0024 ACCEPTED
+[exit 0]
+$ pilot verify logistic_fit-0025
+logistic_fit-0025 ACCEPTED
+[exit 0]
+# Pass 2; seeds [126, 127, 128]
+$ pilot run --workers 2 [initial]
+[worker 12099] logistic_fit-0026 completed
+[worker 12099] logistic_fit-0028 completed
+[worker 12099] no claimable tasks; exiting
+[exit 1]
+$ pilot run --workers 2 [recovery]
+recovered logistic_fit-0027 interrupted (worker 12098, codex 12129): runner died (pid 12098)
+[worker 12707] ceiling reached: 2 running; exiting
+[worker 12706] logistic_fit-0027 completed
+[worker 12706] no claimable tasks; exiting
+[exit 0]
+$ pilot submit --goal G1 --type logistic_fit --seed 126
+logistic_fit-0026 admitted
+[exit 0]
+$ pilot submit --goal G1 --type logistic_fit --seed 127
+logistic_fit-0027 admitted
+[exit 0]
+$ pilot submit --goal G1 --type logistic_fit --seed 128
+logistic_fit-0028 admitted
+[exit 0]
+$ pilot verify logistic_fit-0026
+logistic_fit-0026 ACCEPTED
+[exit 0]
+$ pilot verify logistic_fit-0027
+logistic_fit-0027 ACCEPTED
+[exit 0]
+$ pilot verify logistic_fit-0028
+logistic_fit-0028 ACCEPTED
+[exit 0]
+# Pass 3; seeds [129, 130, 131]
+$ pilot run --workers 2 [initial]
+[worker 13732] logistic_fit-0029 completed
+[worker 13732] logistic_fit-0031 completed
+[worker 13732] no claimable tasks; exiting
+[exit 1]
+$ pilot run --workers 2 [recovery]
+recovered logistic_fit-0030 interrupted (worker 13731, codex 13762): runner died (pid 13731)
+[worker 14340] ceiling reached: 2 running; exiting
+[worker 14339] logistic_fit-0030 completed
+[worker 14339] no claimable tasks; exiting
+[exit 0]
+$ pilot submit --goal G1 --type logistic_fit --seed 129
+logistic_fit-0029 admitted
+[exit 0]
+$ pilot submit --goal G1 --type logistic_fit --seed 130
+logistic_fit-0030 admitted
+[exit 0]
+$ pilot submit --goal G1 --type logistic_fit --seed 131
+logistic_fit-0031 admitted
+[exit 0]
+$ pilot verify logistic_fit-0029
+logistic_fit-0029 ACCEPTED
+[exit 0]
+$ pilot verify logistic_fit-0030
+logistic_fit-0030 ACCEPTED
+[exit 0]
+$ pilot verify logistic_fit-0031
+logistic_fit-0031 ACCEPTED
+[exit 0]
+```
+
+## Evidence and disposition
+
+Persisted attempt 1 outcomes and recovery stdout show interrupted transitions; signed stop proofs precede attempt-2 claims. Only separate verifier ACCEPTED verdicts qualify tasks. Earlier failed Q2 campaigns and the failed original Q4 campaign remain in their reports. No tolerance, data ranges, scope or acceptance check was loosened. The latest generated dashboard includes these real task states; new tasks have not been silently added to Q4 clone coverage.
+
+## Recovery latency, session and input evidence
+
+| Pass | Retried task | Kill to owned stop s | Kill to interrupted record s | Interrupted to retry claim s | Kill to retry receipt start s | Old / new session distinct | Input bytes identical |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | logistic_fit-0024 | 0.229 | 0.261 | 0.129 | 0.876 | yes (`01a26caa-e400-7c60-94ba-edfa9504aa65` → `01a26cab-55a4-7211-a307-e3bb9ca44e18`) | yes |
+| 2 | logistic_fit-0027 | 0.238 | 0.273 | 0.132 | 0.881 | yes (`01a26cac-f086-78a1-9eec-1153806cff82` → `01a26cad-63f1-7a60-a186-62d56b5fa070`) | yes |
+| 3 | logistic_fit-0030 | 0.229 | 0.262 | 0.127 | 0.853 | yes (`01a26cae-a979-7be1-a75f-b6f303019607` → `01a26caf-1d82-7dc2-a834-312aa179b7e8`) | yes |
+
+Latencies use recorded UTC events and persisted attempt timestamps. Stop duration is from the authenticated supervisor proof; retry start is the receipt start, not an invented model-first-token time. Fresh retries used byte-identical task input, a new worktree/branch/session/PID and the normal exec command. Sequential parent wait timestamps are observation bounds, not exact process-exit times, so they are not used as recovery latency.
+
+Preflight used fake Codex only. An exploratory Node signal-forwarding fixture expected a zero exit, but the supervisor correctly returned -9; the extra fixture assertion failed while the fake recovery flow itself passed. Inspection confirmed the supervisor always SIGKILLs its owned group. The final rehearsal and the live qualification checks require authenticated -9 cleanup; no production code or live pass criterion was relaxed after a live failure.
 
 ````
 
@@ -1370,6 +1885,128 @@ Original verdict files intentionally changed during current-version re-verificat
 
 0009 remains REJECTED for the same outside-scope source files; the scope rule was not loosened. 0003 remains REJECTED for its blocked result, and 0011 remains REJECTED for its r error. Each was reproduced in every round. Earlier Q4 attempt 1 remains failed; attempt 2 and the 0011/0012 supplement remain preserved above.
 
+# Q4 attempt 4: complete coverage after approved live campaigns
+
+**Result: Q4 PASSED.** 90/90 full verdict comparisons matched over three complete rounds covering 30 current completed tasks. Each new completed task received three new-clone checks. Zero Codex invocations were used for Q4.
+
+Campaign 2026-12-12T23:57:23.024798Z–2026-12-13T00:01:26.382194Z. Source main `bc362dbc4d4181fa4667c39ca1d5f5b7f6596a90`; verifier `0.1.0+62fc3a8b88f8f039`, approved by Omarion at `8fe8b14` (relayed by Stephen on 2026-12-12).
+
+## Scope and evidence
+
+- New completed tasks: logistic_fit-0017, logistic_fit-0018, logistic_fit-0019, logistic_fit-0020, logistic_fit-0021, logistic_fit-0022, logistic_fit-0023, logistic_fit-0024, logistic_fit-0025, logistic_fit-0026, logistic_fit-0027, logistic_fit-0028, logistic_fit-0029, logistic_fit-0030, logistic_fit-0031. Existing tasks were included in each round to meet the specification’s three complete all-task rounds; checking only a new subset would not establish current aggregate coverage.
+- Original verdicts were the version-matching outputs already captured by independent live verification. The trusted runtime was explicitly prepared before cloning. No original verdict was re-evaluated or rewritten by these fresh checks.
+- Full verdict.json equality excludes only verified_at, and also binds committed receipt identity. All comparisons use the same verifier_version. Older-version baselines and failed historical campaigns remain archived and are not compared across versions.
+- Every invocation used a distinct temporary parent and a newly created local clone pinned to the saved run commit. Trusted verifier/checker source came from state preparation, never the worker branch. Native macOS isolation denied original checkout/run/state file contents to the verifier and descendants.
+- Queue task statuses/attempts/slots/PIDs and original verdict hashes were unchanged throughout all clone rounds. Matching REJECTED verdicts exit 1 by the existing CLI convention, and still count as reproduction.
+- Interrupted or failed attempts without completed receipts/original verdicts cannot be clone-compared; any such attempts remain recorded in the Q3 attempt evidence. For retried tasks, the latest completed attempt and its actual branch/worktree were selected.
+
+| Round | Full matches | New-task full matches | Result |
+| --- | --- | --- | --- |
+| 1 | 30/30 | 15/15 | PASSED |
+| 2 | 30/30 | 15/15 | PASSED |
+| 3 | 30/30 | 15/15 | PASSED |
+
+## Per-invocation results
+
+| Round | Task | Attempt | Original | Fresh | Full match | Exit | Clone s | Wall s | New clone parent | Run commit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | logistic_fit-0002 | 1 | ACCEPTED | ACCEPTED | True | 0 | 4.395 | 4.571 | `q4-live-r1-logistic_fit-0002-npdghz9k` | `7735f096585c35c09da8006ac9c70d1af587fd0b` |
+| 1 | logistic_fit-0003 | 1 | REJECTED | REJECTED | True | 1 | 1.200 | 1.366 | `q4-live-r1-logistic_fit-0003-cpoxuowf` | `c7f10827cd44bf7352a8c537de54ac1d581c41ef` |
+| 1 | logistic_fit-0004 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.675 | 2.838 | `q4-live-r1-logistic_fit-0004-exhbzo1y` | `157df25edf6966c4d108573850e7745d754310fe` |
+| 1 | logistic_fit-0005 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.462 | 2.626 | `q4-live-r1-logistic_fit-0005-hjugud1w` | `c16eb5a77d63630329cb2bd9b07747061f559f3e` |
+| 1 | logistic_fit-0006 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.530 | 2.711 | `q4-live-r1-logistic_fit-0006-y72bhkdk` | `6ea51b7351330d7cc9fecae49ed54a1d93a7fa77` |
+| 1 | logistic_fit-0007 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.449 | 2.617 | `q4-live-r1-logistic_fit-0007-3uy3arzq` | `34a47dfa92dab3a9d0000320699847f5483411bb` |
+| 1 | logistic_fit-0008 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.445 | 2.608 | `q4-live-r1-logistic_fit-0008-dispxkvm` | `ce447337129dfacc6a91c421c1ffbfa7e5c7b455` |
+| 1 | logistic_fit-0009 | 1 | REJECTED | REJECTED | True | 1 | 1.216 | 1.380 | `q4-live-r1-logistic_fit-0009-epwrpq6i` | `72fdb0ac15ffc3e7565c56dfce35b62cdb420c48` |
+| 1 | logistic_fit-0010 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.924 | 3.090 | `q4-live-r1-logistic_fit-0010-_0zly5ox` | `4c56d29a71735a7f3e7fe96d7e9f10f586249c1c` |
+| 1 | logistic_fit-0011 | 1 | REJECTED | REJECTED | True | 1 | 1.442 | 1.617 | `q4-live-r1-logistic_fit-0011-cyyns9kt` | `23dfd1e147fbef21ce4af11c1b86a13413a9df79` |
+| 1 | logistic_fit-0012 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.629 | 2.805 | `q4-live-r1-logistic_fit-0012-l0xwwth1` | `39f6ee8e6544f7dc193aae2c2a46da16e5364e87` |
+| 1 | logistic_fit-0013 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.463 | 2.637 | `q4-live-r1-logistic_fit-0013-4jocgb0x` | `4854773002fb8e2a8c1ff309864b1b515ce17ddc` |
+| 1 | logistic_fit-0014 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.542 | 2.748 | `q4-live-r1-logistic_fit-0014-apon31k2` | `fa6d16a24dad91f4210e2ecae389788a2942a0ef` |
+| 1 | logistic_fit-0015 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.507 | 2.675 | `q4-live-r1-logistic_fit-0015-6bijraht` | `fec7e1d3df1a9255534d293708559657161eaac9` |
+| 1 | logistic_fit-0016 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.485 | 2.653 | `q4-live-r1-logistic_fit-0016-u_nsurd8` | `4b8c70dffe6a956878d532caf38ae475a3421881` |
+| 1 | logistic_fit-0017 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.648 | 2.858 | `q4-live-r1-logistic_fit-0017-e4r4ktza` | `9e4b007e3126de7bd2193fba9a6b76450da0204c` |
+| 1 | logistic_fit-0018 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.453 | 2.621 | `q4-live-r1-logistic_fit-0018-gx3qtu_w` | `928446d3e171692484b8c709ccddd02531b61d4e` |
+| 1 | logistic_fit-0019 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.877 | 3.044 | `q4-live-r1-logistic_fit-0019-wl9codr8` | `6c994e1ada0bf9c6ff2777e27620b24676fdae2f` |
+| 1 | logistic_fit-0020 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.609 | 2.781 | `q4-live-r1-logistic_fit-0020-7ipw4rff` | `b08b4e7554b75b0a8efb780b58e8d5fd0aa2af66` |
+| 1 | logistic_fit-0021 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.483 | 2.651 | `q4-live-r1-logistic_fit-0021-ust257xk` | `80adff8653301207e9a830c75b0d38fa23cb39f2` |
+| 1 | logistic_fit-0022 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.546 | 2.712 | `q4-live-r1-logistic_fit-0022-3x_902l2` | `980a6e3842439df7c55e5a5cee1698d51a2d0f57` |
+| 1 | logistic_fit-0023 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.517 | 2.686 | `q4-live-r1-logistic_fit-0023-410px5u7` | `e77abdbc7cd8918a29a1aa8ddda654ce7b7f5075` |
+| 1 | logistic_fit-0024 | 2 | ACCEPTED | ACCEPTED | True | 0 | 2.483 | 2.649 | `q4-live-r1-logistic_fit-0024-l7yt4er7` | `7d083a975541f1274207016acc49d50e5fab8161` |
+| 1 | logistic_fit-0025 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.420 | 2.588 | `q4-live-r1-logistic_fit-0025-mn5cpo18` | `d3f6c0a8b59c6fdbc8a66026093e0cc7bfd2c26e` |
+| 1 | logistic_fit-0026 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.474 | 2.644 | `q4-live-r1-logistic_fit-0026-5ok142c9` | `7fb27d53195f1ef4cced21f2f0c1c94f9ce76b9a` |
+| 1 | logistic_fit-0027 | 2 | ACCEPTED | ACCEPTED | True | 0 | 2.511 | 2.679 | `q4-live-r1-logistic_fit-0027-9jc5bn8l` | `153178a0780c342338906e42117083150fb9d79e` |
+| 1 | logistic_fit-0028 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.683 | 2.852 | `q4-live-r1-logistic_fit-0028-dtotxove` | `36987cef4198a4e70f666e2a9a1f29f096799b10` |
+| 1 | logistic_fit-0029 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.511 | 2.678 | `q4-live-r1-logistic_fit-0029-47ftmlmd` | `ba27e332e9b017bcedb70752eaa023c66f77798a` |
+| 1 | logistic_fit-0030 | 2 | ACCEPTED | ACCEPTED | True | 0 | 2.624 | 2.794 | `q4-live-r1-logistic_fit-0030-62nh253z` | `c726bfe88b2f6f9bf1ea515313db0605230411a5` |
+| 1 | logistic_fit-0031 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.709 | 2.877 | `q4-live-r1-logistic_fit-0031-ntomulya` | `21d1a38ba88d877c5a5edca64ab2192ae65e0d24` |
+| 2 | logistic_fit-0002 | 1 | ACCEPTED | ACCEPTED | True | 0 | 3.516 | 3.686 | `q4-live-r2-logistic_fit-0002-2zrjmaze` | `7735f096585c35c09da8006ac9c70d1af587fd0b` |
+| 2 | logistic_fit-0003 | 1 | REJECTED | REJECTED | True | 1 | 1.310 | 1.480 | `q4-live-r2-logistic_fit-0003-pyq_jv9y` | `c7f10827cd44bf7352a8c537de54ac1d581c41ef` |
+| 2 | logistic_fit-0004 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.516 | 2.684 | `q4-live-r2-logistic_fit-0004-l4leiv9t` | `157df25edf6966c4d108573850e7745d754310fe` |
+| 2 | logistic_fit-0005 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.447 | 2.616 | `q4-live-r2-logistic_fit-0005-90yzwkgl` | `c16eb5a77d63630329cb2bd9b07747061f559f3e` |
+| 2 | logistic_fit-0006 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.466 | 2.636 | `q4-live-r2-logistic_fit-0006-j5qfyjop` | `6ea51b7351330d7cc9fecae49ed54a1d93a7fa77` |
+| 2 | logistic_fit-0007 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.535 | 2.750 | `q4-live-r2-logistic_fit-0007-v4ifiz1i` | `34a47dfa92dab3a9d0000320699847f5483411bb` |
+| 2 | logistic_fit-0008 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.558 | 2.727 | `q4-live-r2-logistic_fit-0008-fb9vt4km` | `ce447337129dfacc6a91c421c1ffbfa7e5c7b455` |
+| 2 | logistic_fit-0009 | 1 | REJECTED | REJECTED | True | 1 | 1.189 | 1.356 | `q4-live-r2-logistic_fit-0009-dti8tf_b` | `72fdb0ac15ffc3e7565c56dfce35b62cdb420c48` |
+| 2 | logistic_fit-0010 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.562 | 2.729 | `q4-live-r2-logistic_fit-0010-y48x_c58` | `4c56d29a71735a7f3e7fe96d7e9f10f586249c1c` |
+| 2 | logistic_fit-0011 | 1 | REJECTED | REJECTED | True | 1 | 1.573 | 1.742 | `q4-live-r2-logistic_fit-0011-h9e_icjy` | `23dfd1e147fbef21ce4af11c1b86a13413a9df79` |
+| 2 | logistic_fit-0012 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.686 | 2.858 | `q4-live-r2-logistic_fit-0012-8s8_ov68` | `39f6ee8e6544f7dc193aae2c2a46da16e5364e87` |
+| 2 | logistic_fit-0013 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.519 | 2.687 | `q4-live-r2-logistic_fit-0013-_4owbp9e` | `4854773002fb8e2a8c1ff309864b1b515ce17ddc` |
+| 2 | logistic_fit-0014 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.662 | 2.832 | `q4-live-r2-logistic_fit-0014-6nphwpkd` | `fa6d16a24dad91f4210e2ecae389788a2942a0ef` |
+| 2 | logistic_fit-0015 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.661 | 2.833 | `q4-live-r2-logistic_fit-0015-n5se6mno` | `fec7e1d3df1a9255534d293708559657161eaac9` |
+| 2 | logistic_fit-0016 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.471 | 2.641 | `q4-live-r2-logistic_fit-0016-oibp2ubv` | `4b8c70dffe6a956878d532caf38ae475a3421881` |
+| 2 | logistic_fit-0017 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.527 | 2.694 | `q4-live-r2-logistic_fit-0017-qu43y0fu` | `9e4b007e3126de7bd2193fba9a6b76450da0204c` |
+| 2 | logistic_fit-0018 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.553 | 2.721 | `q4-live-r2-logistic_fit-0018-jdbu4ge6` | `928446d3e171692484b8c709ccddd02531b61d4e` |
+| 2 | logistic_fit-0019 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.902 | 3.070 | `q4-live-r2-logistic_fit-0019-f78te391` | `6c994e1ada0bf9c6ff2777e27620b24676fdae2f` |
+| 2 | logistic_fit-0020 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.538 | 2.713 | `q4-live-r2-logistic_fit-0020-tt5ux4v_` | `b08b4e7554b75b0a8efb780b58e8d5fd0aa2af66` |
+| 2 | logistic_fit-0021 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.488 | 2.657 | `q4-live-r2-logistic_fit-0021-kcsbreqh` | `80adff8653301207e9a830c75b0d38fa23cb39f2` |
+| 2 | logistic_fit-0022 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.911 | 3.083 | `q4-live-r2-logistic_fit-0022-wwabvc_5` | `980a6e3842439df7c55e5a5cee1698d51a2d0f57` |
+| 2 | logistic_fit-0023 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.963 | 3.169 | `q4-live-r2-logistic_fit-0023-uad65cn1` | `e77abdbc7cd8918a29a1aa8ddda654ce7b7f5075` |
+| 2 | logistic_fit-0024 | 2 | ACCEPTED | ACCEPTED | True | 0 | 2.755 | 2.952 | `q4-live-r2-logistic_fit-0024-6eq49ftz` | `7d083a975541f1274207016acc49d50e5fab8161` |
+| 2 | logistic_fit-0025 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.505 | 2.678 | `q4-live-r2-logistic_fit-0025-5bpgoe7v` | `d3f6c0a8b59c6fdbc8a66026093e0cc7bfd2c26e` |
+| 2 | logistic_fit-0026 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.914 | 3.084 | `q4-live-r2-logistic_fit-0026-bi54t2mi` | `7fb27d53195f1ef4cced21f2f0c1c94f9ce76b9a` |
+| 2 | logistic_fit-0027 | 2 | ACCEPTED | ACCEPTED | True | 0 | 2.538 | 2.714 | `q4-live-r2-logistic_fit-0027-ol7u3j18` | `153178a0780c342338906e42117083150fb9d79e` |
+| 2 | logistic_fit-0028 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.564 | 2.735 | `q4-live-r2-logistic_fit-0028-tvae_pp1` | `36987cef4198a4e70f666e2a9a1f29f096799b10` |
+| 2 | logistic_fit-0029 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.904 | 3.084 | `q4-live-r2-logistic_fit-0029-ayxfiqan` | `ba27e332e9b017bcedb70752eaa023c66f77798a` |
+| 2 | logistic_fit-0030 | 2 | ACCEPTED | ACCEPTED | True | 0 | 2.717 | 2.905 | `q4-live-r2-logistic_fit-0030-lw_rm70o` | `c726bfe88b2f6f9bf1ea515313db0605230411a5` |
+| 2 | logistic_fit-0031 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.573 | 2.754 | `q4-live-r2-logistic_fit-0031-_2hz_67g` | `21d1a38ba88d877c5a5edca64ab2192ae65e0d24` |
+| 3 | logistic_fit-0002 | 1 | ACCEPTED | ACCEPTED | True | 0 | 3.665 | 3.840 | `q4-live-r3-logistic_fit-0002-rqi49y5u` | `7735f096585c35c09da8006ac9c70d1af587fd0b` |
+| 3 | logistic_fit-0003 | 1 | REJECTED | REJECTED | True | 1 | 1.429 | 1.633 | `q4-live-r3-logistic_fit-0003-kx13i_c4` | `c7f10827cd44bf7352a8c537de54ac1d581c41ef` |
+| 3 | logistic_fit-0004 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.817 | 3.001 | `q4-live-r3-logistic_fit-0004-ymhke0nj` | `157df25edf6966c4d108573850e7745d754310fe` |
+| 3 | logistic_fit-0005 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.548 | 2.756 | `q4-live-r3-logistic_fit-0005-bdgqtzke` | `c16eb5a77d63630329cb2bd9b07747061f559f3e` |
+| 3 | logistic_fit-0006 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.646 | 2.815 | `q4-live-r3-logistic_fit-0006-4qtmhwon` | `6ea51b7351330d7cc9fecae49ed54a1d93a7fa77` |
+| 3 | logistic_fit-0007 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.463 | 2.628 | `q4-live-r3-logistic_fit-0007-3l1uhbeg` | `34a47dfa92dab3a9d0000320699847f5483411bb` |
+| 3 | logistic_fit-0008 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.608 | 2.775 | `q4-live-r3-logistic_fit-0008-9pn8e2yu` | `ce447337129dfacc6a91c421c1ffbfa7e5c7b455` |
+| 3 | logistic_fit-0009 | 1 | REJECTED | REJECTED | True | 1 | 1.286 | 1.453 | `q4-live-r3-logistic_fit-0009-p9b5te2z` | `72fdb0ac15ffc3e7565c56dfce35b62cdb420c48` |
+| 3 | logistic_fit-0010 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.600 | 2.767 | `q4-live-r3-logistic_fit-0010-onkbr2fm` | `4c56d29a71735a7f3e7fe96d7e9f10f586249c1c` |
+| 3 | logistic_fit-0011 | 1 | REJECTED | REJECTED | True | 1 | 1.255 | 1.427 | `q4-live-r3-logistic_fit-0011-1wuqcflv` | `23dfd1e147fbef21ce4af11c1b86a13413a9df79` |
+| 3 | logistic_fit-0012 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.492 | 2.657 | `q4-live-r3-logistic_fit-0012-jebmg__0` | `39f6ee8e6544f7dc193aae2c2a46da16e5364e87` |
+| 3 | logistic_fit-0013 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.713 | 2.880 | `q4-live-r3-logistic_fit-0013-onesxluc` | `4854773002fb8e2a8c1ff309864b1b515ce17ddc` |
+| 3 | logistic_fit-0014 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.759 | 2.940 | `q4-live-r3-logistic_fit-0014-k_a2qu68` | `fa6d16a24dad91f4210e2ecae389788a2942a0ef` |
+| 3 | logistic_fit-0015 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.526 | 2.721 | `q4-live-r3-logistic_fit-0015-ahxd7gm5` | `fec7e1d3df1a9255534d293708559657161eaac9` |
+| 3 | logistic_fit-0016 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.521 | 2.686 | `q4-live-r3-logistic_fit-0016-dqaq3xgj` | `4b8c70dffe6a956878d532caf38ae475a3421881` |
+| 3 | logistic_fit-0017 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.689 | 2.860 | `q4-live-r3-logistic_fit-0017-p81zloie` | `9e4b007e3126de7bd2193fba9a6b76450da0204c` |
+| 3 | logistic_fit-0018 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.658 | 2.827 | `q4-live-r3-logistic_fit-0018-5vf1ma8_` | `928446d3e171692484b8c709ccddd02531b61d4e` |
+| 3 | logistic_fit-0019 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.839 | 3.013 | `q4-live-r3-logistic_fit-0019-h0h_3z_m` | `6c994e1ada0bf9c6ff2777e27620b24676fdae2f` |
+| 3 | logistic_fit-0020 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.562 | 2.730 | `q4-live-r3-logistic_fit-0020-qiknq4c4` | `b08b4e7554b75b0a8efb780b58e8d5fd0aa2af66` |
+| 3 | logistic_fit-0021 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.460 | 2.633 | `q4-live-r3-logistic_fit-0021-mes_sabq` | `80adff8653301207e9a830c75b0d38fa23cb39f2` |
+| 3 | logistic_fit-0022 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.701 | 2.883 | `q4-live-r3-logistic_fit-0022-d_hpwq84` | `980a6e3842439df7c55e5a5cee1698d51a2d0f57` |
+| 3 | logistic_fit-0023 | 1 | ACCEPTED | ACCEPTED | True | 0 | 3.048 | 3.225 | `q4-live-r3-logistic_fit-0023-et2n0lxu` | `e77abdbc7cd8918a29a1aa8ddda654ce7b7f5075` |
+| 3 | logistic_fit-0024 | 2 | ACCEPTED | ACCEPTED | True | 0 | 2.651 | 2.821 | `q4-live-r3-logistic_fit-0024-76r3hcrb` | `7d083a975541f1274207016acc49d50e5fab8161` |
+| 3 | logistic_fit-0025 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.719 | 2.898 | `q4-live-r3-logistic_fit-0025-j7c5nh2k` | `d3f6c0a8b59c6fdbc8a66026093e0cc7bfd2c26e` |
+| 3 | logistic_fit-0026 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.711 | 2.876 | `q4-live-r3-logistic_fit-0026-oke883cw` | `7fb27d53195f1ef4cced21f2f0c1c94f9ce76b9a` |
+| 3 | logistic_fit-0027 | 2 | ACCEPTED | ACCEPTED | True | 0 | 2.745 | 2.919 | `q4-live-r3-logistic_fit-0027-nxfroprg` | `153178a0780c342338906e42117083150fb9d79e` |
+| 3 | logistic_fit-0028 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.603 | 2.782 | `q4-live-r3-logistic_fit-0028-r9tkmta3` | `36987cef4198a4e70f666e2a9a1f29f096799b10` |
+| 3 | logistic_fit-0029 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.515 | 2.690 | `q4-live-r3-logistic_fit-0029-z5tyevng` | `ba27e332e9b017bcedb70752eaa023c66f77798a` |
+| 3 | logistic_fit-0030 | 2 | ACCEPTED | ACCEPTED | True | 0 | 2.679 | 2.850 | `q4-live-r3-logistic_fit-0030-o8lhq_hg` | `c726bfe88b2f6f9bf1ea515313db0605230411a5` |
+| 3 | logistic_fit-0031 | 1 | ACCEPTED | ACCEPTED | True | 0 | 2.580 | 2.789 | `q4-live-r3-logistic_fit-0031-3125_9dy` | `21d1a38ba88d877c5a5edca64ab2192ae65e0d24` |
+
+All clone parents were distinct and removed after checking. No tolerance, ranges, scope rule, verifier source or task artifact was changed during the live campaigns or these clone rounds.
+
 ````
 
 ## Evidence warnings
+
+runs/logistic_fit-0024/receipt.json: missing
+runs/logistic_fit-0027/receipt.json: missing
+runs/logistic_fit-0030/receipt.json: missing

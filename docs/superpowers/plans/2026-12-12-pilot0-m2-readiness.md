@@ -14,6 +14,19 @@ by Q3 only if Q2 passes (at most fifteen live invocations, three scripted recove
 stop at the first failed pass). Resume stays off. Live campaigns must start from clean main.
 Older readiness evidence below is retained as historical evidence.
 
+Campaign results recorded on 2026-12-13, from clean main `bc362db`:
+
+- Merged-tree suite: `552 passed in 387.90s (0:06:27)`; ruff clean, 63 files formatted.
+- Q2 attempt 4: PASSED, three consecutive pairs, six ACCEPTED tasks, 6/6 live invocations.
+- Q3: PASSED, three recovery groups, nine ACCEPTED tasks, 12/15 live invocations. Worker
+  SIGKILL offsets were 30.004, 30.002 and 30.001 seconds. Authenticated orphan cleanup
+  returned -9; each retry used a fresh `.a2` branch/worktree/session. The third task waited
+  for a slot in each group; peak concurrency was two. Resume remained off.
+- Q4: PASSED, 90/90 full matches across three complete rounds covering 30 completed tasks,
+  including three checks per new task. Q4 used no Codex invocations.
+- Full receipts, persisted attempt rows, latency/session/input evidence and per-run usage
+  are in `reports/q2.md`, `reports/q3.md`, and `reports/q4.md`. Prior failures remain preserved.
+
 Implemented on `feat/pilot0-m2`, based on `main` at `f3cd539`. M2 is not merged.
 No real Codex process was started. Q2/Q3 results here are fake E2E results, not live qualification.
 The preceding AGENTS.md restructuring was committed and pushed on main as `f3cd539` after
