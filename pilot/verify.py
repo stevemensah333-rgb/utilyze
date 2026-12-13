@@ -395,6 +395,42 @@ def check_receipt_schema(run: _Run, done: Mapping[str, Check]) -> Check:
     return _pass("valid; task_id, task_type, run_branch match; run completed with exit code 0")
 
 
+def _artifact_hash_problem(run: _Run, art: dict) -> str | None:
+    path = art["path"]
+    rel = safe_run_path(path, run.task_id)
+    if rel is None:
+        return f"unsafe path {path}"
+    digest, why = _sha256(run.root, rel)
+    if why == "missing":
+        return f"missing {path}"
+    elif why == "too large":
+        return f"too large {path}"
+    elif digest is None:
+        return f"unreadable {path}: {why}"
+    elif digest != art["sha256"]:
+        return f"mismatch {path}"
+
+    return None
+
+
+def _unlisted_artifact_problems(
+    run: _Run, listed: set[str], receipt_rel: str, prefix: str
+) -> list[str]:
+    reasons = []
+    # Files on disk that the receipt does not account for (e.g. hidden from git by a
+    # .gitignore) would still be seen by pytest in this checkout.
+    run_dir = run.root.joinpath("runs", run.task_id)
+    if not _is_real_dir(run_dir):
+        reasons.append(f"{run.run_rel} is not a directory inside the checkout")
+    else:
+        on_disk, truncated = _walk_files(run.root, run.run_rel)
+        exempt = {receipt_rel, f"{prefix}verdict.json"}
+        reasons += [f"unlisted file {p}" for p in on_disk if p not in listed and p not in exempt]
+        if truncated:
+            reasons.append(f"more than {MAX_WALK_ENTRIES} entries under {run.run_rel}")
+    return reasons
+
+
 def check_artifact_hashes(run: _Run, done: Mapping[str, Check]) -> Check:
     rec = run.receipt
     if rec is None:
@@ -404,19 +440,9 @@ def check_artifact_hashes(run: _Run, done: Mapping[str, Check]) -> Check:
     for art in rec["artifacts"]:
         path = art["path"]
         listed.add(path)
-        rel = safe_run_path(path, run.task_id)
-        if rel is None:
-            reasons.append(f"unsafe path {path}")
-            continue
-        digest, why = _sha256(run.root, rel)
-        if why == "missing":
-            reasons.append(f"missing {path}")
-        elif why == "too large":
-            reasons.append(f"too large {path}")
-        elif digest is None:
-            reasons.append(f"unreadable {path}: {why}")
-        elif digest != art["sha256"]:
-            reasons.append(f"mismatch {path}")
+        problem = _artifact_hash_problem(run, art)
+        if problem is not None:
+            reasons.append(problem)
 
     # R1: everything the worker changed in the run dir must be hashed, so a symlink or a
     # non-file cannot slip past. receipt.json cannot hash itself.
@@ -430,17 +456,7 @@ def check_artifact_hashes(run: _Run, done: Mapping[str, Check]) -> Check:
     if f"{prefix}events.jsonl" not in listed:
         reasons.append("events not hashed")
 
-    # Files on disk that the receipt does not account for (e.g. hidden from git by a
-    # .gitignore) would still be seen by pytest in this checkout.
-    run_dir = run.root.joinpath("runs", run.task_id)
-    if not _is_real_dir(run_dir):
-        reasons.append(f"{run.run_rel} is not a directory inside the checkout")
-    else:
-        on_disk, truncated = _walk_files(run.root, run.run_rel)
-        exempt = {receipt_rel, f"{prefix}verdict.json"}
-        reasons += [f"unlisted file {p}" for p in on_disk if p not in listed and p not in exempt]
-        if truncated:
-            reasons.append(f"more than {MAX_WALK_ENTRIES} entries under {run.run_rel}")
+    reasons += _unlisted_artifact_problems(run, listed, receipt_rel, prefix)
     if reasons:
         return _fail(reasons)
     return _pass(f"{len(listed)} artifacts match; no unlisted files")
