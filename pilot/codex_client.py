@@ -305,6 +305,47 @@ def _error_text(raw: object) -> str | None:
     return text[:MAX_ERROR_CHARS]
 
 
+def _event_text(data: bytes) -> tuple[str, bool]:
+    over_cap = len(data) > MAX_EVENTS_BYTES
+    if over_cap:
+        data = data[:MAX_EVENTS_BYTES]
+        cut = data.rfind(b"\n")
+        data = data[: cut + 1] if cut >= 0 else b""  # drop the partial line at the cap
+    return data.decode("utf-8", errors="replace"), over_cap
+
+
+def _event_objects(text: str):
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            yield None
+            continue
+        yield event if isinstance(event, dict) else None
+
+
+def _event_session_id(event: dict) -> str | None:
+    for key in ("thread_id", "session_id", "id"):
+        if isinstance(event.get(key), str) and event[key]:
+            return event[key]
+    return None
+
+
+def _update_error_messages(event: dict, messages: dict) -> None:
+    kind = event.get("type")
+    if kind == "turn.failed":
+        error = event.get("error")
+        messages["failed"] = _error_text(error.get("message") if isinstance(error, dict) else None)
+    elif kind == "error":
+        messages["top"] = _error_text(event.get("message"))
+    elif kind == "item.completed":
+        item = event.get("item")
+        if isinstance(item, dict) and item.get("type") == "error":
+            messages["item"] = _error_text(item.get("message"))
+
+
 def parse_events(path: Path) -> EventSummary:
     """Summarise a `codex exec --json` events file. Tolerant: unknown shapes are skipped.
 
@@ -314,48 +355,27 @@ def parse_events(path: Path) -> EventSummary:
     data, tampered = _read_capped(path)
     if data is None:
         return EventSummary(None, None, None, None, 0, 0, tampered=tampered)
-    over_cap = len(data) > MAX_EVENTS_BYTES
+    text, over_cap = _event_text(data)
     if over_cap:
         tampered = True
-        data = data[:MAX_EVENTS_BYTES]
-        cut = data.rfind(b"\n")
-        data = data[: cut + 1] if cut >= 0 else b""  # drop the partial line at the cap
-    text = data.decode("utf-8", errors="replace")
     session_id: str | None = None
     seen_thread = False
     usage: dict | None = None
-    failed_msg = top_msg = item_msg = None
+    messages = {"failed": None, "top": None, "item": None}
     events = bad = 0
-    for line in text.splitlines():
-        if not line.strip():
-            continue
-        try:
-            ev = json.loads(line)
-        except json.JSONDecodeError:
-            bad += 1
-            continue
-        if not isinstance(ev, dict):
+    for ev in _event_objects(text):
+        if ev is None:
             bad += 1
             continue
         events += 1
         kind = ev.get("type")
         if kind == "thread.started" and not seen_thread:
             seen_thread = True
-            for key in ("thread_id", "session_id", "id"):
-                if isinstance(ev.get(key), str) and ev[key]:
-                    session_id = ev[key]
-                    break
+            session_id = _event_session_id(ev)
         elif kind == "turn.completed":
             usage = ev["usage"] if isinstance(ev.get("usage"), dict) else None
-        elif kind == "turn.failed":
-            err = ev.get("error")
-            failed_msg = _error_text(err.get("message") if isinstance(err, dict) else None)
-        elif kind == "error":
-            top_msg = _error_text(ev.get("message"))
-        elif kind == "item.completed":
-            item = ev.get("item")
-            if isinstance(item, dict) and item.get("type") == "error":
-                item_msg = _error_text(item.get("message"))
+        else:
+            _update_error_messages(ev, messages)
     if over_cap:
         bad += 1
     return EventSummary(
@@ -366,5 +386,5 @@ def parse_events(path: Path) -> EventSummary:
         events=events,
         bad_lines=bad,
         tampered=tampered,
-        error_message=failed_msg or top_msg or item_msg,
+        error_message=messages["failed"] or messages["top"] or messages["item"],
     )
