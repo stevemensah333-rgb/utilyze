@@ -13,6 +13,8 @@ import pytest
 from pilot import queue
 from tests.test_e2e import _cli, _msg
 
+pytestmark = pytest.mark.slow
+
 
 def environment(**extra: str) -> dict[str, str]:
     base = {

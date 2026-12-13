@@ -10,6 +10,8 @@ import pytest
 
 from pilot.receipt import validate_receipt
 
+pytestmark = pytest.mark.slow
+
 TID = "logistic_fit-0001"
 SEED = "3"
 

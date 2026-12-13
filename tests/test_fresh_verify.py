@@ -11,9 +11,12 @@ from pilot.queue import connect, get
 from pilot.verify import VerifyError, verify_task
 from tests.test_verify import TID, make_run
 
-pytestmark = pytest.mark.skipif(
-    sys.platform != "darwin", reason="fresh-clone verification requires macOS sandbox-exec"
-)
+pytestmark = [
+    pytest.mark.slow,
+    pytest.mark.skipif(
+        sys.platform != "darwin", reason="fresh-clone verification requires macOS sandbox-exec"
+    ),
+]
 
 
 @pytest.fixture

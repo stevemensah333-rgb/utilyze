@@ -424,3 +424,15 @@ campaign. Commit generated qualification reports only from real runs.
   [dashboard HTML](reports/dashboard.html): committed real-state snapshots.
 - [First-time-user walkthrough](docs/reference/onboarding-walkthrough.md): gaps
   found in the original README and evidence for the safe walkthrough above.
+
+
+## Development checks
+
+Use `uv run pytest -m "not slow"` for the fast loop. The `slow` marker covers
+end-to-end and fresh-clone tests. `uv run pytest -q` still runs the full suite,
+including slow tests. Check style with `uv run ruff check .` and
+`uv run ruff format --check .`.
+
+Reproduce the fake-worker evidence baseline with
+`uv run python scripts/golden.py /tmp/golden.json`, then compare it with
+`diff -u tests/golden/baseline.json /tmp/golden.json`.
