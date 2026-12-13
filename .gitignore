@@ -30,3 +30,6 @@ desktop.ini
 *.sqlite
 *.sqlite3
 *.db
+
+CLAUDE.md
+AGENTS.md
