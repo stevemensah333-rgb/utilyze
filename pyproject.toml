@@ -24,7 +24,14 @@ extend-exclude = ["docs"]
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+select = ["E", "F", "I", "UP", "B", "C901", "PLR0912", "PLR0915"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+# Preserve the fake worker unchanged during the behavior-preserving refactors.
+"tests/fakes/fake_codex.py" = ["C901", "PLR0912", "PLR0915"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

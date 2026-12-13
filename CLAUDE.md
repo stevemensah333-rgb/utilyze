@@ -69,6 +69,8 @@ Before the first live run, Omarion reviews `verify.py` and `check.py`; live runs
 
 ## Conventions
 
+Don't add defensive code for a failure that hasn't occurred and isn't in the spec's threat model. Propose it with the scenario instead.
+
 - Cross-platform: Kenny's hosts may be Windows. Use `pathlib`, no shell-only scripts, no
   `shell=True`, pass argument lists to `subprocess`.
 - Timestamps: UTC, ISO 8601 with `Z`.
