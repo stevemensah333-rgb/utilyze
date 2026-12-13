@@ -233,9 +233,7 @@ def observed_overlaps(rows: list[dict], *, execution: bool = False) -> list[dict
     return overlaps
 
 
-def collect_snapshot(settings: Settings) -> dict:
-    markers = secret_markers(settings)
-    warnings: list[str] = []
+def _snapshot_queue(settings: Settings) -> tuple[list[dict], list[dict], list[dict]]:
     tasks, attempts, audits = [], [], []
     if settings.db_path.exists():
         with sqlite3.connect(settings.db_path.as_uri() + "?mode=ro", uri=True) as conn:
@@ -269,6 +267,69 @@ def collect_snapshot(settings: Settings) -> dict:
                         + " AS evidence_sha256 FROM fresh_verifications ORDER BY id"
                     )
                 ]
+    return tasks, attempts, audits
+
+
+def _snapshot_run(settings: Settings, task: dict, attempt: dict, warnings: list[str]) -> dict:
+    task_id = task["task_id"]
+    row = {
+        **attempt,
+        "status": task["status"]
+        if attempt["attempt"] == task["attempts"]
+        else (attempt["outcome"] or "running"),
+        "reason": task.get("reason"),
+        "receipt": None,
+        "verdict": None,
+    }
+    expected_version = None
+    if re.fullmatch(r"[A-Za-z0-9_-]+", task["task_type"]):
+        try:
+            expected_version = verifier_version(task["task_type"])
+        except OSError:
+            warnings.append(f"{task_id}: verifier code unavailable")
+    row["expected_verifier_version"] = expected_version
+    name = attempt["worktree"]
+    valid = (
+        re.fullmatch(r"[A-Za-z0-9_-]+", task_id)
+        and isinstance(name, str)
+        and re.fullmatch(r"[A-Za-z0-9_.-]+", name)
+        and name not in (".", "..")
+    )
+    if valid and attempt["attempt"]:
+        root = settings.worktree_root / name
+        receipt = _json(root, f"runs/{task_id}/receipt.json", warnings)
+        if (
+            receipt
+            and receipt.get("task_id") == task_id
+            and receipt.get("attempt") == attempt["attempt"]
+        ):
+            row["receipt"] = receipt
+            verdict = _json(root, f"runs/{task_id}/verdict.json", warnings, optional=True)
+            if verdict and verdict.get("task_id") == task_id:
+                row["verdict"] = verdict
+        elif receipt:
+            warnings.append(f"{task_id} attempt {attempt['attempt']}: receipt identity mismatch")
+    elif not valid:
+        warnings.append(f"{task_id}: unsafe evidence directory name; not read")
+    receipt = row["receipt"] or {}
+    usage = receipt.get("usage") if isinstance(receipt.get("usage"), dict) else {}
+    row.update(
+        duration_s=_number(receipt.get("duration_s")),
+        wall_duration_s=_span(receipt.get("started_at"), receipt.get("finished_at")),
+        input_tokens=_number(usage.get("input_tokens")),
+        output_tokens=_number(usage.get("output_tokens")),
+        model=receipt.get("model"),
+        evidence_sha256=(
+            evidence_fingerprint(receipt, row["verdict"]) if receipt and row["verdict"] else None
+        ),
+    )
+    return row
+
+
+def collect_snapshot(settings: Settings) -> dict:
+    markers = secret_markers(settings)
+    warnings: list[str] = []
+    tasks, attempts, audits = _snapshot_queue(settings)
     rows = []
     for task in tasks:
         task_id = task["task_id"]
@@ -290,62 +351,7 @@ def collect_snapshot(settings: Settings) -> dict:
                 }
             ]
         for attempt in history:
-            row = {
-                **attempt,
-                "status": task["status"]
-                if attempt["attempt"] == task["attempts"]
-                else (attempt["outcome"] or "running"),
-                "reason": task.get("reason"),
-                "receipt": None,
-                "verdict": None,
-            }
-            expected_version = None
-            if re.fullmatch(r"[A-Za-z0-9_-]+", task["task_type"]):
-                try:
-                    expected_version = verifier_version(task["task_type"])
-                except OSError:
-                    warnings.append(f"{task_id}: verifier code unavailable")
-            row["expected_verifier_version"] = expected_version
-            name = attempt["worktree"]
-            valid = (
-                re.fullmatch(r"[A-Za-z0-9_-]+", task_id)
-                and isinstance(name, str)
-                and re.fullmatch(r"[A-Za-z0-9_.-]+", name)
-                and name not in (".", "..")
-            )
-            if valid and attempt["attempt"]:
-                root = settings.worktree_root / name
-                receipt = _json(root, f"runs/{task_id}/receipt.json", warnings)
-                if (
-                    receipt
-                    and receipt.get("task_id") == task_id
-                    and receipt.get("attempt") == attempt["attempt"]
-                ):
-                    row["receipt"] = receipt
-                    verdict = _json(root, f"runs/{task_id}/verdict.json", warnings, optional=True)
-                    if verdict and verdict.get("task_id") == task_id:
-                        row["verdict"] = verdict
-                elif receipt:
-                    warnings.append(
-                        f"{task_id} attempt {attempt['attempt']}: receipt identity mismatch"
-                    )
-            elif not valid:
-                warnings.append(f"{task_id}: unsafe evidence directory name; not read")
-            receipt = row["receipt"] or {}
-            usage = receipt.get("usage") if isinstance(receipt.get("usage"), dict) else {}
-            row.update(
-                duration_s=_number(receipt.get("duration_s")),
-                wall_duration_s=_span(receipt.get("started_at"), receipt.get("finished_at")),
-                input_tokens=_number(usage.get("input_tokens")),
-                output_tokens=_number(usage.get("output_tokens")),
-                model=receipt.get("model"),
-                evidence_sha256=(
-                    evidence_fingerprint(receipt, row["verdict"])
-                    if receipt and row["verdict"]
-                    else None
-                ),
-            )
-            rows.append(row)
+            rows.append(_snapshot_run(settings, task, attempt, warnings))
     current_versions = {r["expected_verifier_version"] for r in rows}
     for audit in audits:
         try:
