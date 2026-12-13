@@ -25,6 +25,57 @@ class Recovered:
     session_id: str | None
 
 
+@dataclass
+class _CleanupProgress:
+    codex_pid: int | None = None
+    safe_to_release: bool = False
+
+
+def _stop_owned_attempt(conn, row, attempt, kill, progress: _CleanupProgress) -> None:
+    if attempt.control_stopped:
+        progress.safe_to_release = True
+    elif attempt.control_port is not None:
+        if not attempt.control_token or not attempt.control_path:
+            raise OwnershipError("incomplete supervisor ownership metadata")
+        control = Control(
+            attempt.control_port,
+            attempt.control_token,
+            Path(attempt.control_path),
+            attempt.supervisor_pid,
+        )
+        completion = kill(control)
+        if isinstance(completion, Completion) and completion.codex_pid is not None:
+            progress.codex_pid = completion.codex_pid
+            queue.update_attempt(conn, row.task_id, attempt.attempt, codex_pid=progress.codex_pid)
+        queue.update_attempt(conn, row.task_id, attempt.attempt, control_stopped=1)
+        progress.safe_to_release = True
+    elif attempt.launch_protocol == 1 and progress.codex_pid is None:
+        # The new protocol cannot execute before control metadata commits.
+        progress.safe_to_release = True
+    else:
+        raise OwnershipError("process ownership unconfirmed; numeric PID cleanup refused")
+
+
+def _record_recovery_failure(conn, row, exc, progress: _CleanupProgress, now):
+    with queue.transaction(conn):
+        current = queue.get(conn, row.task_id)
+        if current.status != "running" or current.pid != row.pid:
+            return None
+        reason = f"recovery error: {type(exc).__name__}: {exc}"
+        if progress.safe_to_release:
+            current = queue.fail(conn, row.task_id, reason, now())
+        else:
+            current = queue.note_running_if(
+                conn,
+                row.task_id,
+                pid=row.pid,
+                reason=f"{reason}; process cleanup unconfirmed; slot retained",
+            )
+            if current is None:
+                return None
+    return current
+
+
 def recover(
     settings: Settings,
     conn: sqlite3.Connection,
@@ -35,8 +86,7 @@ def recover(
 ) -> list[Recovered]:
     recovered = []
     for row in queue.running_rows(conn):
-        codex_pid = None
-        safe_to_release = False
+        progress = _CleanupProgress()
         try:
             if row.pid is None:
                 raise ValueError("running row has no runner pid")
@@ -52,33 +102,8 @@ def recover(
                 attempt = queue.latest_attempt(conn, row.task_id)
                 if attempt is None:
                     raise OwnershipError("legacy task has no authenticated launch ownership")
-                codex_pid = attempt.codex_pid
-                if attempt.control_stopped:
-                    safe_to_release = True
-                elif attempt.control_port is not None:
-                    if not attempt.control_token or not attempt.control_path:
-                        raise OwnershipError("incomplete supervisor ownership metadata")
-                    control = Control(
-                        attempt.control_port,
-                        attempt.control_token,
-                        Path(attempt.control_path),
-                        attempt.supervisor_pid,
-                    )
-                    completion = kill(control)
-                    if isinstance(completion, Completion) and completion.codex_pid is not None:
-                        codex_pid = completion.codex_pid
-                        queue.update_attempt(
-                            conn, row.task_id, attempt.attempt, codex_pid=codex_pid
-                        )
-                    queue.update_attempt(conn, row.task_id, attempt.attempt, control_stopped=1)
-                    safe_to_release = True
-                elif attempt.launch_protocol == 1 and codex_pid is None:
-                    # The new protocol cannot execute before control metadata commits.
-                    safe_to_release = True
-                else:
-                    raise OwnershipError(
-                        "process ownership unconfirmed; numeric PID cleanup refused"
-                    )
+                progress.codex_pid = attempt.codex_pid
+                _stop_owned_attempt(conn, row, attempt, kill, progress)
                 dirname = attempt.capture_dir or private_dirname(
                     attempt_names(row.task_id, attempt.attempt)[1]
                 )
@@ -95,23 +120,12 @@ def recover(
                 )
                 current = final or current
         except Exception as exc:  # one broken attempt must not prevent the rest recovering
-            with queue.transaction(conn):
-                current = queue.get(conn, row.task_id)
-                if current.status != "running" or current.pid != row.pid:
-                    continue
-                reason = f"recovery error: {type(exc).__name__}: {exc}"
-                if safe_to_release:
-                    current = queue.fail(conn, row.task_id, reason, now())
-                else:
-                    current = queue.note_running_if(
-                        conn,
-                        row.task_id,
-                        pid=row.pid,
-                        reason=f"{reason}; process cleanup unconfirmed; slot retained",
-                    )
-                    if current is None:
-                        continue
+            current = _record_recovery_failure(conn, row, exc, progress, now)
+            if current is None:
+                continue
         recovered.append(
-            Recovered(row.task_id, row.pid or 0, codex_pid, current.status, current.session_id)
+            Recovered(
+                row.task_id, row.pid or 0, progress.codex_pid, current.status, current.session_id
+            )
         )
     return recovered
