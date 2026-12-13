@@ -14,17 +14,6 @@ from pilot.admit import Decision, TaskRequest
 from pilot.config import MAX_ATTEMPTS
 from pilot.naming import attempt_names, validate_task_id
 
-STATUSES = (
-    "rejected",
-    "admitted",
-    "running",
-    "completed",
-    "failed",
-    "interrupted",
-    "accepted",
-    "verify_rejected",
-)
-
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS tasks (
     task_id TEXT PRIMARY KEY,

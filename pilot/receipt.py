@@ -8,7 +8,7 @@ import os
 import tempfile
 from collections.abc import Iterable
 from functools import lru_cache
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import best_match
@@ -32,23 +32,6 @@ def sha256_file(path: Path) -> str:
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
             h.update(chunk)
     return h.hexdigest()
-
-
-def list_artifacts(root: Path, rel_paths: Iterable[str]) -> list[dict]:
-    out: dict[str, str] = {}
-    for rel in rel_paths:
-        norm = rel.replace("\\", "/")
-        p = PurePosixPath(norm)
-        if p.is_absolute() or (len(norm) > 1 and norm[1] == ":") or ".." in p.parts:
-            raise ReceiptError(f"artifact path not allowed: {rel!r}")
-        posix = p.as_posix()
-        full = Path(root) / posix
-        if not full.is_file():
-            raise ReceiptError(f"artifact not found: {rel}")
-        if not full.resolve().is_relative_to(Path(root).resolve()):
-            raise ReceiptError(f"artifact resolves outside root: {rel}")
-        out[posix] = sha256_file(full)
-    return [{"path": k, "sha256": out[k]} for k in sorted(out)]
 
 
 def _json_path(parts: Iterable[object]) -> str:

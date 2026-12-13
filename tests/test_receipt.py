@@ -5,7 +5,6 @@ import pytest
 
 from pilot.receipt import (
     ReceiptError,
-    list_artifacts,
     sha256_file,
     validate_receipt,
     write_receipt,
@@ -109,21 +108,6 @@ def test_sha256_file_known_value(tmp_path):
     )
 
 
-def test_list_artifacts_sorted_posix(tmp_path):
-    (tmp_path / "d").mkdir()
-    (tmp_path / "d" / "b.txt").write_bytes(b"abc")
-    (tmp_path / "a.txt").write_bytes(b"abc")
-    out = list_artifacts(tmp_path, ["d\\b.txt", "a.txt"])
-    assert [x["path"] for x in out] == ["a.txt", "d/b.txt"]
-    assert all(len(x["sha256"]) == 64 for x in out)
-
-
-@pytest.mark.parametrize("bad", ["/etc/passwd", "../x", "a/../../x"])
-def test_list_artifacts_rejects_escape(tmp_path, bad):
-    with pytest.raises(ReceiptError):
-        list_artifacts(tmp_path, [bad])
-
-
 def test_write_receipt_refuses_invalid(tmp_path):
     d = sample()
     del d["task_id"]
@@ -187,35 +171,6 @@ def test_trailing_newline_rejected(setter, label):
     setter(d)
     with pytest.raises(ReceiptError):
         validate_receipt(d)
-
-
-@pytest.mark.parametrize("bad", ["C:\\x", "..\\x"])
-def test_list_artifacts_rejects_windows_escape(tmp_path, bad):
-    with pytest.raises(ReceiptError):
-        list_artifacts(tmp_path, [bad])
-
-
-def test_list_artifacts_missing_file(tmp_path):
-    with pytest.raises(ReceiptError, match="artifact not found: nope.txt"):
-        list_artifacts(tmp_path, ["nope.txt"])
-
-
-def test_list_artifacts_directory_not_file(tmp_path):
-    (tmp_path / "d").mkdir()
-    with pytest.raises(ReceiptError, match="artifact not found: d"):
-        list_artifacts(tmp_path, ["d"])
-
-
-def test_list_artifacts_symlink_escape(tmp_path):
-    root = tmp_path / "root"
-    root.mkdir()
-    (tmp_path / "secret.txt").write_bytes(b"x")
-    try:
-        (root / "link.txt").symlink_to(tmp_path / "secret.txt")
-    except OSError:
-        pytest.skip("symlinks unavailable")
-    with pytest.raises(ReceiptError, match="outside"):
-        list_artifacts(root, ["link.txt"])
 
 
 def test_write_receipt_nan_raises_no_file(tmp_path):
