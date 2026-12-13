@@ -160,13 +160,7 @@ def capture_original(
     }
 
 
-def verify_fresh(
-    settings: Settings, conn: sqlite3.Connection, task_id: str, *, attempt: int | None = None
-) -> dict:
-    """Use captured state + clone only. Original run directories are never opened here."""
-    task = get(conn, task_id)
-    number = attempt or task.attempts
-    _ensure_baselines(conn)
+def _fresh_runtime(conn: sqlite3.Connection, task_type: str) -> tuple[Path, str]:
     try:
         runtime = conn.execute("SELECT path,digest FROM verifier_runtime WHERE id=1").fetchone()
     except sqlite3.OperationalError as exc:
@@ -178,7 +172,94 @@ def verify_fresh(
     trusted = Path(runtime[0])
     if runtime_digest(trusted) != runtime[1]:
         raise VerifyError("trusted verifier runtime fingerprint mismatch")
-    expected_version = verifier_version(task.task_type, root=trusted)
+    expected_version = verifier_version(task_type, root=trusted)
+    return trusted, expected_version
+
+
+def _prepare_fresh_clone(settings: Settings, trusted: Path, commit: str, workspace: Path):
+    clone = workspace / "checkout"
+    _git(
+        [
+            "clone",
+            "--quiet",
+            "--no-local",
+            "--no-hardlinks",
+            "--no-checkout",
+            "--",
+            str(settings.repo_root),
+            str(clone),
+        ],
+        workspace,
+    )
+    _git(["checkout", "--quiet", "--detach", commit], clone)
+    bundle = clone / ".q4-trusted-runtime"
+    if bundle.exists() or bundle.is_symlink():
+        raise VerifyError("reserved verifier path occupied by worker branch")
+    shutil.copytree(trusted, bundle)
+    scratch = workspace / "scratch"
+    scratch.mkdir()
+    return clone, bundle, scratch
+
+
+def _isolated_fresh_verdict(
+    settings: Settings,
+    identity: dict,
+    clone: Path,
+    bundle: Path,
+    scratch: Path,
+    truth,
+    truth_problem,
+) -> dict:
+    values = dataclasses.asdict(settings)
+    for key, value in values.items():
+        if isinstance(value, Path):
+            values[key] = str(value)
+    values["repo_root"] = str(clone)
+    payload = {
+        "settings": values,
+        "identity": identity,
+        "checkout": str(clone),
+        "truth": truth,
+        "truth_error": truth_problem if truth is None else None,
+    }
+    cmd = sandbox_command(
+        [
+            str(Path(sys.executable).resolve()),
+            "-I",
+            "-B",
+            str(bundle / "pilot/q4_entry.py"),
+        ],
+        read_roots=[clone, scratch, settings.worker_python.parent.parent],
+        write_roots=[clone / "runs" / identity["task_id"], scratch],
+        directory=scratch,
+        deny_roots=[settings.repo_root, settings.worktree_root, settings.state_dir],
+    )
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("PILOT_", "FAKE_", "PYTHON"))}
+    env.update(TMPDIR=str(scratch), TMP=str(scratch), TEMP=str(scratch))
+    result = subprocess.run(
+        cmd,
+        cwd=clone,
+        env=env,
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        timeout=settings.verify_timeout_s + 60,
+    )
+    if result.returncode:
+        raise VerifyError(
+            f"isolated verifier failed ({result.returncode}): {result.stderr[-2000:]}"
+        )
+    return json.loads(result.stdout)
+
+
+def verify_fresh(
+    settings: Settings, conn: sqlite3.Connection, task_id: str, *, attempt: int | None = None
+) -> dict:
+    """Use captured state + clone only. Original run directories are never opened here."""
+    task = get(conn, task_id)
+    number = attempt or task.attempts
+    _ensure_baselines(conn)
+    trusted, expected_version = _fresh_runtime(conn, task.task_type)
     row = conn.execute(
         "SELECT task_type,branch,run_commit,receipt_json,verdict_json,evidence_sha256 "
         "FROM original_verdicts WHERE task_id=? AND attempt=? AND verifier_version=?",
@@ -202,71 +283,10 @@ def verify_fresh(
         truth = json.loads(truth_data) if truth_data else None
         with tempfile.TemporaryDirectory(prefix="pilot-fresh-") as temporary:
             workspace = Path(temporary).resolve()
-            clone = workspace / "checkout"
-            _git(
-                [
-                    "clone",
-                    "--quiet",
-                    "--no-local",
-                    "--no-hardlinks",
-                    "--no-checkout",
-                    "--",
-                    str(settings.repo_root),
-                    str(clone),
-                ],
-                workspace,
+            clone, bundle, scratch = _prepare_fresh_clone(settings, trusted, commit, workspace)
+            fresh = _isolated_fresh_verdict(
+                settings, identity, clone, bundle, scratch, truth, truth_problem
             )
-            _git(["checkout", "--quiet", "--detach", commit], clone)
-            bundle = clone / ".q4-trusted-runtime"
-            if bundle.exists() or bundle.is_symlink():
-                raise VerifyError("reserved verifier path occupied by worker branch")
-            shutil.copytree(trusted, bundle)
-            scratch = workspace / "scratch"
-            scratch.mkdir()
-            values = dataclasses.asdict(settings)
-            for key, value in values.items():
-                if isinstance(value, Path):
-                    values[key] = str(value)
-            values["repo_root"] = str(clone)
-            payload = {
-                "settings": values,
-                "identity": identity,
-                "checkout": str(clone),
-                "truth": truth,
-                "truth_error": truth_problem if truth is None else None,
-            }
-            cmd = sandbox_command(
-                [
-                    str(Path(sys.executable).resolve()),
-                    "-I",
-                    "-B",
-                    str(bundle / "pilot/q4_entry.py"),
-                ],
-                read_roots=[clone, scratch, settings.worker_python.parent.parent],
-                write_roots=[clone / "runs" / task_id, scratch],
-                directory=scratch,
-                deny_roots=[settings.repo_root, settings.worktree_root, settings.state_dir],
-            )
-            env = {
-                k: v
-                for k, v in os.environ.items()
-                if not k.startswith(("PILOT_", "FAKE_", "PYTHON"))
-            }
-            env.update(TMPDIR=str(scratch), TMP=str(scratch), TEMP=str(scratch))
-            result = subprocess.run(
-                cmd,
-                cwd=clone,
-                env=env,
-                input=json.dumps(payload),
-                capture_output=True,
-                text=True,
-                timeout=settings.verify_timeout_s + 60,
-            )
-            if result.returncode:
-                raise VerifyError(
-                    f"isolated verifier failed ({result.returncode}): {result.stderr[-2000:]}"
-                )
-            fresh = json.loads(result.stdout)
             data, _ = _read_capped(clone, f"runs/{task_id}/receipt.json", 1024 * 1024)
             if data:
                 clone_fingerprint = evidence_fingerprint(json.loads(data), fresh)
