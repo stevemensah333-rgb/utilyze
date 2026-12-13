@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sys
 
 import pytest
 
@@ -9,6 +10,10 @@ from pilot.gitops import git
 from pilot.queue import connect, get
 from pilot.verify import VerifyError, verify_task
 from tests.test_verify import TID, make_run
+
+pytestmark = pytest.mark.skipif(
+    sys.platform != "darwin", reason="fresh-clone verification requires macOS sandbox-exec"
+)
 
 
 @pytest.fixture

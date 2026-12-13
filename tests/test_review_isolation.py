@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import base64
 import os
+import sys
 from pathlib import Path
+
+import pytest
 
 from pilot.config import load_settings
 
@@ -59,9 +62,9 @@ def test_huge_valid_number_cannot_crash_metrics():
     assert _number(10**500) is None
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="native isolation requires macOS sandbox-exec")
 def test_native_policy_denies_original_reads_in_children(tmp_path):
     import subprocess
-    import sys
 
     from pilot.isolation import sandbox_command
 
@@ -117,8 +120,6 @@ def test_unpadded_key_encodings_are_scrubbed(temp_repo):
 
 
 def test_privacy_read_failure_is_not_missing_key(temp_repo, monkeypatch):
-    import pytest
-
     from pilot import reporting
 
     s = load_settings()
