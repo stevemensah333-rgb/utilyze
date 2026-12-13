@@ -117,10 +117,12 @@ Open the printed `dashboard.html` path in your browser (File → Open). On macOS
 `xdg-open /the/printed/path/dashboard.html`. Replace that path with the actual
 printed one. There is nothing to serve and no port to visit.
 
-**This demo proves plumbing, not live qualification.** The source clone includes
-historical real Q1–Q4 reports. Their text refers to the original campaigns; it does
-not qualify your fake run. The generated dashboard is a snapshot, not a live
-monitor. Do not commit the demo-generated report/dashboard as real evidence.
+**This demo proves plumbing, not live qualification.** Q1–Q4 indicators remain
+`NOT RUN` until qualification campaigns have been recorded for the current state.
+The earlier campaign records were removed from the active queue and report files
+at the user's request; the historical links below refer to Git history. The
+generated dashboard is a snapshot, not a live monitor. Do not commit the
+demo-generated report/dashboard as real evidence.
 The directory is left in place so you can inspect it; delete only the printed demo
 directory when finished. Its run branches/worktrees belong to that temporary clone.
 
@@ -232,9 +234,9 @@ per-run tariff. With ChatGPT login there is no separate API charge in this
 workflow, but runs consume the workspace's included Codex allowance; this does
 not make the subscription itself free.
 
-The [Q1 timing tables](reports/q1.md) include an 85.3-second probe, several
+The [Q1 timing tables](https://github.com/stevemensah333-rgb/utilyze/blob/c30117d/reports/q1.md) include an 85.3-second probe, several
 52–88-second runs, and a much slower sleep-affected run. Later
-[Q2 timings](reports/q2.md) include roughly 41–91 seconds. The reports' allowance
+[Q2 timings](https://github.com/stevemensah333-rgb/utilyze/blob/c30117d/reports/q2.md) include roughly 41–91 seconds. The reports' allowance
 readings are coarse, incomplete, and mixed with operator usage: **they do not
 establish a reliable 1.5%-per-run measurement**. Model, plan, task, retries, and
 limits can change consumption. Record your own before/after usage and leave
@@ -332,7 +334,7 @@ reuse. A fresh second attempt preserves history on a separate `.a2` branch/workt
 | [tasks/logistic_fit/](tasks/logistic_fit/) | Prompt, data generator, checker, result schema |
 | [schemas/](schemas/) | Receipt, verdict, and process-proof contracts |
 | [tests/fakes/fake_codex.py](tests/fakes/fake_codex.py) | Local Codex substitute used above and in tests |
-| [reports/](reports/) | Real campaign history and committed dashboard snapshot |
+| [reports/](reports/) | Current saved-state report and dashboard snapshot |
 
 Default runtime locations are outside the source repository:
 
@@ -414,9 +416,10 @@ campaign. Commit generated qualification reports only from real runs.
   and acceptance contracts.
 - [Reporting and fresh-verification reference](docs/reference/pilot-reporting.md):
   versioned baselines, audit coverage, privacy, and export semantics.
-- [Q1](reports/q1.md), [Q2](reports/q2.md), [Q3](reports/q3.md), [Q4](reports/q4.md):
-  actual campaigns, including earlier failures. All four have passing campaigns
-  recorded as of 2026-12-13, not a guarantee for another model/host/account.
+- [Q1](https://github.com/stevemensah333-rgb/utilyze/blob/c30117d/reports/q1.md), [Q2](https://github.com/stevemensah333-rgb/utilyze/blob/c30117d/reports/q2.md), [Q3](https://github.com/stevemensah333-rgb/utilyze/blob/c30117d/reports/q3.md), [Q4](https://github.com/stevemensah333-rgb/utilyze/blob/c30117d/reports/q4.md):
+  historical campaigns in Git, including earlier failures. All four had passing
+  campaigns before the user cleared the older records on 2026-12-13. This does not
+  qualify the current reduced queue or another model/host/account.
 - [Qualification summary](reports/qualification.md) and
   [dashboard HTML](reports/dashboard.html): committed real-state snapshots.
 - [First-time-user walkthrough](docs/reference/onboarding-walkthrough.md): gaps
