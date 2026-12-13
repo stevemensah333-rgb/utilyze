@@ -406,6 +406,85 @@ def _supervise() -> None:
                     pass  # unauthenticated clients never affect this child or its reservation
 
 
+def _read_supervisor_ready(proc, diagnostic) -> dict:
+    box = thread_queue.Queue()
+
+    def ready():
+        try:
+            box.put(_read_line(proc.stdout))
+        except BaseException as exc:
+            box.put(exc)
+
+    threading.Thread(target=ready, daemon=True).start()
+    first = box.get(timeout=10)
+    if isinstance(first, BaseException):
+        diagnostic.seek(0)
+        raise OwnershipError(
+            f"supervisor failed to start: {diagnostic.read().decode(errors='replace')}"
+        )
+    return json.loads(first)
+
+
+def _launch_status(control: Control) -> dict | None:
+    try:
+        return _request(control, "status")
+    except OwnershipError:
+        done = read_completion(control)
+        if done is not None:
+            return None
+        raise
+
+
+def _finish_launch(proc, done: Completion, announced: bool, on_start, on_stopped) -> Completion:
+    if not announced and done.codex_pid is not None and on_start:
+        on_start(done.codex_pid)
+    if on_stopped:
+        on_stopped()
+    proc.wait(timeout=5)
+    if done.error:
+        raise OSError(done.error)
+    return done
+
+
+def _await_launch_completion(proc, control: Control, on_start, on_stopped) -> Completion:
+    announced = False
+    while True:
+        done = read_completion(control)
+        if done is not None:
+            return _finish_launch(proc, done, announced, on_start, on_stopped)
+        status = _launch_status(control)
+        if status is None:
+            continue
+        if status.get("state") == "pending":
+            raise OwnershipError(status.get("error") or "cleanup pending")
+        if not announced and status.get("codex_pid"):
+            announced = True
+            if on_start:
+                on_start(status["codex_pid"])
+        time.sleep(0.02)
+
+
+def _abort_launch(proc, control: Control | None, activated: bool, on_stopped, exc) -> None:
+    if not activated:
+        if proc.stdin and not proc.stdin.closed:
+            proc.stdin.close()  # EOF before GO guarantees no child was launched
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+    elif control is not None:
+        if proc.stdin and not proc.stdin.closed:
+            proc.stdin.close()
+        try:
+            request_stop(control)
+            if on_stopped:
+                on_stopped()
+            proc.wait(timeout=5)
+        except Exception as cleanup:
+            raise CleanupPendingError(f"{exc}; cleanup unconfirmed: {cleanup}") from exc
+
+
 def launch(
     args: list[str],
     *,
@@ -457,22 +536,7 @@ def launch(
         try:
             proc.stdin.write(canonical(config) + b"\n")
             proc.stdin.flush()
-            box = thread_queue.Queue()
-
-            def ready():
-                try:
-                    box.put(_read_line(proc.stdout))
-                except BaseException as exc:
-                    box.put(exc)
-
-            threading.Thread(target=ready, daemon=True).start()
-            first = box.get(timeout=10)
-            if isinstance(first, BaseException):
-                diagnostic.seek(0)
-                raise OwnershipError(
-                    f"supervisor failed to start: {diagnostic.read().decode(errors='replace')}"
-                )
-            data = json.loads(first)
+            data = _read_supervisor_ready(proc, diagnostic)
             control = Control(data["port"], token, completion_path, data["supervisor_pid"])
             if on_owned:
                 on_owned(control)
@@ -480,51 +544,9 @@ def launch(
             proc.stdin.write(b"GO\n")
             proc.stdin.flush()
             proc.stdin.close()
-            announced = False
-            while True:
-                done = read_completion(control)
-                if done is not None:
-                    if not announced and done.codex_pid is not None and on_start:
-                        on_start(done.codex_pid)
-                    if on_stopped:
-                        on_stopped()
-                    proc.wait(timeout=5)
-                    if done.error:
-                        raise OSError(done.error)
-                    return done
-                try:
-                    status = _request(control, "status")
-                except OwnershipError:
-                    done = read_completion(control)
-                    if done is not None:
-                        continue
-                    raise
-                if status.get("state") == "pending":
-                    raise OwnershipError(status.get("error") or "cleanup pending")
-                if not announced and status.get("codex_pid"):
-                    announced = True
-                    if on_start:
-                        on_start(status["codex_pid"])
-                time.sleep(0.02)
+            return _await_launch_completion(proc, control, on_start, on_stopped)
         except BaseException as exc:
-            if not activated:
-                if proc.stdin and not proc.stdin.closed:
-                    proc.stdin.close()  # EOF before GO guarantees no child was launched
-                try:
-                    proc.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                    proc.wait()
-            elif control is not None:
-                if proc.stdin and not proc.stdin.closed:
-                    proc.stdin.close()
-                try:
-                    request_stop(control)
-                    if on_stopped:
-                        on_stopped()
-                    proc.wait(timeout=5)
-                except Exception as cleanup:
-                    raise CleanupPendingError(f"{exc}; cleanup unconfirmed: {cleanup}") from exc
+            _abort_launch(proc, control, activated, on_stopped, exc)
             raise
         finally:
             if proc.stdout:
