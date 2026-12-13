@@ -332,6 +332,42 @@ def choose_mode(
     return "resume", None
 
 
+def _invoke_owned_codex(settings: Settings, conn: sqlite3.Connection, task: Task, inv: Invocation):
+    tid = task.task_id
+    version = codex_version(settings) or "unknown"
+    # Codex output is captured outside the worktree, so the worker cannot rewrite it; the
+    # copies in runs/<id>/ are installed after Codex exits and are what gets hashed.
+    private = private_run_dir(settings, private_dirname(attempt_names(tid, task.attempts)[1]))
+    events_private = private / "events.jsonl"
+    stderr_private = private / "stderr.log"
+
+    def bind_owner(control: Control) -> None:
+        if conn.in_transaction:
+            raise RunnerError("supervision ownership must be committed before activation")
+        update_attempt(
+            conn,
+            tid,
+            task.attempts,
+            supervisor_pid=control.supervisor_pid,
+            control_port=control.port,
+            control_token=control.token,
+            control_path=str(control.completion_path),
+        )
+
+    outcome = run_codex(
+        inv.args,
+        cwd=inv.cwd,
+        stdout_path=events_private,
+        stderr_path=stderr_private,
+        timeout_s=settings.timeout_s,
+        env=child_env(os.environ),
+        on_start=lambda pid: update_attempt(conn, tid, task.attempts, codex_pid=pid),
+        on_owned=bind_owner,
+        on_stopped=lambda: update_attempt(conn, tid, task.attempts, control_stopped=1),
+    )
+    return version, outcome, private, events_private, stderr_private
+
+
 def _execute(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunResult:
     tid = task.task_id
     previous_rows = [a for a in list_attempts(conn, tid) if a.attempt < task.attempts]
@@ -367,36 +403,8 @@ def _execute(settings: Settings, conn: sqlite3.Connection, task: Task) -> RunRes
             output_path=str(wt / inv.output_rel),
             prompt=inv.prompt,
         )
-    version = codex_version(settings) or "unknown"
-    # Codex output is captured outside the worktree, so the worker cannot rewrite it; the
-    # copies in runs/<id>/ are installed after Codex exits and are what gets hashed.
-    private = private_run_dir(settings, private_dirname(attempt_names(tid, task.attempts)[1]))
-    events_private = private / "events.jsonl"
-    stderr_private = private / "stderr.log"
-
-    def bind_owner(control: Control) -> None:
-        if conn.in_transaction:
-            raise RunnerError("supervision ownership must be committed before activation")
-        update_attempt(
-            conn,
-            tid,
-            task.attempts,
-            supervisor_pid=control.supervisor_pid,
-            control_port=control.port,
-            control_token=control.token,
-            control_path=str(control.completion_path),
-        )
-
-    outcome = run_codex(
-        inv.args,
-        cwd=inv.cwd,
-        stdout_path=events_private,
-        stderr_path=stderr_private,
-        timeout_s=settings.timeout_s,
-        env=child_env(os.environ),
-        on_start=lambda pid: update_attempt(conn, tid, task.attempts, codex_pid=pid),
-        on_owned=bind_owner,
-        on_stopped=lambda: update_attempt(conn, tid, task.attempts, control_stopped=1),
+    version, outcome, private, events_private, stderr_private = _invoke_owned_codex(
+        settings, conn, task, inv
     )
     _checked_run_dir(wt, tid)
     events_artifact = events_private
